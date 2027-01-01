@@ -3,8 +3,11 @@
 
 # But not these files...
 !.gitignore
+!.gitattributes
 !src/
 !pom.xml
+!server/
+!server/**
 # Within src directory, track everything
 src/**
 

@@ -1,0 +1,3 @@
+# World files are binary, so git must never change them
+server/lobby/** -text
+server/**/*.nbt binary
