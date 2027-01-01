@@ -19,6 +19,11 @@ public interface Role {
         return true;
     }
 
+    /** How hard this role hits with whatever it's holding, compared to a normal player. */
+    default double meleeDamage() {
+        return 1;
+    }
+
     /** Called every second while the player is in the run. */
     default void everySecond() {
     }

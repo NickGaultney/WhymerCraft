@@ -10,6 +10,8 @@ import org.bukkit.NamespacedKey;
 
 public class BlackSmithRecipes {
 
+    private static final String WITHOUT_TEMPLATE = "_without_template";
+
     private final JavaPlugin plugin;
 
     public BlackSmithRecipes(JavaPlugin plugin) {
@@ -39,5 +41,13 @@ public class BlackSmithRecipes {
             new RecipeChoice.MaterialChoice(base), 
             new RecipeChoice.MaterialChoice(addition));
         Bukkit.addRecipe(smithingRecipe);
+
+        // Blacksmiths don't need the template
+        Bukkit.addRecipe(new SmithingTransformRecipe(new NamespacedKey(plugin, key + WITHOUT_TEMPLATE), new ItemStack(result), null,
+            new RecipeChoice.MaterialChoice(base), new RecipeChoice.MaterialChoice(addition)));
+    }
+
+    public static boolean needsBlacksmith(NamespacedKey recipe) {
+        return recipe.getNamespace().equals("worldresetondeath") && recipe.getKey().endsWith(WITHOUT_TEMPLATE);
     }
 }

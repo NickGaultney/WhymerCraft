@@ -1,5 +1,13 @@
 package com.whymertech.worldresetondeath.roles;
 
+import net.kyori.adventure.text.format.NamedTextColor;
+import net.kyori.adventure.text.Component;
+import org.bukkit.entity.Warden;
+import org.bukkit.entity.Boss;
+import org.bukkit.Particle;
+import java.util.HashMap;
+import java.util.Map;
+import com.whymertech.worldresetondeath.CurseEffects;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
@@ -40,12 +48,25 @@ import com.whymertech.worldresetondeath.challenges.Arenas;
 
 public class RogueRole extends GenericRole implements Listener {
     public double health = 14.0;
-    public int speedLevel = 2;
+    public int speedLevel = 1;
 
     private static final double DETECTION_RADIUS = 3;
     private static final int CHECK_TICKS = 4;
     private static final int FORGET_RADIUS = 64;
     private static final PotionEffect HIDDEN_ICON = new PotionEffect(PotionEffectType.INVISIBILITY, PotionEffect.INFINITE_DURATION, 0, false, false, true);
+
+    private static final double BACKSTAB = 2.5;
+    /** How long a Rogue who gets noticed while hidden can still backstab. Mobs notice them about as far away as they can reach. */
+    private static final int GRACE_TICKS = 30;
+    /** How long a mob that was hit can't be backstabbed again. */
+    private static final int WARY_TICKS = 200;
+
+    /** A mob and the Rogue it knows about. */
+    private record Pair(UUID mob, UUID rogue) {}
+
+    /** When mobs noticed a Rogue who was hidden at that moment. */
+    private final Map<Pair, Integer> noticedHidden = new HashMap<>();
+    private final Map<Pair, Integer> lastHits = new HashMap<>();
 
     /** Rogues who were crouching at the last check. */
     private final Set<UUID> hidden = new HashSet<>();
@@ -105,7 +126,7 @@ public class RogueRole extends GenericRole implements Listener {
             // Add custom attributes
             AttributeModifier damageModifier = new AttributeModifier(
                     attackDamageKey, 
-                    40.0, // Additional attack damage
+                    15.0, // Additional attack damage
                     AttributeModifier.Operation.ADD_NUMBER,
                     EquipmentSlotGroup.HAND
             );
@@ -165,9 +186,50 @@ public class RogueRole extends GenericRole implements Listener {
         }
     }
 
+    /** Part of the hit's own damage, so that a half-charged swing also makes a weak backstab. */
+    @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
+    public void onBackstab(EntityDamageByEntityEvent event) {
+        if (event.getCause() != EntityDamageEvent.DamageCause.ENTITY_ATTACK || !(event.getEntity() instanceof Mob mob)) return;
+        if (!(event.getDamager() instanceof Player player) || !(gameManager.getRole(player) instanceof RogueRole)) return;
+
+        Pair pair = new Pair(mob.getUniqueId(), player.getUniqueId());
+        boolean unaware = canBackstab(mob, player, pair);
+        lastHits.put(pair, Bukkit.getCurrentTick());
+        if (!unaware) return;
+
+        event.setDamage(event.getDamage() * BACKSTAB);
+        player.sendActionBar(Component.text("Backstab!", NamedTextColor.GOLD));
+        mob.getWorld().playSound(mob.getLocation(), Sound.ENTITY_PLAYER_ATTACK_CRIT, 1.0f, 0.6f);
+        mob.getWorld().spawnParticle(Particle.CRIT, mob.getLocation().add(0, mob.getHeight() / 2, 0), 25, 0.3, 0.4, 0.3, 0.3);
+    }
+
+    private boolean canBackstab(Mob mob, Player rogue, Pair pair) {
+        if (alwaysAware(mob)) return false;
+        int now = Bukkit.getCurrentTick();
+        if (now - lastHits.getOrDefault(pair, now - WARY_TICKS) < WARY_TICKS) return false;
+        if (!rogue.equals(mob.getTarget())) return true;
+        return now - noticedHidden.getOrDefault(pair, now - GRACE_TICKS - 1) <= GRACE_TICKS;
+    }
+
+    private static boolean alwaysAware(Mob mob) {
+        return mob instanceof Boss || mob instanceof Warden || Arenas.isArenaMob(mob) || CurseEffects.isHunter(mob);
+    }
+
+    /** Remembers whether the Rogue was hidden when a mob noticed them. */
+    @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
+    public void onNoticed(EntityTargetLivingEntityEvent event) {
+        if (!(event.getEntity() instanceof Mob mob) || !(event.getTarget() instanceof Player player) || player.equals(mob.getTarget())) return;
+        Pair pair = new Pair(mob.getUniqueId(), player.getUniqueId());
+        if (isSneaky(player)) noticedHidden.put(pair, Bukkit.getCurrentTick());
+        else noticedHidden.remove(pair);
+    }
+
     /** Starts hiding Rogues whenever they crouch. */
     public void startStealth(Plugin plugin) {
         Bukkit.getScheduler().runTaskTimer(plugin, () -> {
+            int now = Bukkit.getCurrentTick();
+            noticedHidden.values().removeIf(tick -> now - tick > GRACE_TICKS);
+            lastHits.values().removeIf(tick -> now - tick >= WARY_TICKS);
             for (Player player : Bukkit.getOnlinePlayers()) {
                 if (isSneaky(player)) hide(plugin, player);
                 else if (hidden.contains(player.getUniqueId())) reveal(plugin, player);
@@ -253,16 +315,18 @@ public class RogueRole extends GenericRole implements Listener {
 
     @Override
     public List<String> summary() {
-        return List.of("+ Vanishes when crouching", "+ Very strong dagger", "+ Fast, with a double jump", "- 7 hearts");
+        return List.of("+ Vanishes when crouching", "+ Backstabs for 2.5x damage", "+ Fast, with a double jump", "- 7 hearts");
     }
 
     @Override
     public List<String> pros() {
         return List.of(
-            "A dagger that hits extremely hard, but swings slowly",
+            "A dagger that hits hard, but swings slowly",
+            "Backstab: 2.5x damage to mobs that aren't after you, or that noticed you less than 1.5 seconds ago while you were hidden",
+            "  Works on the same mob once every 10 seconds, and never on bosses",
             "Crouch to vanish, along with your armor and whatever you're holding",
             "  Only mobs and players within 3 blocks can see you then, and mobs further away forget about you",
-            "Very fast, and can double jump",
+            "Fast, and can double jump",
             "Silent footsteps, which sculk sensors and wardens can't hear",
             "Much less fall damage while wearing your boots",
             "Your hits get stronger along with the mobs");

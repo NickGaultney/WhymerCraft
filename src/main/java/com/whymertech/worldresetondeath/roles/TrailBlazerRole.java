@@ -1,5 +1,6 @@
 package com.whymertech.worldresetondeath.roles;
 
+import org.bukkit.GameMode;
 import java.util.List;
 
 import org.bukkit.Material;
@@ -27,6 +28,9 @@ public class TrailBlazerRole extends GenericRole implements Listener {
     private static final String TRAIL_TOOL = "trail_blazing_tool";
     /** Enough for deepslate ores, but obsidian and ancient debris still have to be mined one by one. */
     private static final float MAX_HARDNESS = 5;
+
+    /** For each 3x3 dig. 4 exhaustion cost half a drumstick, so 20 digs cost a whole one. */
+    private static final float EXHAUSTION = 0.4f;
 
     /** Set while the blocks around the first one are being broken, because each of those is an event too. */
     private boolean blazing = false;
@@ -89,6 +93,7 @@ public class TrailBlazerRole extends GenericRole implements Listener {
         BlockFace face = player.getTargetBlockFace(6);
         if (face == null) face = player.getFacing();
 
+        boolean dugMore = false;
         blazing = true;
         try {
             for (int a = -1; a <= 1; a++) {
@@ -96,12 +101,13 @@ public class TrailBlazerRole extends GenericRole implements Listener {
                     Block block = face.getModY() != 0 ? event.getBlock().getRelative(a, 0, b)
                         : face.getModX() != 0 ? event.getBlock().getRelative(0, a, b)
                         : event.getBlock().getRelative(a, b, 0);
-                    if (!block.equals(event.getBlock()) && canBlaze(block, tool)) player.breakBlock(block);
+                    if (!block.equals(event.getBlock()) && canBlaze(block, tool)) dugMore |= player.breakBlock(block);
                 }
             }
         } finally {
             blazing = false;
         }
+        if (dugMore && player.getGameMode() == GameMode.SURVIVAL) player.setExhaustion(player.getExhaustion() + EXHAUSTION);
     }
 
     private static boolean canBlaze(Block block, ItemStack tool) {
@@ -127,7 +133,7 @@ public class TrailBlazerRole extends GenericRole implements Listener {
 
     @Override
     public List<String> summary() {
-        return List.of("+ Immune to fire and lava", "+ Digs 3x3 at once", "+ Breathes underwater", "- Half the inventory");
+        return List.of("+ Immune to fire and lava", "+ Digs 3x3 at once", "+ Breathes underwater", "- Digging makes you hungry", "- Half the inventory");
     }
 
     @Override
@@ -141,6 +147,7 @@ public class TrailBlazerRole extends GenericRole implements Listener {
     @Override
     public List<String> cons() {
         return List.of(
+            "Digging 3x3 makes you hungry. Digging single blocks doesn't",
             "Half the inventory space");
     }
 }

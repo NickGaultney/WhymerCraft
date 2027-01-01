@@ -1,5 +1,11 @@
 package com.whymertech.worldresetondeath.roles;
 
+import org.bukkit.event.entity.EntityDamageEvent.DamageCause;
+import org.bukkit.event.entity.EntityDamageEvent;
+import org.bukkit.event.entity.EntityDamageByEntityEvent;
+import org.bukkit.entity.Trident;
+import org.bukkit.event.Listener;
+import org.bukkit.event.EventHandler;
 import java.util.List;
 import org.bukkit.Material;
 import org.bukkit.World;
@@ -14,10 +20,20 @@ import com.whymertech.worldresetondeath.GameManager;
 import org.bukkit.Bukkit;
 import org.bukkit.Location;
 
-public class DrownedRole extends GenericRole {
+public class DrownedRole extends GenericRole implements Listener {
+
+    private static final double WET_TRIDENT = 1.5;
+    private static final double BURNS = 1.5;
+    private static final int SECONDS_PER_HEAL = 3;
+
+    private int wetSeconds = 0;
 
     public double health = 20.0;
     public int speedLevel = 1;
+
+    public DrownedRole(GameManager gameManager) {
+        super(gameManager);
+    }
 
     public DrownedRole(Player player) {
         super(player);
@@ -57,7 +73,7 @@ public class DrownedRole extends GenericRole {
         ItemStack trident = new ItemStack(Material.TRIDENT);
         
 
-        super.enchantItem(Enchantment.LOYALTY, 1, trident);
+        super.enchantItem(Enchantment.LOYALTY, 3, trident);
         super.enchantItem(Enchantment.MENDING, 1, trident);
         super.enchantItem(Enchantment.UNBREAKING, 255, trident);
 
@@ -114,9 +130,41 @@ public class DrownedRole extends GenericRole {
         addNightVision();
     }
 
+    private static boolean isWet(Player player) {
+        return player.isInWater() || player.isInRain();
+    }
+
+    @Override
+    public void everySecond() {
+        if (!isWet(player)) {
+            wetSeconds = 0;
+        } else if (++wetSeconds % SECONDS_PER_HEAL == 0) {
+            heal(player, 1);
+        }
+    }
+
+    @EventHandler(ignoreCancelled = true)
+    public void onTridentHit(EntityDamageByEntityEvent event) {
+        boolean thrown = event.getDamager() instanceof Trident;
+        Object attacker = event.getDamager() instanceof Trident trident ? trident.getShooter() : event.getDamager();
+        if (!(attacker instanceof Player player) || !(gameManager.getRole(player) instanceof DrownedRole) || !isWet(player)) return;
+        if (!thrown && (event.getCause() != DamageCause.ENTITY_ATTACK || player.getInventory().getItemInMainHand().getType() != Material.TRIDENT)) return;
+        event.setDamage(event.getDamage() * WET_TRIDENT);
+    }
+
+    @EventHandler(ignoreCancelled = true)
+    public void onBurn(EntityDamageEvent event) {
+        switch (event.getCause()) {
+            case FIRE, FIRE_TICK, LAVA, CAMPFIRE -> {
+                if (event.getEntity() instanceof Player player && gameManager.getRole(player) instanceof DrownedRole) event.setDamage(event.getDamage() * BURNS);
+            }
+            default -> {}
+        }
+    }
+
     @Override
     public List<String> summary() {
-        return List.of("+ Breathes underwater", "+ Sees in the dark", "+ Trident that returns");
+        return List.of("+ Breathes underwater", "+ Sees in the dark", "+ Trident that returns", "+ Stronger when wet", "- Fire and lava hurt more");
     }
 
     @Override
@@ -124,6 +172,13 @@ public class DrownedRole extends GenericRole {
         return List.of(
             "Breathes underwater and swims fast",
             "Permanent night vision",
-            "Starts with a trident that returns to you");
+            "Starts with a trident that quickly returns to you",
+            "In water or rain, your trident does 1.5x damage and you heal half a heart every 3 seconds");
+    }
+
+    @Override
+    public List<String> cons() {
+        return List.of(
+            "Takes 50% more damage from fire and lava");
     }
 }

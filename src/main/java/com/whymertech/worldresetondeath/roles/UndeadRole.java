@@ -1,5 +1,15 @@
 package com.whymertech.worldresetondeath.roles;
 
+import org.bukkit.inventory.EquipmentSlot;
+import org.bukkit.event.entity.EntityRegainHealthEvent;
+import org.bukkit.event.entity.EntityDamageEvent;
+import org.bukkit.event.EventPriority;
+import org.bukkit.entity.ThrownPotion;
+import org.bukkit.entity.AreaEffectCloud;
+import org.bukkit.entity.AbstractArrow;
+import org.bukkit.damage.DamageType;
+import org.bukkit.damage.DamageSource;
+import com.whymertech.worldresetondeath.listeners.MeleeDamageListener;
 import java.util.List;
 import org.bukkit.Material;
 import org.bukkit.World;
@@ -28,6 +38,14 @@ import org.bukkit.Location;
 public class UndeadRole extends GenericRole implements Listener {
 
     public double health = 20.0;
+
+    private static final double NIGHT_DAMAGE = 2;
+    private static final int SUNSET = 12300;
+    /** A new leather helmet lasts about 9 minutes in the sun, which is nearly a whole day. */
+    private static final int SECONDS_PER_HELMET_DAMAGE = 10;
+
+    private int sunSeconds = 0;
+    private boolean turningPotion = false;
 
     public UndeadRole(GameManager gameManager) {
         super(gameManager);
@@ -71,6 +89,7 @@ public class UndeadRole extends GenericRole implements Listener {
         giveBaseShovel();
 
         super.player.getInventory().addItem(rottenFlesh);
+        super.player.getInventory().setHelmet(new ItemStack(Material.LEATHER_HELMET)); // On their head right away, because runs start in daylight
     }
 
     @EventHandler
@@ -154,18 +173,66 @@ public class UndeadRole extends GenericRole implements Listener {
         
         // Assuming you have a method to check if a player has the undead role
         if (playerRole instanceof UndeadRole) {
-            // Check if it's daytime (0-12300 ticks)
-            long time = Bukkit.getWorld(GameManager.WORLD_NAME).getTime();
-            boolean isDaytime = time >= 0 && time < 12300;
-
-            // Check if the player is exposed to the sky (light level from sky is high)
-            boolean isExposedToSky = player.getLocation().getBlock().getLightFromSky() >= 15;
-
-            if (isDaytime && isExposedToSky) {
+            if (isInSun(player) && !isProtected(player)) {
                 // The player should burn in the sunlight
                 player.setFireTicks(20 * 3); // Burn the player for 5 seconds
             }
         }
+    }
+
+    private static boolean isInSun(Player player) {
+        boolean isDaytime = Bukkit.getWorld(GameManager.WORLD_NAME).getTime() < SUNSET;
+        return isDaytime && player.getLocation().getBlock().getLightFromSky() >= 15;
+    }
+
+    /** Only by something that can wear out, so not by a pumpkin. */
+    private static boolean isProtected(Player player) {
+        ItemStack helmet = player.getInventory().getHelmet();
+        return helmet != null && helmet.getType().getMaxDurability() > 0;
+    }
+
+    @Override
+    public void everySecond() {
+        if (isInSun(player) && isProtected(player) && ++sunSeconds % SECONDS_PER_HELMET_DAMAGE == 0) {
+            player.damageItemStack(EquipmentSlot.HEAD, 1);
+        }
+    }
+
+    /** Only in the overworld, because the other worlds have no night. Arena monsters have their own difficulty. */
+    @EventHandler(ignoreCancelled = true)
+    public void onNightHit(EntityDamageByEntityEvent event) {
+        if (!(event.getDamager() instanceof Player player) || !MeleeDamageListener.isMelee(event)) return;
+        if (!(gameManager.getRole(player) instanceof UndeadRole) || Arenas.isArenaMob(event.getEntity())) return;
+        if (player.getWorld().getName().equals(GameManager.WORLD_NAME) && player.getWorld().getTime() >= SUNSET) {
+            event.setDamage(event.getDamage() * NIGHT_DAMAGE);
+        }
+    }
+
+    /** Healing potions heal 4 where Harming potions do 6 damage, just like for other undead mobs. */
+    @EventHandler(ignoreCancelled = true)
+    public void onHealingPotion(EntityRegainHealthEvent event) {
+        if (event.getRegainReason() != EntityRegainHealthEvent.RegainReason.MAGIC) return;
+        if (!(event.getEntity() instanceof Player player) || !(gameManager.getRole(player) instanceof UndeadRole)) return;
+
+        event.setCancelled(true);
+        turningPotion = true;
+        try {
+            player.damage(event.getAmount() * 1.5, DamageSource.builder(DamageType.MAGIC).build());
+        } finally {
+            turningPotion = false;
+        }
+    }
+
+    @EventHandler(priority = EventPriority.LOW, ignoreCancelled = true)
+    public void onHarmingPotion(EntityDamageEvent event) {
+        if (turningPotion || !MeleeDamageListener.isMagic(event) || !(event.getEntity() instanceof Player player)) return;
+        if (!(gameManager.getRole(player) instanceof UndeadRole)) return;
+
+        // Evokers and guardians do magic damage too
+        Entity source = event.getDamageSource().getDirectEntity();
+        if (source != null && !source.equals(player) && !(source instanceof ThrownPotion) && !(source instanceof AreaEffectCloud) && !(source instanceof AbstractArrow)) return;
+        event.setCancelled(true);
+        heal(player, event.getDamage() / 1.5);
     }
 
     @Override
@@ -175,20 +242,23 @@ public class UndeadRole extends GenericRole implements Listener {
 
     @Override
     public List<String> summary() {
-        return List.of("+ Mobs leave you alone", "+ Eats rotten flesh", "- Burns in daylight", "- Other food is bad for you");
+        return List.of("+ Mobs leave you alone", "+ Eats rotten flesh", "+ Hits twice as hard at night", "- Burns without a helmet", "- Other food is bad for you");
     }
 
     @Override
     public List<String> pros() {
         return List.of(
             "Hostile mobs ignore you until you attack something",
-            "Rotten flesh is a good meal, with no hunger effect");
+            "Rotten flesh is a good meal, with no hunger effect",
+            "Hits twice as hard at night in the overworld, except in arenas",
+            "Harming potions heal you");
     }
 
     @Override
     public List<String> cons() {
         return List.of(
-            "Burns in daylight",
+            "Burns in daylight, unless you wear a helmet. The sun slowly wears it out",
+            "Healing potions hurt you, but Regeneration still works",
             "Any other food makes you hungrier");
     }
 }

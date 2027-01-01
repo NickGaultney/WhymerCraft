@@ -25,7 +25,9 @@ public class GluttonRole extends GenericRole implements Listener {
 
     private static final double HEALS = 8;
     private static final int FILLS = 4;
-    private static final int EATING_TICKS = 30;
+    private static final double HEALS_SELF = 2;
+    /** Between any two favorite foods. */
+    private static final int FAVORITE_TICKS = 60;
 
     public GluttonRole(GameManager gameManager) {
         super(gameManager);
@@ -63,11 +65,11 @@ public class GluttonRole extends GenericRole implements Listener {
         event.setCancelled(true);
         if (glutton.hasCooldown(food)) return;
 
-        glutton.setCooldown(food, EATING_TICKS);
         item.subtract();
         glutton.setFoodLevel(Math.min(20, glutton.getFoodLevel() + FILLS));
         glutton.setSaturation(Math.min(glutton.getFoodLevel(), glutton.getSaturation() + FILLS));
         glutton.getWorld().playSound(glutton.getLocation(), Sound.ENTITY_GENERIC_EAT, 1.0f, 1.0f);
+        heal(glutton, HEALS_SELF);
         healFans(glutton, food);
     }
 
@@ -76,6 +78,7 @@ public class GluttonRole extends GenericRole implements Listener {
     public void onEat(PlayerItemConsumeEvent event) {
         Player glutton = event.getPlayer();
         if (!event.getItem().getType().isEdible() || !(gameManager.getRole(glutton) instanceof GluttonRole)) return;
+        heal(glutton, HEALS_SELF);
         if (healFans(glutton, event.getItem().getType())) return;
 
         List<Player> teammates = gameManager.getTeammates(glutton);
@@ -100,7 +103,12 @@ public class GluttonRole extends GenericRole implements Listener {
             fan.sendActionBar(Component.text(glutton.getName() + " ate your favorite food and healed you", NamedTextColor.GREEN));
             glutton.sendActionBar(Component.text("You healed " + fan.getName(), NamedTextColor.GREEN));
         }
-        return !fans.isEmpty();
+        if (fans.isEmpty()) return false;
+
+        for (Player teammate : gameManager.getTeammates(glutton)) {
+            glutton.setCooldown(gameManager.getRole(teammate).favoriteFood(), FAVORITE_TICKS);
+        }
+        return true;
     }
 
     @EventHandler(ignoreCancelled = true)
@@ -117,7 +125,7 @@ public class GluttonRole extends GenericRole implements Listener {
 
     @Override
     public List<String> summary() {
-        return List.of("+ Heals others by eating", "+ No matter how far away", "- Gets hungry twice as fast");
+        return List.of("+ Heals others by eating", "+ No matter how far away", "+ Meals heal you 1 heart too", "- Gets hungry twice as fast");
     }
 
     @Override
@@ -125,12 +133,14 @@ public class GluttonRole extends GenericRole implements Listener {
         return List.of(
             "Right-click the air with another player's favorite food to eat it and heal them 4 hearts, no matter how far away",
             "Eating anything else tells you what someone's favorite is",
-            "You can eat favorites even if they aren't really food");
+            "You can eat favorites even if they aren't really food",
+            "Every meal heals you 1 heart too");
     }
 
     @Override
     public List<String> cons() {
         return List.of(
-            "Gets hungry twice as fast");
+            "Gets hungry twice as fast",
+            "Has to wait 3 seconds between favorite foods");
     }
 }

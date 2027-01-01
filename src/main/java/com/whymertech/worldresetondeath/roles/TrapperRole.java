@@ -1,5 +1,10 @@
 package com.whymertech.worldresetondeath.roles;
 
+import org.bukkit.plugin.Plugin;
+import org.bukkit.inventory.ShapelessRecipe;
+import org.bukkit.inventory.RecipeChoice;
+import org.bukkit.event.inventory.PrepareItemCraftEvent;
+import com.whymertech.worldresetondeath.CurseEffects;
 import java.util.List;
 
 import net.kyori.adventure.text.Component;
@@ -33,6 +38,7 @@ public class TrapperRole extends GenericRole implements Listener {
 
     private static final String TRAP = "trap";
     private static final int TRAPS = 10;
+    private static final int CRAFTED_TRAPS = 2;
     /** Marks the zombie that holds on to a dead player, who can't be revived without it. */
     private static final NamespacedKey PLAYER_ZOMBIE = new NamespacedKey("worldresetondeath", "player_uuid");
 
@@ -56,9 +62,38 @@ public class TrapperRole extends GenericRole implements Listener {
         giveBasePickaxe();
         giveBaseShovel();
 
+        player.getInventory().addItem(createTraps(TRAPS));
+    }
+
+    static boolean isPlayerZombie(Entity entity) {
+        return entity.getPersistentDataContainer().has(PLAYER_ZOMBIE);
+    }
+
+    public static void addRecipe(Plugin plugin) {
+        ItemStack traps = createTraps(CRAFTED_TRAPS);
+        ShapelessRecipe recipe = new ShapelessRecipe(new NamespacedKey(plugin, TRAP), traps);
+        recipe.addIngredient(new RecipeChoice.MaterialChoice(Material.EGG, Material.BLUE_EGG, Material.BROWN_EGG));
+        recipe.addIngredient(Material.IRON_INGOT);
+        recipe.addIngredient(Material.STRING);
+        Bukkit.addRecipe(recipe);
+    }
+
+    private static ItemStack createTraps(int amount) {
         ItemStack traps = createRoleItem(Material.EGG, TRAP, "Trap");
-        traps.setAmount(TRAPS);
-        player.getInventory().addItem(traps);
+        traps.setAmount(amount);
+        return traps;
+    }
+
+    @EventHandler
+    public void onPrepareCraft(PrepareItemCraftEvent event) {
+        if (!isRoleItem(event.getInventory().getResult(), TRAP)) return;
+        boolean isTrapper = event.getView().getPlayer() instanceof Player player && gameManager.getRole(player) instanceof TrapperRole;
+        if (!isTrapper) event.getInventory().setResult(null);
+    }
+
+    @Override
+    public double meleeDamage() {
+        return 0.75;
     }
 
     @EventHandler(ignoreCancelled = true)
@@ -81,7 +116,7 @@ public class TrapperRole extends GenericRole implements Listener {
         if (!(target instanceof Mob mob) || mob.isDead()) return null;
 
         Material egg = Bukkit.getItemFactory().getSpawnEgg(mob.getType());
-        if (egg == null || mob instanceof Boss || Arenas.isArenaMob(mob) || mob.getPersistentDataContainer().has(PLAYER_ZOMBIE)) {
+        if (egg == null || mob instanceof Boss || Arenas.isArenaMob(mob) || isPlayerZombie(mob) || CurseEffects.isHunter(mob)) {
             player.sendActionBar(Component.text("You can't trap that", NamedTextColor.RED));
             return null;
         }
@@ -108,7 +143,7 @@ public class TrapperRole extends GenericRole implements Listener {
 
     @Override
     public List<String> summary() {
-        return List.of("+ Catches mobs in eggs", "+ Lets them out anywhere");
+        return List.of("+ Catches mobs in eggs", "+ They fight for you at first", "+ Can craft more traps", "- Weak in melee");
     }
 
     @Override
@@ -116,6 +151,14 @@ public class TrapperRole extends GenericRole implements Listener {
         return List.of(
             "Starts with 10 traps. Throw one at any mob except a boss to catch it in an egg",
             "Use the egg to let the mob out again, wherever you want",
+            "Mobs you let out fight for you for 60 seconds, one at a time. After that they're as dangerous as before",
+            "Craft 2 more traps from an egg, an iron ingot and string",
             "Traps that miss can be picked up again");
+    }
+
+    @Override
+    public List<String> cons() {
+        return List.of(
+            "Hits 25% weaker in melee");
     }
 }
