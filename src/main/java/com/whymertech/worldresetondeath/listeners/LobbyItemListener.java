@@ -125,7 +125,7 @@ public class LobbyItemListener implements Listener {
             menu.setItem(LOCKED_ROLES_SLOT, createButton(Material.TRIAL_KEY, "Locked Roles", "See which roles you haven't unlocked yet, and how to get them"));
             menu.setItem(SETTINGS_SLOT, createButton(Material.COMPARATOR, "Settings", "Handicaps, augments and everything else about the run"));
             menu.setItem(RANDOM_SLOT, createRandomItem(RANDOM, "Any of your unlocked roles"));
-            menu.setItem(RANDOM_NO_REPEATS_SLOT, createRandomItem(RANDOM_NO_REPEATS, "Any of your unlocked roles that nobody else has"));
+            menu.setItem(RANDOM_NO_REPEATS_SLOT, createRandomItem(RANDOM_NO_REPEATS, "A random role that nobody else is playing yet"));
         }
         player.openInventory(menu);
     }
