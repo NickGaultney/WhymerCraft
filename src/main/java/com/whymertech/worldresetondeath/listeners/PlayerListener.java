@@ -1,5 +1,6 @@
 package com.whymertech.worldresetondeath.listeners;
 
+import com.destroystokyo.paper.event.player.PlayerAdvancementCriterionGrantEvent;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.format.NamedTextColor;
 import org.bukkit.entity.Player;
@@ -34,6 +35,12 @@ public class PlayerListener implements Listener {
         }
         player.sendMessage(welcomeMessage());
         gameManager.getObjectiveManager().showObjective(player); // Only if they logged back into the run
+    }
+
+    /** Everyone would get the same advancements again in every run. The hidden ones that unlock recipes still work. */
+    @EventHandler(ignoreCancelled = true)
+    public void onAdvancement(PlayerAdvancementCriterionGrantEvent event) {
+        if (!event.getAdvancement().getKey().getKey().startsWith("recipes/")) event.setCancelled(true);
     }
 
     private Component welcomeMessage() {
