@@ -113,8 +113,6 @@ public class Plugin extends JavaPlugin implements Listener
         getServer().getPluginManager().registerEvents(new DoubleJumpListener(this, gameManager), this);
         getServer().getPluginManager().registerEvents(new AnvilListener(gameManager), this);
         getServer().getPluginManager().registerEvents(new EnchantmentListener(gameManager), this);
-        LobbyItemListener roleMenu = new LobbyItemListener(gameManager, unlocks);
-        getServer().getPluginManager().registerEvents(roleMenu, this);
         getServer().getPluginManager().registerEvents(new MobDamageListener(gameManager), this);
         getServer().getPluginManager().registerEvents(new HandicapListener(gameManager), this);
         getServer().getPluginManager().registerEvents(new MeleeDamageListener(gameManager), this);
@@ -163,6 +161,11 @@ public class Plugin extends JavaPlugin implements Listener
         DifficultyScaler scaler = new DifficultyScaler(gameManager, augments);
         getServer().getPluginManager().registerEvents(scaler, this);
         scaler.start(this);
+        SettingsMenu settings = new SettingsMenu(gameManager, augments, scaler);
+        getServer().getPluginManager().registerEvents(settings, this);
+        getCommand("settings").setExecutor(settings);
+        LobbyItemListener roleMenu = new LobbyItemListener(gameManager, unlocks, settings);
+        getServer().getPluginManager().registerEvents(roleMenu, this);
         new Ambushes(gameManager, augments).start(this);
         LightView lightView = new LightView(gameManager);
         lightView.start(this);

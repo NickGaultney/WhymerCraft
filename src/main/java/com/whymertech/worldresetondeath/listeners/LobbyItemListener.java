@@ -1,5 +1,6 @@
 package com.whymertech.worldresetondeath.listeners;
 
+import com.whymertech.worldresetondeath.SettingsMenu;
 import org.bukkit.event.Listener;
 
 import org.bukkit.Bukkit;
@@ -30,10 +31,12 @@ public class LobbyItemListener implements Listener {
 
     private final GameManager gameManager;
     private final Unlocks unlocks;
+    private final SettingsMenu settings;
 
-    public LobbyItemListener(GameManager gameManager, Unlocks unlocks) {
+    public LobbyItemListener(GameManager gameManager, Unlocks unlocks, SettingsMenu settings) {
         this.gameManager = gameManager;
         this.unlocks = unlocks;
+        this.settings = settings;
     }
 
     private record MenuRole(Material icon, ChatColor color, String name) {}
@@ -62,17 +65,24 @@ public class LobbyItemListener implements Listener {
     private static final MenuRole RANDOM = new MenuRole(Material.NETHER_STAR, ChatColor.LIGHT_PURPLE, "Random");
     private static final MenuRole RANDOM_NO_REPEATS = new MenuRole(Material.END_CRYSTAL, ChatColor.LIGHT_PURPLE, "Random No Repeats");
 
+    private static final int SWITCH_SLOT = 45;
+    private static final int LOCKED_ROLES_SLOT = 46;
+    private static final int SETTINGS_SLOT = 47;
     private static final int RANDOM_SLOT = 49;
     private static final int RANDOM_NO_REPEATS_SLOT = 50;
+    private static final int BAR_LENGTH = 20;
 
     private static final String SELECTOR_TITLE = ChatColor.DARK_PURPLE + "Select Your Role";
     private static final String INFO_TITLE = ChatColor.DARK_PURPLE + "Role Info";
+    private static final String LOCKED_TITLE = ChatColor.DARK_PURPLE + "Locked Roles";
 
     @EventHandler
     public void onInventoryClick(InventoryClickEvent event) {
         String title = event.getView().getTitle();
         if (title.equals(SELECTOR_TITLE) || title.equals(INFO_TITLE)) {
             handleMenuClick(event);
+        } else if (title.equals(LOCKED_TITLE)) {
+            handleLockedRolesClick(event);
         }
     }
 
@@ -110,12 +120,76 @@ public class LobbyItemListener implements Listener {
         for (int i = 0; i < MENU_ROLES.size(); i++) {
             menu.setItem(slotOf(i), createRoleItem(player, MENU_ROLES.get(i)));
         }
-        menu.setItem(45, switchButton);
+        menu.setItem(SWITCH_SLOT, switchButton);
         if (title.equals(SELECTOR_TITLE)) {
+            menu.setItem(LOCKED_ROLES_SLOT, createButton(Material.TRIAL_KEY, "Locked Roles", "See which roles you haven't unlocked yet, and how to get them"));
+            menu.setItem(SETTINGS_SLOT, createButton(Material.COMPARATOR, "Settings", "Handicaps, augments and everything else about the run"));
             menu.setItem(RANDOM_SLOT, createRandomItem(RANDOM, "Any of your unlocked roles"));
             menu.setItem(RANDOM_NO_REPEATS_SLOT, createRandomItem(RANDOM_NO_REPEATS, "Any of your unlocked roles that nobody else has"));
         }
         player.openInventory(menu);
+    }
+
+    /** Only the roles this player still has to unlock, with how to do that. */
+    public void openLockedRolesMenu(Player player) {
+        Inventory menu = Bukkit.createInventory(null, 54, LOCKED_TITLE);
+        List<MenuRole> locked = lockedRoles(player);
+        for (int i = 0; i < locked.size(); i++) {
+            menu.setItem(slotOf(i), createLockedRoleItem(player, locked.get(i)));
+        }
+        if (locked.isEmpty()) {
+            menu.setItem(22, createButton(Material.NETHER_STAR, "Nothing is locked", gameManager.areUnlocksEnabled() ? "You've unlocked every role!" : "Everyone can pick any role right now"));
+        }
+        menu.setItem(SWITCH_SLOT, createMenuItem(Material.ENDER_PEARL, ChatColor.WHITE + "Role Selector"));
+        player.openInventory(menu);
+    }
+
+    private List<MenuRole> lockedRoles(Player player) {
+        return MENU_ROLES.stream().filter(role -> unlocks.lockedBy(player, role.name()) != null).toList();
+    }
+
+    private ItemStack createLockedRoleItem(Player player, MenuRole menuRole) {
+        Feat feat = unlocks.lockedBy(player, menuRole.name());
+        int progress = unlocks.getProgress(player.getUniqueId(), feat);
+        boolean ready = unlocks.isReady(player.getUniqueId(), feat);
+
+        List<String> lore = new ArrayList<>();
+        lore.addAll(Lore.wrap(ready ? ChatColor.GREEN : ChatColor.YELLOW, "1. ", feat.description() + (ready ? " (done)" : "")));
+        if (!ready) lore.add("   " + progressBar(progress, feat.goal()) + ChatColor.GRAY + " " + progress + "/" + feat.goal());
+        lore.addAll(Lore.wrap(ready ? ChatColor.YELLOW : ChatColor.GRAY, "2. ", "Use /challenge " + feat.role() + " during a run, and win the fight"));
+        lore.add("");
+        gameManager.getRoleFromName(player, menuRole.name()).summary().forEach(line -> lore.add((line.startsWith("-") ? ChatColor.RED : ChatColor.GREEN) + line));
+        lore.add(ChatColor.DARK_GRAY + "Click for details");
+
+        ItemStack item = createMenuItem(menuRole.icon(), menuRole.color() + menuRole.name() + (ready ? ChatColor.YELLOW + " (ready to fight)" : ""));
+        item.editMeta(meta -> {
+            meta.setLore(lore);
+            meta.setAttributeModifiers(ImmutableMultimap.of());
+            meta.addItemFlags(ItemFlag.HIDE_ATTRIBUTES);
+        });
+        return item;
+    }
+
+    private static String progressBar(int progress, int goal) {
+        int filled = progress * BAR_LENGTH / goal;
+        return ChatColor.GREEN + "|".repeat(filled) + ChatColor.DARK_GRAY + "|".repeat(BAR_LENGTH - filled);
+    }
+
+    private void handleLockedRolesClick(InventoryClickEvent event) {
+        event.setCancelled(true);
+        if (!event.getView().getTopInventory().equals(event.getClickedInventory())) return;
+
+        Player player = (Player) event.getWhoClicked();
+        if (event.getSlot() == SWITCH_SLOT) {
+            openRoleSelectorMenu(player);
+            return;
+        }
+        List<MenuRole> locked = lockedRoles(player);
+        for (int i = 0; i < locked.size(); i++) {
+            if (slotOf(i) != event.getSlot()) continue;
+            player.closeInventory();
+            player.performCommand("roleinfo " + locked.get(i).name());
+        }
     }
 
     /** Rows of 7, with a border. */
@@ -163,6 +237,12 @@ public class LobbyItemListener implements Listener {
         return item;
     }
 
+    private ItemStack createButton(Material icon, String name, String description) {
+        ItemStack item = createMenuItem(icon, ChatColor.WHITE + name);
+        item.editMeta(meta -> meta.setLore(Lore.wrap(ChatColor.GRAY, "", description)));
+        return item;
+    }
+
     private ItemStack createMenuItem(Material material, String name) {
         ItemStack item = new ItemStack(material);
         ItemMeta meta = item.getItemMeta();
@@ -181,6 +261,14 @@ public class LobbyItemListener implements Listener {
         ItemStack clickedItem = event.getCurrentItem();
         if (clickedItem == null) return;
         MenuRole clicked = roleAt(event.getSlot());
+        if (event.getView().getTitle().equals(SELECTOR_TITLE) && event.getSlot() == LOCKED_ROLES_SLOT) {
+            openLockedRolesMenu(player);
+            return;
+        }
+        if (event.getView().getTitle().equals(SELECTOR_TITLE) && event.getSlot() == SETTINGS_SLOT) {
+            settings.open(player);
+            return;
+        }
 
         switch (clickedItem.getType()) {
             case AIR -> {}

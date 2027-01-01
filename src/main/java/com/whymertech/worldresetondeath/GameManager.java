@@ -526,7 +526,7 @@ public class GameManager {
     }
 
     /** Whether anyone has ever been in the current run, even if they've left it again. */
-    private boolean hasBeenEntered() {
+    public boolean hasBeenEntered() {
         return gameLog.getBoolean(gamePath("entered"), countJoinedPlayers() > 0);
     }
 

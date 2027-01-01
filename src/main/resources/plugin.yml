@@ -39,6 +39,9 @@ commands:
   handicap:
     description: Show or choose how many nights the start of a run is easier, whether there is a home base, and which players always have it easier
     usage: "Use /handicap [calm | respawn] [nights | off], /handicap base [on | off | number of weakness potions], /handicap <player> respawn [on | off], or /handicap <player> damage [percent less | off]"
+  settings:
+    description: See the settings of this run. Anyone can change them until the first player joins, and their own handicaps at any time
+    usage: /settings
   minerspawn:
     description: Show or choose where Miners start a run
     usage: /minerspawn [underground | spawn]
