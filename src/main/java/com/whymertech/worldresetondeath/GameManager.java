@@ -47,6 +47,7 @@ public class GameManager {
     public static final String NETHER_WORLD_NAME = WORLD_NAME + "_nether";
     public static final String END_WORLD_NAME = WORLD_NAME + "_the_end";
     public static final String LOBBY_WORLD_NAME = "lobby";
+    private static final long TICKS_PER_DAY = 24000;
     public static final long RECREATE_DELAY = 100L; // 5 second delay
 
     /** One line of the game history. Fields that were never recorded are null. */
@@ -250,6 +251,16 @@ public class GameManager {
         saveGameLog();
     }
 
+    /** Whether mobs get a different augment every day. */
+    public boolean isAugmentsEnabled() {
+        return gameLog.getBoolean("augments", true);
+    }
+
+    public void setAugmentsEnabled(boolean enabled) {
+        gameLog.set("augments", enabled);
+        saveGameLog();
+    }
+
     /** How many players have entered the current run, including any who are offline now. */
     public int countJoinedPlayers() {
         var players = gameLog.getConfigurationSection(gamePath("players"));
@@ -397,6 +408,15 @@ public class GameManager {
     public static boolean isGameWorld(World world) {
         String name = world.getName();
         return name.equals(WORLD_NAME) || name.equals(NETHER_WORLD_NAME) || name.equals(END_WORLD_NAME);
+    }
+
+    public static List<World> gameWorlds() {
+        return Bukkit.getWorlds().stream().filter(GameManager::isGameWorld).toList();
+    }
+
+    /** How many nights the current run has lasted so far. */
+    public int nightsPassed() {
+        return (int) (Bukkit.getWorld(WORLD_NAME).getFullTime() / TICKS_PER_DAY);
     }
 
     /** True when there's a run to join: the world is loaded and isn't about to be replaced. */

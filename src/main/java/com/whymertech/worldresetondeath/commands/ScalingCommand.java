@@ -24,7 +24,7 @@ public class ScalingCommand implements CommandExecutor {
         if (args.length == 0) {
             sender.sendMessage("Difficulty scaling is " + (gameManager.isScalingEnabled() ? "on." : "off."));
             if (gameManager.isWorldReady()) {
-                sender.sendMessage("Nights passed: " + scaler.nightsPassed() + ". " + scaler.describe());
+                sender.sendMessage("Nights passed: " + gameManager.nightsPassed() + ". " + scaler.describe());
             }
             return true;
         }

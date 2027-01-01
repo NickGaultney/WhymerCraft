@@ -5,6 +5,7 @@ import com.whymertech.worldresetondeath.recipes.BlackSmithRecipes;
 import com.whymertech.worldresetondeath.roles.*;
 import org.bukkit.plugin.java.JavaPlugin;
 
+import com.whymertech.worldresetondeath.commands.AugmentsCommand;
 import com.whymertech.worldresetondeath.commands.FishingCommand;
 import com.whymertech.worldresetondeath.commands.GamesCommand;
 import com.whymertech.worldresetondeath.commands.JoinCommand;
@@ -89,13 +90,17 @@ public class Plugin extends JavaPlugin implements Listener
         getServer().getPluginManager().registerEvents(new RogueRole(gameManager), this);
         getServer().getPluginManager().registerEvents(new TheHatRole(gameManager), this);
 
-        DifficultyScaler scaler = new DifficultyScaler(gameManager);
+        Augments augments = new Augments(gameManager);
+        getServer().getPluginManager().registerEvents(augments, this);
+        augments.start(this);
+
+        DifficultyScaler scaler = new DifficultyScaler(gameManager, augments);
         getServer().getPluginManager().registerEvents(scaler, this);
         scaler.start(this);
         new Ambushes(gameManager, scaler).start(this);
 
         getCommand("kys").setExecutor(new KysCommand(this, gameManager)); // Registering the kys command
-        getCommand("join").setExecutor(new JoinCommand(this, gameManager)); // Registering the join command
+        getCommand("join").setExecutor(new JoinCommand(this, gameManager, augments)); // Registering the join command
         getCommand("lobby").setExecutor(new LobbyCommand(this, gameManager)); // Registering the lobby command
         getCommand("role").setExecutor(new RoleCommand(gameManager));   // Registering the role command
         getCommand("role").setTabCompleter(new RoleTabCompleter());
@@ -104,6 +109,7 @@ public class Plugin extends JavaPlugin implements Listener
         getCommand("nextseed").setExecutor(new NextSeedCommand(seedManager));
         getCommand("nextseed").setTabCompleter(new NextSeedCommand(seedManager));
         getCommand("revive").setExecutor(new ReviveCommand(gameManager));
+        getCommand("augments").setExecutor(new AugmentsCommand(gameManager, augments));
         getCommand("scaling").setExecutor(new ScalingCommand(gameManager, scaler));
         getCommand("fishing").setExecutor(new FishingCommand());
         getCommand("spawn").setExecutor(new SpawnCommand(this, gameManager));

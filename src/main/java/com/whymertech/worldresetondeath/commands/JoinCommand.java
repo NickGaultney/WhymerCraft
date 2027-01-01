@@ -6,6 +6,7 @@ import org.bukkit.command.CommandExecutor;
 import org.bukkit.command.CommandSender;
 import org.bukkit.entity.Player;
 
+import com.whymertech.worldresetondeath.Augments;
 import com.whymertech.worldresetondeath.GameManager;
 import com.whymertech.worldresetondeath.Plugin;
 import com.whymertech.worldresetondeath.roles.GenericRole;
@@ -13,10 +14,12 @@ import com.whymertech.worldresetondeath.roles.GenericRole;
 public class JoinCommand implements CommandExecutor {
     private Plugin plugin;
     private GameManager gameManager;
+    private final Augments augments;
 
-    public JoinCommand(Plugin plugin, GameManager gameManager) {
+    public JoinCommand(Plugin plugin, GameManager gameManager, Augments augments) {
         this.plugin = plugin;
         this.gameManager = gameManager;
+        this.augments = augments;
     }
 
     @Override
@@ -40,6 +43,7 @@ public class JoinCommand implements CommandExecutor {
                                 plugin.getLogger().info(sender.getName() + " executed /join command");
                                 gameManager.addPlayer(player);
                                 GenericRole.describe(gameManager.getRole(player), player);
+                                augments.describe(player);
                                 gameManager.getObjectiveManager().showObjective(player);
                             } else {
                                 player.sendMessage("You must select a role first.");
