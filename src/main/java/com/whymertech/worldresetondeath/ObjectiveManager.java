@@ -109,7 +109,7 @@ public class ObjectiveManager implements Listener {
 
             if (globalInventory.contains(gameManager.getObjectiveMaterial())) {
                 Bukkit.broadcastMessage("Victory is yours!");
-                gameManager.resetGame();
+                gameManager.resetGame("Won");
             }
         });
     }

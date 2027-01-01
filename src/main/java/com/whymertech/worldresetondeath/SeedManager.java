@@ -4,6 +4,7 @@ import java.io.File;
 import java.io.IOException;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 import java.util.concurrent.ThreadLocalRandom;
 
 import org.bukkit.WorldType;
@@ -21,6 +22,62 @@ public class SeedManager {
     public SeedManager(Plugin plugin) {
         this.plugin = plugin;
         this.seedFile = new File(plugin.getDataFolder(), "seedFile.yml");
+    }
+
+    /**
+     * Returns the seed for a new run: the one chosen with /nextseed if there is one,
+     * otherwise whatever the current mode gives.
+     */
+    public SeedChoice takeNextSeed() {
+        YamlConfiguration config = YamlConfiguration.loadConfiguration(seedFile);
+        Long selected = parseSeed(config.getString("next.seed", ""));
+
+        if (selected != null) {
+            SeedChoice choice = new SeedChoice(selected, worldTypeFromName(config.getString("next.type", "")));
+            config.set("next", null); // It's only for one run
+            save(config);
+            return choice;
+        }
+        if (isAlwaysRandom()) {
+            return new SeedChoice(ThreadLocalRandom.current().nextLong(), WorldType.NORMAL);
+        }
+        return pickSeed();
+    }
+
+    /** Uses this seed for the next run only. */
+    public void selectNextSeed(SeedChoice choice) {
+        YamlConfiguration config = YamlConfiguration.loadConfiguration(seedFile);
+        config.set("next.seed", Long.toString(choice.seed()));
+        config.set("next.type", choice.worldType().name());
+        save(config);
+    }
+
+    /** Switches between a fully random seed every run and picking from the pool. Drops any selected seed. */
+    public void setAlwaysRandom(boolean alwaysRandom) {
+        YamlConfiguration config = YamlConfiguration.loadConfiguration(seedFile);
+        config.set("next", null);
+        config.set("mode", alwaysRandom ? "random" : "pool");
+        save(config);
+    }
+
+    private boolean isAlwaysRandom() {
+        return "random".equalsIgnoreCase(YamlConfiguration.loadConfiguration(seedFile).getString("mode", "pool"));
+    }
+
+    /** Describes where the next run's seed will come from. */
+    public String describeNextSeed() {
+        YamlConfiguration config = YamlConfiguration.loadConfiguration(seedFile);
+        Long selected = parseSeed(config.getString("next.seed", ""));
+        if (selected != null) {
+            return "The next run will use seed " + selected + " (" + worldTypeFromName(config.getString("next.type", "")).name().toLowerCase(Locale.ROOT) + ").";
+        }
+
+        ConfigurationSection pool = config.getConfigurationSection("seeds");
+        int poolSize = pool == null ? 0 : pool.getKeys(false).size();
+        if (isAlwaysRandom() || poolSize == 0) {
+            return "The next run will use a random seed.";
+        }
+        return "The next run will use a seed from the pool, which has " + poolSize + ".";
     }
 
     /**
@@ -73,10 +130,14 @@ public class SeedManager {
         YamlConfiguration seeds = YamlConfiguration.loadConfiguration(seedFile);
         seeds.set("seeds." + seed + ".name", name);
 
+        save(seeds);
+    }
+
+    private void save(YamlConfiguration config) {
         try {
-            seeds.save(seedFile);
+            config.save(seedFile);
         } catch (IOException e) {
-            plugin.getLogger().severe("Failed to add seed to seed file: " + e.getMessage());
+            plugin.getLogger().severe("Failed to save the seed file: " + e.getMessage());
         }
     }
 }

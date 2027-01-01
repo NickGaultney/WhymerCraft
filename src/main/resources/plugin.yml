@@ -24,3 +24,9 @@ commands:
   resetplayer:
     description: Resets the player's role and returns to lobby
     usage: /resetplayer <player name>
+  nextseed:
+    description: Choose the seed for the next run
+    usage: /nextseed [<seed> [world type] | random | pool]
+  games:
+    description: Show the games played so far and their seeds
+    usage: /games [page]

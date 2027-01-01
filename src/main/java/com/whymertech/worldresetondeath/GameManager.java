@@ -4,6 +4,7 @@ import org.bukkit.*;
 import org.bukkit.advancement.Advancement;
 import org.bukkit.advancement.AdvancementProgress;
 import org.bukkit.attribute.Attribute;
+import org.bukkit.configuration.InvalidConfigurationException;
 import org.bukkit.configuration.file.YamlConfiguration;
 import org.bukkit.entity.Player;
 import org.bukkit.potion.PotionEffect;
@@ -25,6 +26,10 @@ import java.io.File;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.StandardCopyOption;
+import java.time.LocalDateTime;
+import java.time.format.DateTimeFormatter;
+import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -42,6 +47,11 @@ public class GameManager {
     public static final String END_WORLD_NAME = WORLD_NAME + "_the_end";
     public static final String LOBBY_WORLD_NAME = "lobby";
     public static final long RECREATE_DELAY = 100L; // 5 second delay
+
+    /** One line of the game history. Fields that were never recorded are null. */
+    public record GameRecord(int number, String seed, String worldType, String objective, String started, String result, List<String> players) {}
+
+    private static final DateTimeFormatter LOG_TIME = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm");
 
     private final Plugin plugin;
     private final SeedManager seedManager;
@@ -67,13 +77,48 @@ public class GameManager {
         this.seedManager = new SeedManager(plugin);
         this.objectiveManager = new ObjectiveManager(plugin, this);
         this.gameLogFile = new File(plugin.getDataFolder(), "game_log.yml");
-        this.gameLog = YamlConfiguration.loadConfiguration(gameLogFile);
+        this.gameLog = readGameLog();
 
         loadCurrentGame();
         loadWorld();
+        recordMissingSeed();
     }
 
     // ---------------------------------------------------------------- Saved state
+
+    /**
+     * Reads the log of every game played. If the file is damaged it's set aside rather than
+     * treated as empty, because the next save would then wipe out the history.
+     */
+    private YamlConfiguration readGameLog() {
+        YamlConfiguration log = new YamlConfiguration();
+        if (!gameLogFile.exists()) return log;
+
+        try {
+            log.load(gameLogFile);
+            return log;
+        } catch (InvalidConfigurationException e) {
+            Path backup = gameLogFile.toPath().resolveSibling("game_log_damaged_" + System.currentTimeMillis() + ".yml");
+            try {
+                Files.move(gameLogFile.toPath(), backup);
+            } catch (IOException moveFailed) {
+                throw new IllegalStateException("game_log.yml is damaged and couldn't be set aside", moveFailed);
+            }
+            plugin.getLogger().severe("game_log.yml is damaged, so a new one was started. The old one is now " + backup.getFileName());
+            return new YamlConfiguration();
+        } catch (IOException e) {
+            throw new IllegalStateException("Couldn't read game_log.yml", e);
+        }
+    }
+
+    /** Runs started before seeds were logged can still get theirs from the loaded world. */
+    private void recordMissingSeed() {
+        World world = Bukkit.getWorld(WORLD_NAME);
+        if (gameNumber > 0 && world != null && !gameLog.contains(gamePath("seed"))) {
+            gameLog.set(gamePath("seed"), Long.toString(world.getSeed()));
+            saveGameLog();
+        }
+    }
 
     private void loadCurrentGame() {
         gameNumber = gameLog.getInt("current_game.number", 0);
@@ -105,7 +150,10 @@ public class GameManager {
 
     private void saveGameLog() {
         try {
-            gameLog.save(gameLogFile);
+            // Written to a second file first, so a crash halfway through can't damage the real one
+            File unfinished = new File(plugin.getDataFolder(), "game_log.yml.tmp");
+            gameLog.save(unfinished);
+            Files.move(unfinished.toPath(), gameLogFile.toPath(), StandardCopyOption.REPLACE_EXISTING);
         } catch (IOException e) {
             plugin.getLogger().severe("Failed to save game log file: " + e.getMessage());
         }
@@ -116,7 +164,34 @@ public class GameManager {
         saveGameLog();
     }
 
-    private void startNewGame() {
+    private void logResult(String result) {
+        if (gameNumber == 0) return;
+        gameLog.set(gamePath("ended"), LocalDateTime.now().format(LOG_TIME));
+        gameLog.set(gamePath("result"), result);
+    }
+
+    /** Every game played so far, newest first. */
+    public List<GameRecord> getGameHistory() {
+        List<GameRecord> history = new ArrayList<>();
+        for (int number = gameNumber; number > 0; number--) {
+            String path = "games.game_" + number + ".";
+            if (!gameLog.contains("games.game_" + number)) continue;
+
+            List<String> players = new ArrayList<>();
+            var playerSection = gameLog.getConfigurationSection(path + "players");
+            if (playerSection != null) {
+                for (String key : playerSection.getKeys(false)) {
+                    // Logs from before the 26.4.1 update used the name as the key
+                    players.add(playerSection.getString(key + ".name", key));
+                }
+            }
+            history.add(new GameRecord(number, gameLog.getString(path + "seed"), gameLog.getString(path + "worldType"),
+                gameLog.getString(path + "objective"), gameLog.getString(path + "started"), gameLog.getString(path + "result"), players));
+        }
+        return history;
+    }
+
+    private void startNewGame(SeedManager.SeedChoice seed) {
         gameNumber++;
         mobMultiplier = 1.0;
         objectiveMaterial = objectiveManager.selectRandomObjective();
@@ -127,6 +202,9 @@ public class GameManager {
         gameLog.set("current_game.number", gameNumber);
         gameLog.set("current_game.objective", objective);
         gameLog.set(gamePath("number"), gameNumber);
+        gameLog.set(gamePath("seed"), Long.toString(seed.seed()));
+        gameLog.set(gamePath("worldType"), seed.worldType().name());
+        gameLog.set(gamePath("started"), LocalDateTime.now().format(LOG_TIME));
         gameLog.set(gamePath("mobMultiplier"), mobMultiplier);
         gameLog.set(gamePath("objective"), objective);
 
@@ -312,8 +390,12 @@ public class GameManager {
             || Files.isRegularFile(Bukkit.getWorldContainer().toPath().resolve(worldName).resolve("level.dat"));
     }
 
-    /** Ends the current run, sends everyone to the lobby and builds a new set of worlds. */
-    public void resetGame() {
+    /**
+     * Ends the current run, sends everyone to the lobby and builds a new set of worlds.
+     *
+     * @param result how the run ended, for the game log
+     */
+    public void resetGame(String result) {
         if (resetting) return;
         resetting = true;
         resetFailed = false;
@@ -321,8 +403,9 @@ public class GameManager {
         plugin.getLogger().info("Preparing to reset world...");
 
         // Anything that could go wrong here has to do so before the old worlds are deleted
-        SeedManager.SeedChoice nextSeed = seedManager.pickSeed();
-        startNewGame();
+        SeedManager.SeedChoice nextSeed = seedManager.takeNextSeed();
+        logResult(result);
+        startNewGame(nextSeed);
 
         // This is usually called from an event, and players can't be moved safely until it's over
         Bukkit.getScheduler().runTask(plugin, () -> Bukkit.getOnlinePlayers().forEach(this::resetPlayer));

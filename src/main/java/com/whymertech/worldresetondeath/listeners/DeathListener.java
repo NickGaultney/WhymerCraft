@@ -156,7 +156,7 @@ public class DeathListener implements Listener {
 
     private void gameOver(UUID playerUuid, String playerName) {
         logDeath(playerUuid, playerName);
-        gameManager.resetGame();
+        gameManager.resetGame("Lost when " + playerName + " died");
     }
 
     private void logDeath(UUID playerUuid, String playerName) {

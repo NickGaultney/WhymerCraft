@@ -29,7 +29,7 @@ public class KysCommand implements CommandExecutor {
             } else {
                 sender.sendMessage("Kill Yourself");
                 plugin.getLogger().info(sender.getName() + " executed /kys command");
-                gameManager.resetGame();
+                gameManager.resetGame("Abandoned");
             }
             return true;
         }

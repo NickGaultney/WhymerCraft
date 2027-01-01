@@ -5,9 +5,11 @@ import com.whymertech.worldresetondeath.recipes.BlackSmithRecipes;
 import com.whymertech.worldresetondeath.roles.*;
 import org.bukkit.plugin.java.JavaPlugin;
 
+import com.whymertech.worldresetondeath.commands.GamesCommand;
 import com.whymertech.worldresetondeath.commands.JoinCommand;
 import com.whymertech.worldresetondeath.commands.KysCommand;
 import com.whymertech.worldresetondeath.commands.LobbyCommand;
+import com.whymertech.worldresetondeath.commands.NextSeedCommand;
 import com.whymertech.worldresetondeath.commands.ResetPlayerCommand;
 import com.whymertech.worldresetondeath.commands.RoleCommand;
 import com.whymertech.worldresetondeath.commands.AddSeedCommand;
@@ -52,9 +54,8 @@ public class Plugin extends JavaPlugin implements Listener
         }
 
         initDeathLogFile();
-        if (!new File(getDataFolder(), "skyblock.nbt").exists()) {
-            saveResource("skyblock.nbt", false); // The Hat's starting island
-        }
+        installDefaultFile("skyblock.nbt"); // The Hat's starting island
+        installDefaultFile("seedFile.yml"); // The starting seed pool
 
         gameManager = new GameManager(this);
         seedManager = gameManager.getSeedManager();
@@ -88,6 +89,9 @@ public class Plugin extends JavaPlugin implements Listener
         getCommand("role").setTabCompleter(new RoleTabCompleter());
 
         getCommand("addseed").setExecutor(new AddSeedCommand(seedManager));   // Registering the addseed command
+        getCommand("nextseed").setExecutor(new NextSeedCommand(seedManager));
+        getCommand("nextseed").setTabCompleter(new NextSeedCommand(seedManager));
+        getCommand("games").setExecutor(new GamesCommand(gameManager));
         getCommand("givelobbyitem").setExecutor(new GiveLobbyItemCommand());   // Registering the addseed command
         getCommand("resetplayer").setExecutor(new ResetPlayerCommand(this, gameManager));   // Registering the addseed command
         getCommand("resetplayer").setTabCompleter(new ResetPlayerTabCompleter());
@@ -107,6 +111,13 @@ public class Plugin extends JavaPlugin implements Listener
 
     public File getDeathLogFile() {
         return deathLogFile;
+    }
+
+    /** Copies a file from the jar to the plugin's folder, unless there already is one. */
+    private void installDefaultFile(String name) {
+        if (!new File(getDataFolder(), name).exists()) {
+            saveResource(name, false);
+        }
     }
 
     private void initDeathLogFile() {
