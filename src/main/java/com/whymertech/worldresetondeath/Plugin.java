@@ -75,7 +75,7 @@ public class Plugin extends JavaPlugin implements Listener
         getServer().getPluginManager().registerEvents(new DoubleJumpListener(this, gameManager), this);
         getServer().getPluginManager().registerEvents(new AnvilListener(gameManager), this);
         getServer().getPluginManager().registerEvents(new EnchantmentListener(gameManager), this);
-        getServer().getPluginManager().registerEvents(new LobbyItemListener(), this);
+        getServer().getPluginManager().registerEvents(new LobbyItemListener(gameManager), this);
         getServer().getPluginManager().registerEvents(new MobDamageListener(gameManager), this);
         getServer().getPluginManager().registerEvents(new CraftingListener(this), this);
         getServer().getPluginManager().registerEvents(new FoodListener(gameManager), this);

@@ -199,7 +199,12 @@ public class GenericRole implements Role {
 
     /** Tells the player what their role does. */
     public static void describe(Role role, Player player) {
-        player.sendMessage(Component.text("Your role: " + role.name(), NamedTextColor.GOLD, TextDecoration.BOLD));
+        describe(role, player, "Your role: ");
+    }
+
+    /** Tells the player what a role does, which doesn't have to be theirs. */
+    public static void describe(Role role, Player player, String heading) {
+        player.sendMessage(Component.text(heading + role.name(), NamedTextColor.GOLD, TextDecoration.BOLD));
         role.pros().forEach(pro -> player.sendMessage(Component.text(" + " + pro, NamedTextColor.GREEN)));
         role.cons().forEach(con -> player.sendMessage(Component.text(" - " + con, NamedTextColor.RED)));
     }

@@ -7,11 +7,13 @@ import org.bukkit.command.TabCompleter;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
+import java.util.stream.Stream;
+
+import com.whymertech.worldresetondeath.GameManager;
 
 public class RoleTabCompleter implements TabCompleter {
 
-    private final List<String> roles = List.of("Drowned", "TheHat", "Adventurer", "Farmer", "Miner", "Rogue", "Archer", "Fisherman", "Blacksmith", "Enchanter", "Undead",
-        "Barbarian", "MadScientist", "BloodMedic", "Scout", "TrailBlazer", "Trapper", "Glutton");
+    private final List<String> roles = Stream.concat(Stream.of("Random"), GameManager.ROLE_NAMES.stream()).toList();
 
     @Override
     public List<String> onTabComplete(CommandSender sender, Command command, String alias, String[] args) {

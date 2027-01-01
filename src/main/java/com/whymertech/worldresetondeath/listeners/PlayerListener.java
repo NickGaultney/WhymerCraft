@@ -6,6 +6,7 @@ import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
 import org.bukkit.event.Listener;
+import org.bukkit.event.entity.EntityDamageEvent;
 import org.bukkit.event.player.PlayerJoinEvent;
 import org.bukkit.event.player.PlayerQuitEvent;
 import org.bukkit.event.player.PlayerRespawnEvent;
@@ -24,6 +25,9 @@ public class PlayerListener implements Listener {
     public void onPlayerJoin(PlayerJoinEvent event) {
         Player player = event.getPlayer();
         if (gameManager.playerHasJoined(player)) {
+            if (isInLobby(player)) {
+                player.teleport(GameManager.getLobbySpawnLocation()); // The lobby may have changed since they left
+            }
             gameManager.restoreSpectator(player);
         } else {
             gameManager.resetPlayer(player);
@@ -63,6 +67,20 @@ public class PlayerListener implements Listener {
     @EventHandler(priority = EventPriority.MONITOR)
     public void onPlayerQuit(PlayerQuitEvent event) {
         gameManager.forgetPlayer(event.getPlayer());
+    }
+
+    private static boolean isInLobby(Player player) {
+        return player.getWorld().getName().equals(GameManager.LOBBY_WORLD_NAME);
+    }
+
+    /** Nobody can die by falling off the lobby. */
+    @EventHandler
+    public void onVoidDamage(EntityDamageEvent event) {
+        if (event.getCause() == EntityDamageEvent.DamageCause.VOID && event.getEntity() instanceof Player player && isInLobby(player)) {
+            event.setCancelled(true);
+            player.setFallDistance(0);
+            player.teleport(GameManager.getLobbySpawnLocation());
+        }
     }
 
     /** Without this, leaving The End would send players to the lobby, because that's the server's main world. */

@@ -68,7 +68,11 @@ public class PortalListener implements Listener {
                     player.sendMessage("Teleporting to " + endWorld.getName());
                     plugin.getLogger().info("Teleporting to " + endWorld.getName());
                 }
-            }        
+            } else if (fromWorld.getName().equals(GameManager.LOBBY_WORLD_NAME)) {
+                // The pool of portals under the lobby catches anyone who falls off
+                event.setTo(GameManager.getLobbySpawnLocation());
+                player.setFallDistance(0);
+            }
         } else {
             plugin.getLogger().warning("could not teleport");
         }

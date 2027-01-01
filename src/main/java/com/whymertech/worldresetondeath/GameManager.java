@@ -46,6 +46,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
+import java.util.concurrent.ThreadLocalRandom;
 import java.util.stream.Stream;
 
 public class GameManager {
@@ -54,6 +55,9 @@ public class GameManager {
     public static final String NETHER_WORLD_NAME = WORLD_NAME + "_nether";
     public static final String END_WORLD_NAME = WORLD_NAME + "_the_end";
     public static final String LOBBY_WORLD_NAME = "lobby";
+    /** Every role a player can pick, as typed after /role. */
+    public static final List<String> ROLE_NAMES = List.of("Drowned", "TheHat", "Adventurer", "Farmer", "Miner", "Rogue", "Archer", "Fisherman", "Blacksmith", "Enchanter", "Undead",
+        "Barbarian", "MadScientist", "BloodMedic", "Scout", "TrailBlazer", "Trapper", "Glutton");
     private static final long TICKS_PER_DAY = 24000;
     public static final long RECREATE_DELAY = 100L; // 5 second delay
 
@@ -457,8 +461,9 @@ public class GameManager {
         return Bukkit.getWorld(WORLD_NAME).getSpawnLocation();
     }
 
-    private Location getLobbySpawnLocation() {
-        return Bukkit.getWorld(LOBBY_WORLD_NAME).getSpawnLocation();
+    public static Location getLobbySpawnLocation() {
+        // The middle of the block, because its corner can be inside a wall
+        return Bukkit.getWorld(LOBBY_WORLD_NAME).getSpawnLocation().add(0.5, 0, 0.5);
     }
 
     private void loadWorld() {
@@ -617,6 +622,7 @@ public class GameManager {
     /** Returns null if there is no role with that name. */
     public Role getRoleFromName(Player player, String roleName) {
         return switch (roleName.toLowerCase().replace(" ", "")) {
+            case "random" -> getRoleFromName(player, ROLE_NAMES.get(ThreadLocalRandom.current().nextInt(ROLE_NAMES.size())));
             case "adventurer" -> new AdventurerRole(player);
             case "miner" -> new MinerRole(player);
             case "farmer" -> new FarmerRole(player);
