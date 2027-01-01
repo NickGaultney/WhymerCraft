@@ -2,6 +2,8 @@ package com.whymertech.worldresetondeath.roles;
 
 import org.bukkit.event.vehicle.VehicleUpdateEvent;
 import org.bukkit.plugin.Plugin;
+import org.bukkit.potion.PotionEffect;
+import org.bukkit.potion.PotionEffectType;
 import org.bukkit.entity.Boat;
 import org.bukkit.GameMode;
 import java.util.Set;
@@ -18,6 +20,7 @@ import org.bukkit.entity.Item;
 import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.Listener;
+import org.bukkit.event.entity.EntityPotionEffectEvent;
 import org.bukkit.event.player.PlayerFishEvent;
 import org.bukkit.event.player.PlayerItemConsumeEvent;
 import org.bukkit.inventory.EquipmentSlotGroup;
@@ -85,6 +88,8 @@ public class FisherManRole extends GenericRole implements Listener {
 
     /** How fast each boat rowed by a Fisherman is being pushed right now. */
     private final Map<UUID, Double> boatSpeeds = new HashMap<>();
+
+    private static final int PUFFERFISH_BUFF_TICKS = 30 * 20;
 
     public double health = 20.0;
     public int speedLevel = 1;
@@ -236,6 +241,11 @@ public class FisherManRole extends GenericRole implements Listener {
             if (isFish(food)) {
                 player.setSaturation((player.getSaturation() + 12));
                 player.setFoodLevel(player.getFoodLevel() + 4);
+
+                if (food == Material.PUFFERFISH) {
+                    player.addPotionEffect(new PotionEffect(PotionEffectType.STRENGTH, PUFFERFISH_BUFF_TICKS, 0));
+                    player.addPotionEffect(new PotionEffect(PotionEffectType.REGENERATION, PUFFERFISH_BUFF_TICKS, 0));
+                }
             } 
         }
     }
@@ -267,6 +277,15 @@ public class FisherManRole extends GenericRole implements Listener {
     @Override
     public boolean canEat(Material food) {
         return isFish(food);
+    }
+
+    /** Blocks the poison, hunger and nausea from pufferfish. A Fisherman gets a buff from them instead. */
+    @EventHandler
+    public void onFoodEffect(EntityPotionEffectEvent event) {
+        if (event.getCause() != EntityPotionEffectEvent.Cause.FOOD) return;
+        if (event.getEntity() instanceof Player player && gameManager.getRole(player) instanceof FisherManRole) {
+            event.setCancelled(true);
+        }
     }
 
     /** Starts checking once a second whether each Fisherman is near water. */
@@ -335,6 +354,7 @@ public class FisherManRole extends GenericRole implements Listener {
         return List.of(
             "Can fish up rare items: use /fishing to see the odds",
             "Fish are extra filling",
+            "Pufferfish give Strength and Regeneration for 30 seconds",
             "Rows boats much faster");
     }
 
