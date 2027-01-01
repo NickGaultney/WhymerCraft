@@ -96,6 +96,7 @@ public class GameManager {
     private final List<Curse> curses = new ArrayList<>();
     public Material objectiveMaterial;
     private final Set<UUID> arenaFighters = new HashSet<>();
+    private HomeBase homeBase;
 
     public GameManager(Plugin plugin) {
         this.plugin = plugin;
@@ -106,6 +107,7 @@ public class GameManager {
 
         loadCurrentGame();
         loadWorld();
+        loadHomeBase();
         recordMissingSeed();
     }
 
@@ -244,6 +246,7 @@ public class GameManager {
         deadPlayers.clear();
         roleCache.clear();
         arenaFighters.clear();
+        homeBase = null;
 
         String objective = objectiveMaterial.getKey().toString();
         gameLog.set("current_game.number", gameNumber);
@@ -259,6 +262,7 @@ public class GameManager {
         for (Handicap handicap : Handicap.values()) {
             gameLog.set(gamePath("handicaps." + handicap.key()), getHandicapNightsForNewRuns(handicap));
         }
+        gameLog.set(gamePath("handicaps.base"), getHomeBasePotionsForNewRuns());
 
         objectiveManager.resetGlobalInventory(); // Also saves the game log
     }
@@ -326,6 +330,50 @@ public class GameManager {
         }
         saveGameLog();
         return appliesNow;
+    }
+
+    // ---------------------------------------------------------------- Home base
+
+    /** How many weakness potions the home base of the current run starts with, or {@link HomeBase#OFF} if there's no home base. */
+    public int getHomeBasePotions() {
+        return gameLog.getInt(gamePath("handicaps.base"), HomeBase.OFF);
+    }
+
+    public int getHomeBasePotionsForNewRuns() {
+        return gameLog.getInt("handicaps.base", HomeBase.OFF);
+    }
+
+    /**
+     * Changes whether every new run has a home base, and the current one if nobody has been in it yet.
+     *
+     * @return whether it applies to the current run
+     */
+    public boolean setHomeBase(int potions) {
+        gameLog.set("handicaps.base", potions);
+        boolean appliesNow = gameNumber > 0 && !hasBeenEntered(); // It's built when the first player goes in
+        if (appliesNow) {
+            gameLog.set(gamePath("handicaps.base"), potions);
+        }
+        saveGameLog();
+        return appliesNow;
+    }
+
+    /** The home base of the current run, or null if there isn't one. */
+    public HomeBase getHomeBase() {
+        return homeBase;
+    }
+
+    private void buildHomeBase() {
+        if (getHomeBasePotions() == HomeBase.OFF) return;
+        homeBase = HomeBase.build(Bukkit.getWorld(WORLD_NAME));
+        gameLog.set(gamePath("base"), List.of(homeBase.center().getX(), homeBase.center().getY(), homeBase.center().getZ()));
+        objectiveManager.addToChest(HomeBase.createPotions(getHomeBasePotions()));
+    }
+
+    private void loadHomeBase() {
+        List<Integer> center = gameLog.getIntegerList(gamePath("base"));
+        World world = Bukkit.getWorld(WORLD_NAME);
+        if (center.size() == 3 && world != null) homeBase = new HomeBase(world.getBlockAt(center.get(0), center.get(1), center.get(2)));
     }
 
     // ---------------------------------------------------------------- Stages
@@ -428,6 +476,16 @@ public class GameManager {
         saveGameLog();
     }
 
+    /** Whether Miners start deep underground, and not where everyone else does. */
+    public boolean doMinersStartUnderground() {
+        return gameLog.getBoolean("minersStartUnderground", true);
+    }
+
+    public void setMinersStartUnderground(boolean underground) {
+        gameLog.set("minersStartUnderground", underground);
+        saveGameLog();
+    }
+
     /** How many augments are active each day, or 0 if they're turned off. */
     public int getAugmentsPerDay() {
         return gameLog.getBoolean("augments", true) ? gameLog.getInt("augmentsPerDay", 1) : 0;
@@ -467,10 +525,16 @@ public class GameManager {
             .map(Player.class::cast).toList();
     }
 
+    /** Whether anyone has ever been in the current run, even if they've left it again. */
+    private boolean hasBeenEntered() {
+        return gameLog.getBoolean(gamePath("entered"), countJoinedPlayers() > 0);
+    }
+
     public void addPlayer(Player player) {
-        if (!gameLog.getBoolean(gamePath("entered"), countJoinedPlayers() > 0)) {
+        if (!hasBeenEntered()) {
             // The clock has been running since the world was created, while everyone was in the lobby
             Bukkit.getWorld(WORLD_NAME).setFullTime(0);
+            buildHomeBase();
         }
         gameLog.set(gamePath("entered"), true);
         gameLog.set(playerPath(player.getUniqueId(), "name"), player.getName());
@@ -492,7 +556,8 @@ public class GameManager {
         Role playerRole = getRole(player);
         playerRole.preparePlayer();
 
-        Location roleSpawnLocation = playerRole.getRoleSpawnLocation();
+        boolean startsWithOthers = playerRole instanceof MinerRole && !doMinersStartUnderground();
+        Location roleSpawnLocation = startsWithOthers ? null : playerRole.getRoleSpawnLocation();
         player.teleport(roleSpawnLocation != null ? roleSpawnLocation : getGameSpawnLocation());
     }
 
@@ -711,7 +776,7 @@ public class GameManager {
     }
 
     public Location getGameSpawnLocation() {
-        return Bukkit.getWorld(WORLD_NAME).getSpawnLocation();
+        return homeBase != null ? homeBase.spawn() : Bukkit.getWorld(WORLD_NAME).getSpawnLocation();
     }
 
     public static Location getLobbySpawnLocation() {

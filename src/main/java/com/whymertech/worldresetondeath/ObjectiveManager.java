@@ -75,6 +75,11 @@ public class ObjectiveManager implements Listener {
         gameManager.saveChest(Base64.getEncoder().encodeToString(contents));
     }
 
+    public void addToChest(ItemStack... items) {
+        globalInventory.addItem(items);
+        saveChest();
+    }
+
     public void createSpecialEnderChest(Location location) {
         // Set the block at the location to an Ender Chest
         Block block = location.getBlock();

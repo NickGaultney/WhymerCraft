@@ -9,7 +9,6 @@ import org.bukkit.Keyed;
 import com.whymertech.worldresetondeath.recipes.BlackSmithRecipes;
 import java.util.List;
 import org.bukkit.Material;
-import org.bukkit.World;
 import org.bukkit.enchantments.Enchantment;
 import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
@@ -28,8 +27,6 @@ import java.util.HashMap;
 
 import com.whymertech.worldresetondeath.GameManager;
 
-import org.bukkit.Bukkit;
-import org.bukkit.Location;
 
 public class BlackSmithRole extends GenericRole implements Listener{
 
@@ -56,17 +53,6 @@ public class BlackSmithRole extends GenericRole implements Listener{
         super(player);
     }
     
-    @Override
-    public Location getRoleSpawnLocation() {
-        World world = Bukkit.getWorld(GameManager.WORLD_NAME);
-
-        if (world != null) {
-            return world.getSpawnLocation();
-        }
-        
-        return null;
-    }
-
     @Override
     public void preparePlayer() {
         giveItems();

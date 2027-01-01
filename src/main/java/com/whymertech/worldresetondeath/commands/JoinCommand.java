@@ -50,6 +50,7 @@ public class JoinCommand implements CommandExecutor {
                                 for (Handicap handicap : Handicap.values()) {
                                     if (gameManager.isActive(handicap)) player.sendMessage(Component.text(gameManager.describe(handicap), NamedTextColor.GREEN));
                                 }
+                                if (gameManager.getHomeBase() != null) player.sendMessage(Component.text("Home base: Put the splash potions of weakness from the ender chest in the reviver's dispenser. Then anyone who dies is revived there.", NamedTextColor.GREEN));
                                 PlayerHandicap own = gameManager.getPlayerHandicap(player);
                                 if (own.respawns()) player.sendMessage(Component.text("Handicap: You always respawn when you die.", NamedTextColor.GREEN));
                                 if (own.damageReduction() > 0) player.sendMessage(Component.text("Handicap: You take " + own.damageReduction() + "% less damage.", NamedTextColor.GREEN));

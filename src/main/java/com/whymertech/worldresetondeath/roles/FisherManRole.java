@@ -163,17 +163,6 @@ public class FisherManRole extends GenericRole implements Listener {
     }
     
     @Override
-    public Location getRoleSpawnLocation() {
-        World world = Bukkit.getWorld(GameManager.WORLD_NAME);
-
-        if (world != null) {
-            return world.getSpawnLocation();
-        }
-        
-        return null;
-    }
-
-    @Override
     public void preparePlayer() {
         giveItems();
     }

@@ -16,7 +16,6 @@ import java.util.Map;
 import java.util.HashMap;
 import java.util.List;
 import org.bukkit.Material;
-import org.bukkit.World;
 import org.bukkit.entity.Player;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.potion.PotionEffect;
@@ -25,7 +24,6 @@ import org.bukkit.potion.PotionEffectType;
 import com.whymertech.worldresetondeath.GameManager;
 
 import org.bukkit.Bukkit;
-import org.bukkit.Location;
 
 public class EnchanterRole extends GenericRole implements Listener {
 
@@ -44,17 +42,6 @@ public class EnchanterRole extends GenericRole implements Listener {
         super(player);
     }
     
-    @Override
-    public Location getRoleSpawnLocation() {
-        World world = Bukkit.getWorld(GameManager.WORLD_NAME);
-
-        if (world != null) {
-            return world.getSpawnLocation();
-        }
-        
-        return null;
-    }
-
     @Override
     public void preparePlayer() {
         giveItems();

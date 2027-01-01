@@ -1,5 +1,6 @@
 package com.whymertech.worldresetondeath.listeners;
 
+import com.whymertech.worldresetondeath.HomeBase;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.format.NamedTextColor;
 import org.bukkit.Bukkit;
@@ -51,6 +52,8 @@ public class DeathListener implements Listener {
 
     private static final int SECONDS_UNTIL_HUNTED = 5 * 60;
     private static final double HUNTED_RADIUS = 32;
+    /** By then, the pressure plate has done what it can. */
+    private static final int TICKS_UNTIL_REVIVER_HELPS = 40;
     /** Zombies whose players were already warned. */
     private final Set<UUID> warned = new HashSet<>();
     private boolean wasRespawning;
@@ -91,6 +94,12 @@ public class DeathListener implements Listener {
             if (!gameManager.isTheirZombie(playerUuid, zombie.getUniqueId())) {
                 zombie.remove(); // They came back some other way
                 continue;
+            }
+
+            HomeBase base = gameManager.getHomeBase();
+            if (base != null && zombie.getTicksLived() > TICKS_UNTIL_REVIVER_HELPS && base.isInReviver(zombie.getLocation())) {
+                base.fireAgain();
+                if (!zombie.isValid()) continue;
             }
 
             // Game time stops while the server is off, and sleeping doesn't skip it
@@ -190,10 +199,13 @@ public class DeathListener implements Listener {
     }
 
     private void spawnPlayerZombie(Player player) {
-        Location spawnLocation = gameManager.getGameSpawnLocation();
+        HomeBase base = gameManager.getHomeBase();
+        boolean inReviver = base != null && base.hasRoomForZombie();
+        Location spawnLocation = inReviver ? base.zombieSpot() : gameManager.getGameSpawnLocation();
         spawnLocation.getChunk().load(true);
 
-        Zombie zombie = spawnLocation.getWorld().spawn(spawnLocation, Zombie.class);
+        // Nothing random, or it could be riding a chicken that doesn't fit in the reviver
+        Zombie zombie = spawnLocation.getWorld().spawn(spawnLocation, Zombie.class, false, spawned -> {});
         zombie.setCustomName(player.getName());
         zombie.setCustomNameVisible(true);
         zombie.getEquipment().setArmorContents(player.getInventory().getArmorContents());
@@ -205,6 +217,9 @@ public class DeathListener implements Listener {
         zombie.getPersistentDataContainer().set(playerNameKey, PersistentDataType.STRING, player.getName());
         zombie.getPersistentDataContainer().set(huntedSinceKey, PersistentDataType.LONG, zombie.getWorld().getGameTime());
         gameManager.setZombie(player.getUniqueId(), zombie.getUniqueId());
+        if (inReviver && !base.isLoaded()) {
+            Bukkit.broadcast(Component.text("Their zombie is in the reviver at the home base, but it's empty. Put a splash potion of weakness in the dispenser!", NamedTextColor.YELLOW));
+        }
         Bukkit.broadcast(Component.text("Monsters will find their zombie in " + SECONDS_UNTIL_HUNTED / 60 + " minutes.", NamedTextColor.GRAY));
     }
 
@@ -227,7 +242,10 @@ public class DeathListener implements Listener {
         if (event.getAction() == EntityPotionEffectEvent.Action.ADDED && event.getNewEffect().getType().equals(PotionEffectType.WEAKNESS)) {
             Entity zombie = event.getEntity();
             Bukkit.broadcastMessage(getPlayerName(zombie) + " has been revived.");
-            gameManager.revivePlayer(playerUuid, zombie.getLocation());
+            HomeBase base = gameManager.getHomeBase();
+            // Coming back on the pressure plate would waste another potion
+            boolean inReviver = base != null && base.isInReviver(zombie.getLocation());
+            gameManager.revivePlayer(playerUuid, inReviver ? base.spawn() : zombie.getLocation());
             zombie.remove();
         }
     }

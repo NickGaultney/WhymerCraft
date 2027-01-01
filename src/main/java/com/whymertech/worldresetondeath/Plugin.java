@@ -1,5 +1,6 @@
 package com.whymertech.worldresetondeath;
 
+import com.whymertech.worldresetondeath.commands.MinerSpawnCommand;
 import com.whymertech.worldresetondeath.listeners.HandicapListener;
 import com.whymertech.worldresetondeath.roles.EnchanterRole;
 import com.whymertech.worldresetondeath.roles.DrownedRole;
@@ -183,6 +184,7 @@ public class Plugin extends JavaPlugin implements Listener
         getCommand("nextseed").setExecutor(new NextSeedCommand(seedManager));
         getCommand("nextseed").setTabCompleter(new NextSeedCommand(seedManager));
         getCommand("revive").setExecutor(new ReviveCommand(gameManager));
+        getCommand("minerspawn").setExecutor(new MinerSpawnCommand(gameManager));
         getCommand("handicap").setExecutor(new HandicapCommand(gameManager));
         getCommand("augments").setExecutor(new AugmentsCommand(gameManager, augments));
         getCommand("objective").setExecutor(new ObjectiveCommand(gameManager));
