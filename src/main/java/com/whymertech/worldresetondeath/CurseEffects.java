@@ -186,7 +186,8 @@ public class CurseEffects implements Listener {
             Location location = Ambushes.findSpotNear(player);
             if (location == null) continue;
 
-            hunter = world.spawn(location, Husk.class, CurseEffects::equipHunter);
+            // Not randomized, or the game sometimes gives it up to 5 times the health
+            hunter = world.spawn(location, Husk.class, false, CurseEffects::equipHunter);
             huntNight = night;
             gameManager.setNextHunt(night + NIGHTS_BETWEEN_HUNTS);
             Bukkit.broadcast(Component.text("The Hunter has found " + player.getName() + ".", NamedTextColor.DARK_RED));
