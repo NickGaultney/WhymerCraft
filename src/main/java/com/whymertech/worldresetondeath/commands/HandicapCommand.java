@@ -1,5 +1,6 @@
 package com.whymertech.worldresetondeath.commands;
 
+import com.whymertech.worldresetondeath.HomeBase;
 import java.util.Arrays;
 import java.util.List;
 import java.util.UUID;
@@ -20,6 +21,8 @@ import com.whymertech.worldresetondeath.PlayerHandicap;
 /** Chooses for how many nights the start of a run is easier, and which players have it easier all the time. */
 public class HandicapCommand implements TabExecutor {
 
+    private static final String BASE = "base";
+
     private final GameManager gameManager;
 
     public HandicapCommand(GameManager gameManager) {
@@ -37,6 +40,7 @@ public class HandicapCommand implements TabExecutor {
             return true;
         }
 
+        if (args[0].equalsIgnoreCase(BASE)) return args.length == 2 && setHomeBase(sender, args[1]);
         Handicap handicap = Arrays.stream(Handicap.values()).filter(each -> each.key().equalsIgnoreCase(args[0])).findFirst().orElse(null);
         if (handicap != null) return args.length == 2 && setNights(handicap, args[1]); // Shows the usage message if it's false
 
@@ -65,6 +69,7 @@ public class HandicapCommand implements TabExecutor {
             sender.sendMessage(handicap.title() + " (" + handicap.key() + "): " + nights(now) + " in this run, " + nights(later) + " for new runs."
                 + (now + later > 0 ? " " + handicap.description(now > 0 ? now : later) : ""));
         }
+        sender.sendMessage("Home base (" + BASE + "): " + describeBase(gameManager.getHomeBasePotions()) + " in this run, " + describeBase(gameManager.getHomeBasePotionsForNewRuns()) + " for new runs.");
         var players = gameManager.getPlayerHandicaps().values();
         sender.sendMessage("Players with a handicap: " + (players.isEmpty() ? "none" : ""));
         players.forEach(player -> sender.sendMessage("- " + player.name() + ": " + player.describe()));
@@ -82,6 +87,22 @@ public class HandicapCommand implements TabExecutor {
         Bukkit.broadcastMessage("Handicap: " + handicap.title() + " is now " + (nights == 0 ? "off" : "on for " + nights(nights)) + (appliesNow ? ". " : ", starting with the next run. ")
             + (nights == 0 ? "" : handicap.description(nights)));
         return true;
+    }
+
+    private boolean setHomeBase(CommandSender sender, String value) {
+        boolean off = value.equalsIgnoreCase("off");
+        int potions = value.equalsIgnoreCase("on") ? HomeBase.DEFAULT_POTIONS : parse(value, HomeBase.MOST_POTIONS);
+        if (!off && potions < 0) return false;
+
+        boolean appliesNow = gameManager.setHomeBase(off ? HomeBase.OFF : potions);
+        Bukkit.broadcastMessage("Handicap: Home base is now " + describeBase(off ? HomeBase.OFF : potions) + (appliesNow ? "." : ", starting with the next run.")
+            + (off ? "" : " There's a house at spawn that can revive dead players, if its dispenser has splash potions of weakness."));
+        if (!off && !gameManager.isReviveEnabledForNewRuns()) sender.sendMessage("Reviving is off for new runs, so the reviver won't be of any use. Use /revive on to change that.");
+        return true;
+    }
+
+    private static String describeBase(int potions) {
+        return potions == HomeBase.OFF ? "off" : "on with " + (potions == 0 ? "no weakness potions" : potions == 1 ? "1 weakness potion" : potions + " weakness potions");
     }
 
     private void setAlwaysRespawns(CommandSender sender, String typedName, boolean enabled) {
@@ -135,11 +156,12 @@ public class HandicapCommand implements TabExecutor {
     @Override
     public List<String> onTabComplete(CommandSender sender, Command command, String label, String[] args) {
         if (!sender.isOp() || args.length == 0) return List.of();
-        boolean isPlayer = Arrays.stream(Handicap.values()).noneMatch(handicap -> handicap.key().equalsIgnoreCase(args[0]));
+        boolean isBase = args[0].equalsIgnoreCase(BASE);
+        boolean isPlayer = !isBase && Arrays.stream(Handicap.values()).noneMatch(handicap -> handicap.key().equalsIgnoreCase(args[0]));
         Stream<String> options = switch (args.length) {
-            case 1 -> Stream.of(Arrays.stream(Handicap.values()).map(Handicap::key), Bukkit.getOnlinePlayers().stream().map(Player::getName),
+            case 1 -> Stream.of(Arrays.stream(Handicap.values()).map(Handicap::key), Stream.of(BASE), Bukkit.getOnlinePlayers().stream().map(Player::getName),
                 gameManager.getPlayerHandicaps().values().stream().map(PlayerHandicap::name)).flatMap(names -> names).distinct();
-            case 2 -> isPlayer ? Stream.of("respawn", "damage") : Stream.of("1", "2", "3", "4", "5", "off");
+            case 2 -> isBase ? Stream.of("on", "off", "1", "3", "5", "10") : isPlayer ? Stream.of("respawn", "damage") : Stream.of("1", "2", "3", "4", "5", "off");
             case 3 -> !isPlayer ? Stream.empty() : args[1].equalsIgnoreCase("damage") ? Stream.of("25", "50", "75", "off") : Stream.of("on", "off");
             default -> Stream.empty();
         };

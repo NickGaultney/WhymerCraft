@@ -19,10 +19,8 @@ import org.bukkit.Sound;
 import org.bukkit.GameEvent;
 import org.bukkit.Bukkit;
 import org.bukkit.GameMode;
-import org.bukkit.Location;
 import org.bukkit.Material;
 import org.bukkit.NamespacedKey;
-import org.bukkit.World;
 import org.bukkit.attribute.Attribute;
 import org.bukkit.attribute.AttributeModifier;
 import org.bukkit.enchantments.Enchantment;
@@ -79,17 +77,6 @@ public class RogueRole extends GenericRole implements Listener {
         super(player);
     }
     
-    @Override
-    public Location getRoleSpawnLocation() {
-        World world = Bukkit.getWorld(GameManager.WORLD_NAME);
-
-        if (world != null) {
-            return world.getSpawnLocation();
-        }
-        
-        return null;
-    }
-
     @Override
     public void preparePlayer() {
         giveItems();

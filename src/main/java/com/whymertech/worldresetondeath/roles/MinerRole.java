@@ -468,7 +468,7 @@ public class MinerRole extends GenericRole implements Listener {
     public List<String> cons() {
         return List.of(
             "9 hearts",
-            "Starts deep underground",
+            "Starts deep underground, unless /minerspawn is set to spawn",
             "Can only eat what you mine: right-click with coal, raw metals or gems");
     }
 }

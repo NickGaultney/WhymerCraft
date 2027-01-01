@@ -98,7 +98,7 @@ public class TheHatRole extends GenericRole implements Listener {
             plugin.getLogger().info("Skyblock has been placed");
         } catch (IOException e) {
             giveItems();
-            spawn = world.getSpawnLocation();
+            spawn = null; // Starts where everyone else does
             plugin.getLogger().severe("Failed to generate skyblock: " + e.getMessage());
         }
     }

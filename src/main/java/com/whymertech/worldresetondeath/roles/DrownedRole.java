@@ -8,7 +8,6 @@ import org.bukkit.event.Listener;
 import org.bukkit.event.EventHandler;
 import java.util.List;
 import org.bukkit.Material;
-import org.bukkit.World;
 import org.bukkit.enchantments.Enchantment;
 import org.bukkit.entity.Player;
 import org.bukkit.inventory.ItemStack;
@@ -17,8 +16,6 @@ import org.bukkit.potion.PotionEffectType;
 
 import com.whymertech.worldresetondeath.GameManager;
 
-import org.bukkit.Bukkit;
-import org.bukkit.Location;
 
 public class DrownedRole extends GenericRole implements Listener {
 
@@ -39,17 +36,6 @@ public class DrownedRole extends GenericRole implements Listener {
         super(player);
     }
     
-    @Override
-    public Location getRoleSpawnLocation() {
-        World world = Bukkit.getWorld(GameManager.WORLD_NAME);
-
-        if (world != null) {
-            return world.getSpawnLocation();
-        }
-        
-        return null;
-    }
-
     @Override
     public void preparePlayer() {
         giveItems();

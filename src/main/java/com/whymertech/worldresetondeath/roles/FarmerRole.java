@@ -110,17 +110,6 @@ public class FarmerRole extends GenericRole implements Listener {
     }
 
     @Override
-    public Location getRoleSpawnLocation() {
-        World world = Bukkit.getWorld(GameManager.WORLD_NAME);
-
-        if (world != null) {
-            return world.getSpawnLocation();
-        }
-        
-        return null;
-    }
-
-    @Override
     public void preparePlayer() {
         giveItems();
     }
@@ -269,8 +258,8 @@ public class FarmerRole extends GenericRole implements Listener {
             case "fast_digging": // Haste
             case "haste":
             case "strength": // Strength
-            case "jump":
-            case "damage_resistance":
+            case "jump_boost":
+            case "resistance":
             case "fire_resistance":
             case "water_breathing":
             case "invisibility":

@@ -1,10 +1,7 @@
 package com.whymertech.worldresetondeath.roles;
 
 import java.util.List;
-import org.bukkit.Bukkit;
-import org.bukkit.Location;
 import org.bukkit.Material;
-import org.bukkit.World;
 import org.bukkit.enchantments.Enchantment;
 import org.bukkit.entity.Arrow;
 import org.bukkit.entity.Player;
@@ -29,17 +26,6 @@ public class ArcherRole extends GenericRole implements Listener{
         super(player);
     }
     
-    @Override
-    public Location getRoleSpawnLocation() {
-        World world = Bukkit.getWorld(GameManager.WORLD_NAME);
-
-        if (world != null) {
-            return world.getSpawnLocation();
-        }
-        
-        return null;
-    }
-
     @Override
     public void preparePlayer() {
         giveItems();

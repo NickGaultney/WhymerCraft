@@ -7,7 +7,6 @@ import java.util.List;
 import io.papermc.paper.datacomponent.DataComponentTypes;
 import io.papermc.paper.datacomponent.item.FoodProperties;
 import org.bukkit.Material;
-import org.bukkit.World;
 import org.bukkit.attribute.Attribute;
 import org.bukkit.attribute.AttributeModifier.Operation;
 import org.bukkit.enchantments.Enchantment;
@@ -25,8 +24,6 @@ import org.bukkit.inventory.ItemStack;
 
 import com.whymertech.worldresetondeath.GameManager;
 
-import org.bukkit.Bukkit;
-import org.bukkit.Location;
 
 /** Has no special trick, and instead does everything about 1.25 times as well as a normal player. */
 public class AdventurerRole extends GenericRole implements Listener {
@@ -44,17 +41,6 @@ public class AdventurerRole extends GenericRole implements Listener {
         super(player);
     }
     
-    @Override
-    public Location getRoleSpawnLocation() {
-        World world = Bukkit.getWorld(GameManager.WORLD_NAME);
-
-        if (world != null) {
-            return world.getSpawnLocation();
-        }
-        
-        return null;
-    }
-
     @Override
     public void preparePlayer() {
         giveItems();
