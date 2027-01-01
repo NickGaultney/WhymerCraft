@@ -1,5 +1,15 @@
 package com.whymertech.worldresetondeath.roles;
 
+import com.destroystokyo.paper.event.player.PlayerStartSpectatingEntityEvent;
+import org.bukkit.plugin.Plugin;
+import org.bukkit.persistence.PersistentDataType;
+import org.bukkit.event.world.EntitiesLoadEvent;
+import org.bukkit.event.player.PlayerInteractAtEntityEvent;
+import org.bukkit.entity.Mob;
+import org.bukkit.entity.Interaction;
+import org.bukkit.entity.Entity;
+import java.util.HashSet;
+import java.util.Set;
 import java.util.List;
 import org.bukkit.Sound;
 import org.bukkit.Material;
@@ -51,8 +61,18 @@ public class MinerRole extends GenericRole implements Listener {
     );
     private static final int EATING_TICKS = 30;
 
-    // Where each Miner using x-ray has to be put back
-    private final Map<UUID, Location> xrayReturns = new HashMap<>();
+    private static final int XRAY_TICKS = 300;
+    private static final int RECAST_DELAY = 15;
+    private static final int DESPAWN_DISTANCE = 128;
+    /** Big enough that fast flying doesn't leave it behind. */
+    private static final float CLICK_BOX_SIZE = 12;
+    private static final NamespacedKey HELD_MOB = new NamespacedKey("worldresetondeath", "held_mob");
+
+    /** An x-ray in progress. */
+    private record Xray(Location returnLocation, Interaction clickBox, int startedAt, Set<Mob> heldMobs) {}
+
+    private final Map<UUID, Xray> xrays = new HashMap<>();
+    private final Map<UUID, Integer> lastXrayEnds = new HashMap<>();
 
     public MinerRole(GameManager gameManager) {
         super(gameManager);
@@ -204,39 +224,135 @@ public class MinerRole extends GenericRole implements Listener {
         if (playerRole instanceof MinerRole) {
             if (event.getItem() == null) return;
 
-            if (event.getItem().getType() == Material.DIAMOND_PICKAXE && event.getAction() == Action.RIGHT_CLICK_AIR) {
-                if (!gameManager.playerHasJoined(player) || player.getGameMode() != GameMode.SURVIVAL) return;
+            if (event.getItem().getType() != Material.DIAMOND_PICKAXE) return;
 
-                Location originalLocation = player.getLocation();
-                xrayReturns.put(player.getUniqueId(), originalLocation);
-                player.setGameMode(GameMode.SPECTATOR);
-
-                new BukkitRunnable() {
-                    @Override
-                    public void run() {
-                        // Skip it if this x-ray already ended, for example because they logged off
-                        if (xrayReturns.get(player.getUniqueId()) == originalLocation) {
-                            endXray(player);
-                        }
-                    }
-                }.runTaskLater(Bukkit.getPluginManager().getPlugin("worldresetondeath"), 300L);
+            if (xrays.containsKey(player.getUniqueId())) {
+                if (event.getAction().isRightClick()) recastXray(player);
+            } else if (event.getAction() == Action.RIGHT_CLICK_AIR) {
+                startXray(player);
             }
+        }
+    }
+
+    private void startXray(Player player) {
+        if (!gameManager.playerHasJoined(player) || player.getGameMode() != GameMode.SURVIVAL) return;
+        if (Bukkit.getCurrentTick() - lastXrayEnds.getOrDefault(player.getUniqueId(), -RECAST_DELAY) < RECAST_DELAY) return;
+
+        Plugin plugin = Bukkit.getPluginManager().getPlugin("worldresetondeath");
+        Interaction clickBox = player.getWorld().spawn(clickBoxLocation(player), Interaction.class, box -> {
+            box.setInteractionWidth(CLICK_BOX_SIZE);
+            box.setInteractionHeight(CLICK_BOX_SIZE);
+            box.setPersistent(false);
+            box.setVisibleByDefault(false); // So that it's not in the way of other players
+        });
+        player.showEntity(plugin, clickBox);
+
+        Xray xray = new Xray(player.getLocation(), clickBox, Bukkit.getCurrentTick(), new HashSet<>());
+        xrays.put(player.getUniqueId(), xray);
+        holdMobs(xray);
+        player.setGameMode(GameMode.SPECTATOR);
+
+        new BukkitRunnable() {
+            private int ticks;
+
+            @Override
+            public void run() {
+                // It may have ended already, for example because they logged off
+                if (xrays.get(player.getUniqueId()) != xray) {
+                    cancel();
+                } else if (++ticks >= XRAY_TICKS || player.getGameMode() != GameMode.SPECTATOR) {
+                    cancel();
+                    endXray(player);
+                } else {
+                    clickBox.teleport(clickBoxLocation(player));
+                    if (ticks % 20 == 0) holdMobs(xray);
+                }
+            }
+        }.runTaskTimer(plugin, 1, 1);
+    }
+
+    private static Location clickBoxLocation(Player player) {
+        return player.getEyeLocation().subtract(0, CLICK_BOX_SIZE / 2, 0);
+    }
+
+    /** Ends x-ray early. Holding the button down repeats the click, so it has to have been on for a moment. */
+    private void recastXray(Player player) {
+        Xray xray = xrays.get(player.getUniqueId());
+        if (xray == null || Bukkit.getCurrentTick() - xray.startedAt() < RECAST_DELAY) return;
+
+        // Players can't be moved safely in the middle of the click
+        Bukkit.getScheduler().runTask(Bukkit.getPluginManager().getPlugin("worldresetondeath"), () -> {
+            if (xrays.get(player.getUniqueId()) == xray) endXray(player);
+        });
+    }
+
+    /** Spectators can't click on thin air, so during x-ray they're inside an invisible box that they can click on. */
+    @EventHandler
+    public void onClickBox(PlayerInteractAtEntityEvent event) {
+        Xray xray = xrays.get(event.getPlayer().getUniqueId());
+        if (xray != null && xray.clickBox().equals(event.getRightClicked())) {
+            event.setCancelled(true);
+            recastXray(event.getPlayer());
+        }
+    }
+
+    /** Left-clicking as a spectator would otherwise attach their view to the box. */
+    @EventHandler
+    public void onSpectateBox(PlayerStartSpectatingEntityEvent event) {
+        Xray xray = xrays.get(event.getPlayer().getUniqueId());
+        if (xray != null && xray.clickBox().equals(event.getNewSpectatorTarget())) {
+            event.setCancelled(true);
+        }
+    }
+
+    /**
+     * Keeps the mobs around the Miner from despawning. The game ignores spectators when it decides which mobs
+     * are too far from everyone, so it would remove them if another player is somewhere else in the world.
+     */
+    private static void holdMobs(Xray xray) {
+        for (Entity entity : xray.returnLocation().getNearbyEntities(DESPAWN_DISTANCE, DESPAWN_DISTANCE, DESPAWN_DISTANCE)) {
+            if (entity instanceof Mob mob && mob.getRemoveWhenFarAway()) {
+                mob.setRemoveWhenFarAway(false);
+                mob.getPersistentDataContainer().set(HELD_MOB, PersistentDataType.BOOLEAN, true);
+                xray.heldMobs().add(mob);
+            }
+        }
+    }
+
+    private static void releaseMob(Mob mob) {
+        if (mob.getPersistentDataContainer().has(HELD_MOB)) {
+            mob.getPersistentDataContainer().remove(HELD_MOB);
+            mob.setRemoveWhenFarAway(true);
+        }
+    }
+
+    /** Releases mobs whose chunk was unloaded or saved during x-ray, which would otherwise never despawn again. */
+    @EventHandler
+    public void onEntitiesLoad(EntitiesLoadEvent event) {
+        for (Entity entity : event.getEntities()) {
+            if (entity instanceof Mob mob) releaseMob(mob);
         }
     }
 
     @EventHandler
     public void onPlayerQuit(PlayerQuitEvent event) {
         endXray(event.getPlayer());
+        lastXrayEnds.remove(event.getPlayer().getUniqueId());
     }
 
     private void endXray(Player player) {
-        Location returnLocation = xrayReturns.remove(player.getUniqueId());
+        Xray xray = xrays.remove(player.getUniqueId());
+        if (xray == null) return;
+
+        lastXrayEnds.put(player.getUniqueId(), Bukkit.getCurrentTick());
+        xray.clickBox().remove();
 
         // If they're no longer a spectator, the run ended and they've already been moved
-        if (returnLocation != null && player.getGameMode() == GameMode.SPECTATOR) {
-            player.teleport(returnLocation);
+        if (player.getGameMode() == GameMode.SPECTATOR) {
+            player.teleport(xray.returnLocation());
             player.setGameMode(GameMode.SURVIVAL);
         }
+        xray.heldMobs().forEach(MinerRole::releaseMob);
     }
 
     @Override
@@ -271,7 +387,7 @@ public class MinerRole extends GenericRole implements Listener {
         return List.of(
             "Efficiency 7, Fortune 3 pickaxe that hits hard",
             "Permanent night vision",
-            "Right-click the air with a diamond pickaxe to fly through walls for 15 seconds");
+            "Right-click the air with a diamond pickaxe to fly through walls for 15 seconds, and again to stop early");
     }
 
     @Override
