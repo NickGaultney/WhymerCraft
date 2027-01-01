@@ -23,6 +23,7 @@ import org.bukkit.NamespacedKey;
 import org.bukkit.Sound;
 import org.bukkit.World;
 import org.bukkit.attribute.Attribute;
+import org.bukkit.entity.Entity;
 import org.bukkit.entity.Boss;
 import org.bukkit.entity.Enemy;
 import org.bukkit.entity.Husk;
@@ -136,12 +137,16 @@ public class CurseEffects implements Listener {
         mob.setCustomNameVisible(true);
     }
 
+    public static boolean isHunter(Entity entity) {
+        return entity.getPersistentDataContainer().has(HUNTER);
+    }
+
     @EventHandler(ignoreCancelled = true)
     public void onDeath(EntityDeathEvent event) {
         LivingEntity mob = event.getEntity();
         if (mob.getKiller() == null) return;
 
-        if (mob.getPersistentDataContainer().has(HUNTER)) {
+        if (isHunter(mob)) {
             event.setDroppedExp(100);
             event.getDrops().clear();
             event.getDrops().add(new ItemStack(Material.GOLDEN_APPLE, 2));

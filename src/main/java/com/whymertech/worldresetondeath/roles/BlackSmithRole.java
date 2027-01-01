@@ -88,7 +88,7 @@ public class BlackSmithRole extends GenericRole implements Listener{
     }
 
     public void giveItems() {
-        ItemStack anvil = new ItemStack(Material.ANVIL, 1);
+        ItemStack anvil = new ItemStack(Material.ANVIL, 3);
         ItemStack helmet = new ItemStack(Material.LEATHER_HELMET);
         ItemStack chestPlate = new ItemStack(Material.LEATHER_CHESTPLATE);
         ItemStack leggings = new ItemStack(Material.LEATHER_LEGGINGS);
@@ -243,7 +243,7 @@ public class BlackSmithRole extends GenericRole implements Listener{
     @Override
     public List<String> pros() {
         return List.of(
-            "15 hearts, and starts with a mace",
+            "15 hearts, and starts with a mace and 3 anvils",
             "Anvils cost no levels",
             "Turns iron gear into diamond at a smithing table, with one diamond and no template");
     }

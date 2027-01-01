@@ -2,6 +2,7 @@ package com.whymertech.worldresetondeath;
 
 import com.whymertech.worldresetondeath.listeners.*;
 import com.whymertech.worldresetondeath.recipes.BlackSmithRecipes;
+import com.whymertech.worldresetondeath.roles.AdventurerRole;
 import com.whymertech.worldresetondeath.roles.*;
 import org.bukkit.plugin.java.JavaPlugin;
 
@@ -97,7 +98,9 @@ public class Plugin extends JavaPlugin implements Listener
 
         getServer().getPluginManager().registerEvents(this, this); // Registering the main class as the listener
         getServer().getPluginManager().registerEvents(new PortalListener(this), this);
-        getServer().getPluginManager().registerEvents(new DeathListener(this, gameManager), this);
+        DeathListener deathListener = new DeathListener(this, gameManager);
+        deathListener.start();
+        getServer().getPluginManager().registerEvents(deathListener, this);
         getServer().getPluginManager().registerEvents(new PlayerListener(gameManager), this);
         getServer().getPluginManager().registerEvents(new DoubleJumpListener(this, gameManager), this);
         getServer().getPluginManager().registerEvents(new AnvilListener(gameManager), this);
@@ -112,11 +115,17 @@ public class Plugin extends JavaPlugin implements Listener
         FisherManRole fisherman = new FisherManRole(gameManager);
         getServer().getPluginManager().registerEvents(fisherman, this);
         fisherman.startWaterChecks(this);
-        getServer().getPluginManager().registerEvents(new FarmerRole(gameManager), this);
+        fisherman.startLavaFishing(this);
+        getServer().getPluginManager().registerEvents(new AdventurerRole(gameManager), this);
+        FarmerRole farmer = new FarmerRole(gameManager);
+        farmer.startGreenThumb(this);
+        getServer().getPluginManager().registerEvents(farmer, this);
         getServer().getPluginManager().registerEvents(new MinerRole(gameManager), this);
         getServer().getPluginManager().registerEvents(new BlackSmithRole(gameManager), this);
         getServer().getPluginManager().registerEvents(new ArcherRole(gameManager), this);
-        getServer().getPluginManager().registerEvents(new RogueRole(gameManager), this);
+        RogueRole rogue = new RogueRole(gameManager);
+        rogue.startStealth(this);
+        getServer().getPluginManager().registerEvents(rogue, this);
         getServer().getPluginManager().registerEvents(new TheHatRole(gameManager), this);
         getServer().getPluginManager().registerEvents(new ArcherShots(gameManager), this);
         getServer().getPluginManager().registerEvents(new HalfInventory(), this);

@@ -69,7 +69,7 @@ public class EnchanterRole extends GenericRole {
         giveBaseAxe();
         giveBaseShovel();
 
-        super.player.getInventory().addItem(bookShelves);
+        super.player.getInventory().addItem(new ItemStack(Material.ENCHANTING_TABLE), bookShelves, new ItemStack(Material.BOOK, 10));
     }
 
     @Override
@@ -85,7 +85,7 @@ public class EnchanterRole extends GenericRole {
     public List<String> pros() {
         return List.of(
             "Enchanting costs no levels",
-            "Starts with 15 bookshelves");
+            "Starts with an enchanting table, 15 bookshelves and 10 books");
     }
 
     @Override

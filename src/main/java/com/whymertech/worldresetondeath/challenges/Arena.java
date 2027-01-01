@@ -422,6 +422,7 @@ class Arena {
         boolean first = health <= 0;
         double maxHealth = theme.bossHealth(tookPart.size());
         boss = spawn(type.type(), findSpawn());
+        boss.getPersistentDataContainer().set(Arenas.ARENA_BOSS, PersistentDataType.BOOLEAN, true);
         if (siege != null) siege.onBossSpawn();
         setBase(boss, Attribute.MAX_HEALTH, maxHealth);
         setBase(boss, Attribute.ATTACK_DAMAGE, type.damage());

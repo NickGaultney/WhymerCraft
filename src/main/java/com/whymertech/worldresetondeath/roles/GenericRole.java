@@ -28,7 +28,8 @@ public class GenericRole implements Role {
 
     private static final NamespacedKey ROLE_ITEM = new NamespacedKey("worldresetondeath", "role_item");
     private static final NamespacedKey ROLE_BONUS = new NamespacedKey("worldresetondeath", "role_bonus");
-    private static final List<Attribute> ROLE_ATTRIBUTES = List.of(Attribute.WATER_MOVEMENT_EFFICIENCY, Attribute.FALL_DAMAGE_MULTIPLIER);
+    private static final List<Attribute> ROLE_ATTRIBUTES = List.of(Attribute.WATER_MOVEMENT_EFFICIENCY, Attribute.FALL_DAMAGE_MULTIPLIER,
+        Attribute.BLOCK_BREAK_SPEED, Attribute.SAFE_FALL_DISTANCE, Attribute.OXYGEN_BONUS);
 
     public Player player;
     public GameManager gameManager;

@@ -1,6 +1,7 @@
 package com.whymertech.worldresetondeath.listeners;
 
 import net.kyori.adventure.text.Component;
+import net.kyori.adventure.text.format.NamedTextColor;
 import org.bukkit.Bukkit;
 import org.bukkit.GameMode;
 import org.bukkit.Location;
@@ -8,11 +9,15 @@ import org.bukkit.Material;
 import org.bukkit.NamespacedKey;
 import org.bukkit.configuration.file.YamlConfiguration;
 import org.bukkit.entity.Animals;
+import org.bukkit.entity.Enemy;
 import org.bukkit.entity.Entity;
+import org.bukkit.entity.Mob;
 import org.bukkit.entity.Player;
 import org.bukkit.entity.Zombie;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.Listener;
+import org.bukkit.event.entity.EntityCombustEvent;
+import org.bukkit.event.entity.EntityDamageEvent;
 import org.bukkit.event.entity.EntityDeathEvent;
 import org.bukkit.event.entity.EntityPotionEffectEvent;
 import org.bukkit.event.entity.EntityTransformEvent;
@@ -23,9 +28,13 @@ import org.bukkit.potion.PotionEffectType;
 import org.joml.Random;
 
 import com.whymertech.worldresetondeath.GameManager;
+import com.whymertech.worldresetondeath.MobTargets;
 import com.whymertech.worldresetondeath.Plugin;
+import com.whymertech.worldresetondeath.challenges.Arenas;
 
 import java.io.IOException;
+import java.util.HashSet;
+import java.util.Set;
 import java.util.UUID;
 
 public class DeathListener implements Listener {
@@ -36,12 +45,66 @@ public class DeathListener implements Listener {
     // Saved with the zombie, so it still belongs to its player after a restart
     private final NamespacedKey playerUuidKey;
     private final NamespacedKey playerNameKey;
+    private final NamespacedKey huntedSinceKey;
+
+    private static final int SECONDS_UNTIL_HUNTED = 5 * 60;
+    private static final double HUNTED_RADIUS = 32;
+    /** Zombies whose players were already warned. */
+    private final Set<UUID> warned = new HashSet<>();
 
     public DeathListener(Plugin plugin, GameManager gameManager) {
         this.plugin = plugin;
         this.gameManager = gameManager;
         this.playerUuidKey = new NamespacedKey(plugin, "player_uuid");
         this.playerNameKey = new NamespacedKey(plugin, "player_name");
+        this.huntedSinceKey = new NamespacedKey(plugin, "died_at");
+    }
+
+    public void start() {
+        Bukkit.getScheduler().runTaskTimer(plugin, this::huntZombies, 20, 20);
+    }
+
+    /** The team has a few minutes to revive someone. After that, every monster around goes after their zombie. */
+    private void huntZombies() {
+        if (!gameManager.zombieExists() || !gameManager.isWorldReady()) return;
+
+        for (Zombie zombie : Bukkit.getWorld(GameManager.WORLD_NAME).getEntitiesByClass(Zombie.class)) {
+            if (getPlayerUuid(zombie) == null) continue;
+
+            // Game time stops while the server is off, and sleeping doesn't skip it
+            long now = zombie.getWorld().getGameTime();
+            Long diedAt = zombie.getPersistentDataContainer().get(huntedSinceKey, PersistentDataType.LONG);
+            if (diedAt == null) {
+                zombie.getPersistentDataContainer().set(huntedSinceKey, PersistentDataType.LONG, now);
+                continue;
+            }
+            if (now - diedAt < SECONDS_UNTIL_HUNTED * 20L) continue;
+
+            if (warned.add(zombie.getUniqueId())) {
+                Bukkit.broadcast(Component.text("Monsters have found " + getPlayerName(zombie) + "'s zombie. Revive them before it's too late!", NamedTextColor.RED));
+            }
+            for (Entity entity : zombie.getNearbyEntities(HUNTED_RADIUS, HUNTED_RADIUS, HUNTED_RADIUS)) {
+                if (entity instanceof Enemy && entity instanceof Mob mob && getPlayerUuid(mob) == null && !Arenas.isArenaMob(mob)) {
+                    MobTargets.attack(mob, zombie);
+                }
+            }
+        }
+    }
+
+    /** Neither daylight nor anything else can set them on fire. */
+    @EventHandler(ignoreCancelled = true)
+    public void onCombust(EntityCombustEvent event) {
+        if (getPlayerUuid(event.getEntity()) != null) event.setCancelled(true);
+    }
+
+    @EventHandler(ignoreCancelled = true)
+    public void onBurn(EntityDamageEvent event) {
+        switch (event.getCause()) {
+            case FIRE, FIRE_TICK, LAVA, HOT_FLOOR, CAMPFIRE -> {
+                if (getPlayerUuid(event.getEntity()) != null) event.setCancelled(true);
+            }
+            default -> {}
+        }
     }
 
     /** Skips players who were defeated in an arena, because that doesn't count. */
@@ -108,6 +171,8 @@ public class DeathListener implements Listener {
         zombie.setAdult();
         zombie.getPersistentDataContainer().set(playerUuidKey, PersistentDataType.STRING, player.getUniqueId().toString());
         zombie.getPersistentDataContainer().set(playerNameKey, PersistentDataType.STRING, player.getName());
+        zombie.getPersistentDataContainer().set(huntedSinceKey, PersistentDataType.LONG, zombie.getWorld().getGameTime());
+        Bukkit.broadcast(Component.text("Monsters will find their zombie in " + SECONDS_UNTIL_HUNTED / 60 + " minutes.", NamedTextColor.GRAY));
     }
 
     /** Returns the player this zombie belongs to, or null if it's an ordinary mob. */

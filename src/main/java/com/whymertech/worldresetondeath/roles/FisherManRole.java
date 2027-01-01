@@ -2,6 +2,7 @@ package com.whymertech.worldresetondeath.roles;
 
 import org.bukkit.event.vehicle.VehicleUpdateEvent;
 import org.bukkit.plugin.Plugin;
+import org.bukkit.scheduler.BukkitRunnable;
 import org.bukkit.potion.PotionEffect;
 import org.bukkit.potion.PotionEffectType;
 import org.bukkit.entity.Boat;
@@ -12,12 +13,19 @@ import net.kyori.adventure.text.JoinConfiguration;
 import net.kyori.adventure.text.format.NamedTextColor;
 import org.bukkit.Material;
 import org.bukkit.NamespacedKey;
+import org.bukkit.Particle;
+import org.bukkit.Sound;
+import org.bukkit.block.Block;
+import org.bukkit.block.BlockFace;
+import org.bukkit.util.Vector;
 import org.bukkit.World;
 import org.bukkit.attribute.Attribute;
 import org.bukkit.attribute.AttributeModifier;
 import org.bukkit.enchantments.Enchantment;
 import org.bukkit.entity.FishHook;
 import org.bukkit.entity.Item;
+import org.bukkit.entity.ItemDisplay;
+import org.bukkit.entity.LivingEntity;
 import org.bukkit.entity.Mob;
 import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
@@ -27,11 +35,14 @@ import org.bukkit.event.entity.EntityDamageEvent;
 import org.bukkit.event.entity.EntityPotionEffectEvent;
 import org.bukkit.event.player.PlayerFishEvent;
 import org.bukkit.event.player.PlayerItemConsumeEvent;
+import org.bukkit.inventory.EquipmentSlot;
 import org.bukkit.inventory.EquipmentSlotGroup;
 import org.bukkit.inventory.ItemStack;
+import org.bukkit.inventory.PlayerInventory;
 import org.bukkit.inventory.meta.ItemMeta;
 
 import com.whymertech.worldresetondeath.GameManager;
+import com.whymertech.worldresetondeath.challenges.Arenas;
 
 import org.bukkit.Bukkit;
 import org.bukkit.Location;
@@ -77,6 +88,50 @@ public class FisherManRole extends GenericRole implements Listener {
         new Drop(1, Material.COW_SPAWN_EGG, 1),
         new Drop(1, Material.ANCIENT_DEBRIS, 16)
     );
+
+    /** Rotten flesh in the other hand doubles the chance of these. */
+    private static final Set<Material> BAITED = Set.of(Material.BLAZE_ROD, Material.ENDER_PEARL, Material.GUNPOWDER, Material.FERMENTED_SPIDER_EYE);
+    private static final Material BAIT = Material.ROTTEN_FLESH;
+    private static final int LUCKY_CATCH = 30;
+    /** Catches in a row without anything special. Starts over in a new run. */
+    private final Map<UUID, Integer> unluckyCatches = new HashMap<>();
+    private int unluckyGame = -1;
+
+    /** What lava in the Nether gives. Here the chances only count compared to each other. */
+    private static final List<Drop> LAVA_DROPS = List.of(
+        new Drop(30, Material.QUARTZ, 8),
+        new Drop(20, Material.GOLD_NUGGET, 9),
+        new Drop(10, Material.GOLD_INGOT, 3),
+        new Drop(10, Material.MAGMA_CREAM, 3),
+        new Drop(10, Material.OBSIDIAN, 4),
+        new Drop(10, Material.GLOWSTONE_DUST, 8),
+        new Drop(10, Material.BLACKSTONE, 16)
+    );
+    private static final int LAVA_WAIT = 2; // Times as long as in water
+    private static final int LAVA_BITE_TICKS = 30;
+
+    /** A hook in lava. The game would let it sink, so it hangs from an invisible float instead. */
+    private static class LavaCast {
+        final FishHook hook;
+        final ItemDisplay floater;
+        int ticksLeft;
+        boolean biting;
+
+        LavaCast(FishHook hook, ItemDisplay floater, int ticksLeft) {
+            this.hook = hook;
+            this.floater = floater;
+            this.ticksLeft = ticksLeft;
+        }
+    }
+    private final Map<UUID, LavaCast> lavaCasts = new HashMap<>();
+
+    private static final double REEL_RANGE = 20;
+    private static final int REEL_COOLDOWN = 10 * 20;
+    private static final int LIFT_TICKS = 20;
+    private static final int SAFE_LANDING_TICKS = 10 * 20;
+    private final Map<UUID, Integer> lastReels = new HashMap<>();
+    /** Teammates who were pulled and haven't landed yet, and when that was. */
+    private final Map<UUID, Integer> pulled = new HashMap<>();
 
     private static final String FAR_FROM_WATER = "far_from_water";
     private static final double FAR_FROM_WATER_SLOWDOWN = -0.15;
@@ -165,11 +220,28 @@ public class FisherManRole extends GenericRole implements Listener {
 
     /** Picks what a catch gives, or null to keep the normal loot. */
     public ItemStack rollDrop() {
-        ThreadLocalRandom random = ThreadLocalRandom.current();
-        int roll = random.nextInt(1000);
+        return rollDrop(false, false);
+    }
 
-        for (Drop drop : DROPS) {
-            roll -= drop.chance();
+    /**
+     * @param baited  whether bait was used
+     * @param special never gives normal loot
+     */
+    public ItemStack rollDrop(boolean baited, boolean special) {
+        int total = special ? DROPS.stream().mapToInt(drop -> chance(drop, baited)).sum() : 1000;
+        return roll(DROPS, total, baited);
+    }
+
+    private static int chance(Drop drop, boolean baited) {
+        return baited && BAITED.contains(drop.material()) ? 2 * drop.chance() : drop.chance();
+    }
+
+    private ItemStack roll(List<Drop> drops, int total, boolean baited) {
+        ThreadLocalRandom random = ThreadLocalRandom.current();
+        int roll = random.nextInt(total);
+
+        for (Drop drop : drops) {
+            roll -= chance(drop, baited);
             if (roll >= 0) continue;
 
             ItemStack item = new ItemStack(drop.material(), random.nextInt(drop.maxAmount()) + 1);
@@ -198,6 +270,9 @@ public class FisherManRole extends GenericRole implements Listener {
             if (drop.maxAmount() > 1) {
                 line = line.append(Component.text(" x1-" + drop.maxAmount(), NamedTextColor.GRAY));
             }
+            if (BAITED.contains(drop.material())) {
+                line = line.append(Component.text(" (", NamedTextColor.GRAY)).append(percentage(chance(drop, true))).append(Component.text("with bait)", NamedTextColor.GRAY));
+            }
             if (!drop.enchantments().isEmpty()) {
                 List<Component> enchantments = new ArrayList<>();
                 drop.enchantments().forEach((enchantment, level) ->
@@ -209,6 +284,15 @@ public class FisherManRole extends GenericRole implements Listener {
             lines.add(line);
         }
         lines.add(percentage(normalLoot).append(Component.text("Normal fishing loot", NamedTextColor.WHITE)));
+        lines.add(Component.text("After " + (LUCKY_CATCH - 1) + " normal catches in a row, the next one is always special.", NamedTextColor.GRAY));
+        lines.add(Component.text("Bait is rotten flesh in your other hand. Each catch uses one.", NamedTextColor.GRAY));
+
+        lines.add(Component.text("In Nether lava, which takes twice as long", NamedTextColor.YELLOW));
+        int total = LAVA_DROPS.stream().mapToInt(Drop::chance).sum();
+        for (Drop drop : LAVA_DROPS) {
+            lines.add(percentage(drop.chance() * 1000 / total).append(Component.translatable(drop.material().translationKey(), NamedTextColor.WHITE))
+                .append(Component.text(" x1-" + drop.maxAmount(), NamedTextColor.GRAY)));
+        }
         return lines;
     }
 
@@ -224,12 +308,202 @@ public class FisherManRole extends GenericRole implements Listener {
             Role playRole = super.gameManager.getRole(player);
             // Check if the player has the fisherman role
             if (playRole instanceof FisherManRole) {
-                ItemStack drop = rollDrop();
+                ItemStack drop = rollDrop(useBait(event), countCatch(player));
+                if (drop != null) unluckyCatches.remove(player.getUniqueId());
                 if (drop != null && event.getCaught() instanceof Item caught) {
                     caught.setItemStack(drop);
                 }
             }
         }
+    }
+
+    private static boolean useBait(PlayerFishEvent event) {
+        PlayerInventory inventory = event.getPlayer().getInventory();
+        EquipmentSlot otherHand = event.getHand() == EquipmentSlot.OFF_HAND ? EquipmentSlot.HAND : EquipmentSlot.OFF_HAND;
+        ItemStack bait = inventory.getItem(otherHand);
+        if (bait.getType() != BAIT) return false;
+
+        bait.subtract();
+        inventory.setItem(otherHand, bait);
+        return true;
+    }
+
+    /** Returns whether it's been so long that this catch has to be special. */
+    private boolean countCatch(Player player) {
+        if (unluckyGame != gameManager.getGameNumber()) {
+            unluckyGame = gameManager.getGameNumber();
+            unluckyCatches.clear();
+        }
+        return unluckyCatches.merge(player.getUniqueId(), 1, Integer::sum) >= LUCKY_CATCH;
+    }
+
+    // ---------------------------------------------------------------- Reeling in players and mobs
+
+    @EventHandler(ignoreCancelled = true)
+    public void onReelIn(PlayerFishEvent event) {
+        if (event.getState() != PlayerFishEvent.State.CAUGHT_ENTITY) return;
+        Player player = event.getPlayer();
+        if (!(event.getCaught() instanceof LivingEntity caught) || !(caught instanceof Mob || caught instanceof Player)) return;
+        if (!(gameManager.getRole(player) instanceof FisherManRole) || !gameManager.isPlaying(player) || Arenas.isBoss(caught)) return;
+        if (caught instanceof Player teammate && (teammate.isSneaking() || !gameManager.isPlaying(teammate))) return;
+        if (caught.getLocation().distance(player.getLocation()) > REEL_RANGE) return;
+
+        int ready = lastReels.getOrDefault(player.getUniqueId(), -REEL_COOLDOWN) + REEL_COOLDOWN - Bukkit.getCurrentTick();
+        if (ready > 0) {
+            player.sendActionBar(Component.text("You can yank something again in " + (ready + 19) / 20 + " seconds", NamedTextColor.GRAY));
+            return;
+        }
+        lastReels.put(player.getUniqueId(), Bukkit.getCurrentTick());
+
+        // The game gives its own small pull right after this
+        player.getWorld().playSound(player.getLocation(), Sound.ENTITY_FISHING_BOBBER_RETRIEVE, 1.0f, 0.6f);
+        caught.leaveVehicle();
+        new BukkitRunnable() {
+            private int ticks;
+
+            @Override
+            public void run() {
+                if (!caught.isValid() || !player.isOnline() || !caught.getWorld().equals(player.getWorld())) {
+                    cancel();
+                    return;
+                }
+                caught.setFallDistance(0);
+                if (caught instanceof Player) pulled.put(caught.getUniqueId(), Bukkit.getCurrentTick());
+
+                // Lava and water would stop a throw right away, so lift them out first
+                if ((caught.isInLava() || caught.isInWater()) && ++ticks <= LIFT_TICKS) {
+                    caught.setVelocity(new Vector(0, 0.8, 0));
+                } else {
+                    caught.setVelocity(pullTowards(caught, player));
+                    cancel();
+                }
+            }
+        }.runTaskTimer(Bukkit.getPluginManager().getPlugin("worldresetondeath"), 1, 1);
+    }
+
+    /** The push that makes something land next to the player, counting gravity and air resistance. */
+    private static Vector pullTowards(LivingEntity caught, Player player) {
+        Vector way = player.getLocation().subtract(caught.getLocation()).toVector();
+        double up = way.getY() + 0.5;
+        way.setY(0);
+        double distance = Math.max(0, way.length() - 1.5);
+        if (way.lengthSquared() > 0) way.normalize();
+
+        int ticks = 10 + (int) (distance / 2) + (int) (Math.abs(up) / 2);
+        double horizontal = 0; // How far a push of 1 goes in that time
+        double vertical = 0;
+        double fallen = 0;
+        double slowed = 1;
+        double dropped = 1;
+        double fallSpeed = 0;
+        for (int i = 0; i < ticks; i++) {
+            horizontal += slowed;
+            slowed *= i == 0 && caught.isOnGround() ? 0.546 : 0.91; // The ground holds them back at first
+            vertical += dropped;
+            dropped *= 0.98;
+            fallen += fallSpeed;
+            fallSpeed = (fallSpeed + 0.08) * 0.98;
+        }
+        return way.multiply(distance / horizontal).setY((up + fallen) / vertical);
+    }
+
+    /** Being saved by a Fisherman shouldn't kill anyone. */
+    @EventHandler(ignoreCancelled = true)
+    public void onLanding(EntityDamageEvent event) {
+        if (event.getCause() == EntityDamageEvent.DamageCause.FALL && pulled.remove(event.getEntity().getUniqueId()) != null) {
+            event.setCancelled(true);
+        }
+    }
+
+    // ---------------------------------------------------------------- Lava fishing
+
+    public void startLavaFishing(Plugin plugin) {
+        Bukkit.getScheduler().runTaskTimer(plugin, () -> {
+            int now = Bukkit.getCurrentTick();
+            pulled.entrySet().removeIf(entry -> {
+                Player player = Bukkit.getPlayer(entry.getKey());
+                int ticks = now - entry.getValue();
+                return player == null || ticks > SAFE_LANDING_TICKS || ticks > 10 && player.isOnGround();
+            });
+
+            lavaCasts.values().removeIf(cast -> {
+                if (cast.hook.isValid() && cast.floater.isValid()) return false;
+                cast.floater.remove();
+                return true;
+            });
+            for (Player player : Bukkit.getOnlinePlayers()) {
+                LavaCast cast = lavaCasts.get(player.getUniqueId());
+                if (cast != null) tick(cast);
+                else startLavaCast(player);
+            }
+        }, 1, 1);
+    }
+
+    private void startLavaCast(Player player) {
+        FishHook hook = player.getFishHook();
+        if (hook == null || !hook.isValid() || hook.getHookedEntity() != null || hook.getWorld().getEnvironment() != World.Environment.NETHER) return;
+        if (!(gameManager.getRole(player) instanceof FisherManRole)) return;
+
+        Block lava = hook.getLocation().getBlock();
+        if (lava.getType() != Material.LAVA) return;
+        while (lava.getRelative(BlockFace.UP).getType() == Material.LAVA) lava = lava.getRelative(BlockFace.UP);
+
+        Location surface = hook.getLocation();
+        surface.setY(lava.getY() + 0.9);
+        ItemDisplay floater = surface.getWorld().spawn(surface, ItemDisplay.class, display -> display.setPersistent(false));
+        hook.setHookedEntity(floater);
+        lavaCasts.put(player.getUniqueId(), new LavaCast(hook, floater, lavaWait(player)));
+        surface.getWorld().playSound(surface, Sound.BLOCK_LAVA_POP, 1.0f, 1.0f);
+    }
+
+    /** As long as the game makes you wait in water with the same rod, times LAVA_WAIT. */
+    private static int lavaWait(Player player) {
+        PlayerInventory inventory = player.getInventory();
+        ItemStack rod = inventory.getItemInMainHand().getType() == Material.FISHING_ROD ? inventory.getItemInMainHand() : inventory.getItemInOffHand();
+        int lure = 100 * Math.min(5, rod.getEnchantmentLevel(Enchantment.LURE));
+        ThreadLocalRandom random = ThreadLocalRandom.current();
+        return LAVA_WAIT * (random.nextInt(Math.max(1, 100 - lure), 601 - lure) + random.nextInt(20, 81));
+    }
+
+    private static void tick(LavaCast cast) {
+        Location location = cast.floater.getLocation();
+        World world = location.getWorld();
+        cast.ticksLeft--;
+
+        if (cast.biting) {
+            if (cast.ticksLeft % 5 == 0) world.spawnParticle(Particle.LAVA, location, 2);
+            if (cast.ticksLeft <= 0) { // Too late
+                cast.biting = false;
+                cast.ticksLeft = lavaWait((Player) cast.hook.getShooter());
+                cast.floater.teleport(location.add(0, 0.3, 0));
+            }
+        } else if (cast.ticksLeft <= 0) {
+            cast.biting = true;
+            cast.ticksLeft = LAVA_BITE_TICKS;
+            cast.floater.teleport(location.subtract(0, 0.3, 0)); // The hook dips, like in water
+            world.spawnParticle(Particle.LAVA, location, 12, 0.2, 0.1, 0.2);
+            world.playSound(location, Sound.ENTITY_FISHING_BOBBER_SPLASH, 0.6f, 0.8f);
+            world.playSound(location, Sound.BLOCK_LAVA_POP, 1.0f, 0.8f);
+        } else if (cast.ticksLeft < 40 && cast.ticksLeft % 4 == 0) {
+            world.spawnParticle(Particle.SMOKE, location, 3, 0.4, 0.05, 0.4, 0.01);
+        }
+    }
+
+    @EventHandler(ignoreCancelled = true)
+    public void onReelInLava(PlayerFishEvent event) {
+        Player player = event.getPlayer();
+        LavaCast cast = lavaCasts.get(player.getUniqueId());
+        if (cast == null || !cast.hook.equals(event.getHook()) || event.getState() == PlayerFishEvent.State.FISHING) return;
+
+        lavaCasts.remove(player.getUniqueId());
+        cast.floater.remove();
+        if (!cast.biting) return;
+
+        // Straight into their inventory, because it would burn on the way
+        ItemStack caught = roll(LAVA_DROPS, LAVA_DROPS.stream().mapToInt(Drop::chance).sum(), false);
+        player.getInventory().addItem(caught).values().forEach(left -> player.getWorld().dropItem(player.getLocation(), left));
+        player.giveExp(ThreadLocalRandom.current().nextInt(1, 7));
+        player.playSound(player.getLocation(), Sound.ENTITY_ITEM_PICKUP, 0.5f, 1.0f);
     }
 
     @EventHandler
@@ -312,7 +586,7 @@ public class FisherManRole extends GenericRole implements Listener {
                 if (!(gameManager.getRole(player) instanceof FisherManRole)) continue;
                 if (player.getGameMode() != GameMode.SURVIVAL || !GameManager.isGameWorld(player.getWorld())) continue;
 
-                setSpeedBonus(player, FAR_FROM_WATER, isNearWater(player.getLocation()) ? 0 : FAR_FROM_WATER_SLOWDOWN);
+                setSpeedBonus(player, FAR_FROM_WATER, player.isInRain() || isNearWater(player.getLocation()) ? 0 : FAR_FROM_WATER_SLOWDOWN);
             }
         }, 20, 20);
     }
@@ -351,6 +625,7 @@ public class FisherManRole extends GenericRole implements Listener {
 
     private static boolean isNearWater(Location location) {
         World world = location.getWorld();
+        boolean lavaCounts = world.getEnvironment() == World.Environment.NETHER;
         int centerX = location.getBlockX();
         int centerY = location.getBlockY();
         int centerZ = location.getBlockZ();
@@ -359,7 +634,8 @@ public class FisherManRole extends GenericRole implements Listener {
             for (int z = centerZ - WATER_RADIUS; z <= centerZ + WATER_RADIUS; z++) {
                 if (!world.isChunkLoaded(x >> 4, z >> 4)) continue;
                 for (int y = centerY - 4; y <= centerY + 2; y++) {
-                    if (WATER.contains(world.getBlockAt(x, y, z).getType())) return true;
+                    Material type = world.getBlockAt(x, y, z).getType();
+                    if (WATER.contains(type) || lavaCounts && type == Material.LAVA) return true;
                 }
             }
         }
@@ -370,6 +646,9 @@ public class FisherManRole extends GenericRole implements Listener {
     public List<String> pros() {
         return List.of(
             "Can fish up rare items: use /fishing to see the odds",
+            "  Hold rotten flesh in your other hand as bait for blaze rods, pearls, gunpowder and spider eyes",
+            "Can fish in the Nether's lava",
+            "Reel in a hooked player or mob to yank them to you, every 10 seconds. Players can sneak to resist",
             "Fish are extra filling",
             "Pufferfish give Strength and Regeneration for 30 seconds",
             "Hits mobs on your hook for 1.5x damage",
@@ -380,6 +659,6 @@ public class FisherManRole extends GenericRole implements Listener {
     public List<String> cons() {
         return List.of(
             "Can only eat fish",
-            "Slower when there's no water within 8 blocks");
+            "Slower when there's no water within 8 blocks, unless it rains. In the Nether, lava counts");
     }
 }

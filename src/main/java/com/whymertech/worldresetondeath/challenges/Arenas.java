@@ -22,6 +22,8 @@ import org.bukkit.block.BlockFace;
 import org.bukkit.block.structure.Mirror;
 import org.bukkit.block.structure.StructureRotation;
 import org.bukkit.configuration.file.YamlConfiguration;
+import com.whymertech.worldresetondeath.CurseEffects;
+import org.bukkit.entity.Boss;
 import org.bukkit.entity.Enemy;
 import org.bukkit.entity.Entity;
 import org.bukkit.entity.LivingEntity;
@@ -74,6 +76,7 @@ import com.whymertech.worldresetondeath.roles.TrapperRole;
 public class Arenas implements Listener {
 
     static final NamespacedKey ARENA_MOB = new NamespacedKey(Plugin.PLUGIN_NAMESPACE, "arena_mob");
+    static final NamespacedKey ARENA_BOSS = new NamespacedKey(Plugin.PLUGIN_NAMESPACE, "arena_boss");
     private static final NamespacedKey COMPASS = new NamespacedKey(Plugin.PLUGIN_NAMESPACE, "arena_compass");
     private static final int DISTANCE_BETWEEN = 64;
     private static final BlockVector SIZE = new BlockVector(2 * ArenaBlueprint.RADIUS + 1, ArenaBlueprint.TOP - ArenaBlueprint.BOTTOM + 1, 2 * ArenaBlueprint.RADIUS + 1);
@@ -109,6 +112,11 @@ public class Arenas implements Listener {
     /** Whether this monster is part of a fight. Nothing that makes other monsters stronger applies to it. */
     public static boolean isArenaMob(Entity entity) {
         return entity.getPersistentDataContainer().has(ARENA_MOB);
+    }
+
+    /** Whether this is a boss of any kind, which special tricks don't work on. */
+    public static boolean isBoss(Entity entity) {
+        return entity instanceof Boss || entity.getPersistentDataContainer().has(ARENA_BOSS) || CurseEffects.isHunter(entity);
     }
 
     // ---------------------------------------------------------------- Saving

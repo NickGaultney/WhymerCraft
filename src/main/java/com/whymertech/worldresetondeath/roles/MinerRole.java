@@ -45,20 +45,30 @@ public class MinerRole extends GenericRole implements Listener {
 
     private double health = 18.0;
 
-    /** What a Miner can eat, and how much hunger each one fills. */
-    private static final Map<Material, Integer> ORE_FOOD = Map.ofEntries(
-        Map.entry(Material.GOLD_NUGGET, 1),
-        Map.entry(Material.COAL, 2),
-        Map.entry(Material.RAW_COPPER, 2),
-        Map.entry(Material.REDSTONE, 2),
-        Map.entry(Material.LAPIS_LAZULI, 3),
-        Map.entry(Material.QUARTZ, 3),
-        Map.entry(Material.AMETHYST_SHARD, 3),
-        Map.entry(Material.RAW_IRON, 5),
-        Map.entry(Material.RAW_GOLD, 6),
-        Map.entry(Material.EMERALD, 10),
-        Map.entry(Material.DIAMOND, 12)
+    /** How much hunger an ore fills, and which effects it gives. */
+    private record OreFood(int hunger, List<Buff> buffs) {}
+
+    /** An effect that gets longer with every ore, and stronger with every few of them. */
+    private record Buff(PotionEffectType type, int ticks, int startLevel, int maxLevel) {}
+
+    /** What a Miner can eat. */
+    private static final Map<Material, OreFood> ORE_FOOD = Map.ofEntries(
+        Map.entry(Material.GOLD_NUGGET, food(1)),
+        Map.entry(Material.COAL, food(2)),
+        Map.entry(Material.REDSTONE, food(2, buff(PotionEffectType.SPEED, 20, 1, 3))),
+        // With the Miner's Efficiency 4 pickaxe, Haste 7 is as fast as Efficiency 7: (8 + 4² + 1) * (1 + 7 * 0.2) is about 8 + 7² + 1
+        Map.entry(Material.RAW_COPPER, food(3, buff(PotionEffectType.HASTE, 20, 1, 7))),
+        Map.entry(Material.LAPIS_LAZULI, food(3, buff(PotionEffectType.WATER_BREATHING, 30, 1, 1))),
+        Map.entry(Material.QUARTZ, food(4, buff(PotionEffectType.FIRE_RESISTANCE, 15, 1, 1))),
+        Map.entry(Material.AMETHYST_SHARD, food(4, buff(PotionEffectType.SLOW_FALLING, 15, 1, 1))),
+        Map.entry(Material.RAW_IRON, food(5, buff(PotionEffectType.RESISTANCE, 15, 1, 2))),
+        Map.entry(Material.RAW_GOLD, food(6, buff(PotionEffectType.REGENERATION, 10, 1, 2))),
+        Map.entry(Material.EMERALD, food(10, buff(PotionEffectType.ABSORPTION, 120, 2, 4))),
+        Map.entry(Material.DIAMOND, food(12, buff(PotionEffectType.STRENGTH, 60, 1, 3), buff(PotionEffectType.RESISTANCE, 60, 1, 3)))
     );
+    private static final int PICKAXE_EFFICIENCY = 4;
+    private static final int ORES_PER_LEVEL = 3;
+    private static final int LONGEST_BUFF = 10 * 60 * 20;
     private static final int EATING_TICKS = 30;
 
     private static final int XRAY_TICKS = 300;
@@ -73,6 +83,16 @@ public class MinerRole extends GenericRole implements Listener {
 
     private final Map<UUID, Xray> xrays = new HashMap<>();
     private final Map<UUID, Integer> lastXrayEnds = new HashMap<>();
+    /** How many ores went into each effect since its level last went up. */
+    private final Map<UUID, Map<PotionEffectType, Integer>> oresEaten = new HashMap<>();
+
+    private static OreFood food(int hunger, Buff... buffs) {
+        return new OreFood(hunger, List.of(buffs));
+    }
+
+    private static Buff buff(PotionEffectType type, int seconds, int startLevel, int maxLevel) {
+        return new Buff(type, seconds * 20, startLevel, maxLevel);
+    }
 
     public MinerRole(GameManager gameManager) {
         super(gameManager);
@@ -165,7 +185,7 @@ public class MinerRole extends GenericRole implements Listener {
         ItemMeta pickaxeMeta = diamondPickaxe.getItemMeta();
         if (pickaxeMeta != null) {
             pickaxeMeta.addEnchant(Enchantment.MENDING, 1, true);
-            pickaxeMeta.addEnchant(Enchantment.EFFICIENCY, 7, true);
+            pickaxeMeta.addEnchant(Enchantment.EFFICIENCY, PICKAXE_EFFICIENCY, true);
             pickaxeMeta.addEnchant(Enchantment.UNBREAKING, 255, true);
             pickaxeMeta.addEnchant(Enchantment.FORTUNE, 3, true);
 
@@ -338,6 +358,7 @@ public class MinerRole extends GenericRole implements Listener {
     public void onPlayerQuit(PlayerQuitEvent event) {
         endXray(event.getPlayer());
         lastXrayEnds.remove(event.getPlayer().getUniqueId());
+        oresEaten.remove(event.getPlayer().getUniqueId());
     }
 
     private void endXray(Player player) {
@@ -365,7 +386,10 @@ public class MinerRole extends GenericRole implements Listener {
         Player player = event.getPlayer();
         ItemStack item = event.getItem();
         if (item == null || !ORE_FOOD.containsKey(item.getType()) || !(gameManager.getRole(player) instanceof MinerRole)) return;
-        if (player.getGameMode() != GameMode.SURVIVAL || player.getFoodLevel() >= 20 || player.hasCooldown(item.getType())) return;
+        if (player.getGameMode() != GameMode.SURVIVAL || player.hasCooldown(item.getType())) return;
+        OreFood food = ORE_FOOD.get(item.getType());
+        // When they're full, only for the buff. They have to sneak, so that nobody wastes a diamond with a stray click
+        if (player.getFoodLevel() >= 20 && (!player.isSneaking() || food.buffs().stream().noneMatch(buff -> hasRoom(player, buff)))) return;
 
         if (event.getAction() == Action.RIGHT_CLICK_BLOCK) {
             // Still let Miners open chests and place redstone
@@ -374,20 +398,53 @@ public class MinerRole extends GenericRole implements Listener {
             return;
         }
 
-        int food = ORE_FOOD.get(item.getType());
         player.setCooldown(item.getType(), EATING_TICKS);
-        player.setFoodLevel(Math.min(20, player.getFoodLevel() + food));
-        player.setSaturation(Math.min(player.getFoodLevel(), player.getSaturation() + food));
+        player.setFoodLevel(Math.min(20, player.getFoodLevel() + food.hunger()));
+        player.setSaturation(Math.min(player.getFoodLevel(), player.getSaturation() + food.hunger()));
+        food.buffs().forEach(buff -> strengthen(player, buff));
         player.getWorld().playSound(player.getLocation(), Sound.ENTITY_GENERIC_EAT, 1.0f, 0.8f);
         item.subtract();
+    }
+
+    private static boolean hasRoom(Player player, Buff buff) {
+        PotionEffect current = player.getPotionEffect(buff.type());
+        return current == null || current.getAmplifier() + 1 < buff.maxLevel() || !current.isInfinite() && current.getDuration() + buff.ticks() <= LONGEST_BUFF;
+    }
+
+    /** Adds to the effect if they still have it from before, and otherwise starts over. */
+    private void strengthen(Player player, Buff buff) {
+        Map<PotionEffectType, Integer> eaten = oresEaten.computeIfAbsent(player.getUniqueId(), uuid -> new HashMap<>());
+        PotionEffect current = player.getPotionEffect(buff.type());
+        int level = buff.startLevel();
+        int ticks = buff.ticks();
+        int ores = 1;
+
+        if (current != null && !current.isInfinite() && current.getAmplifier() + 1 >= level) {
+            level = current.getAmplifier() + 1;
+            // Ores that can't make it this strong don't keep it this strong either. They start after it runs out
+            if (level <= buff.maxLevel()) ores = eaten.getOrDefault(buff.type(), 0) + 1;
+            if (ores >= ORES_PER_LEVEL && level < buff.maxLevel()) {
+                level++;
+                ores = 0;
+            }
+            level = Math.min(level, buff.maxLevel());
+            ticks = Math.min(LONGEST_BUFF, current.getDuration() + ticks);
+        }
+        eaten.put(buff.type(), ores);
+        player.addPotionEffect(new PotionEffect(buff.type(), ticks, level - 1));
     }
 
     @Override
     public List<String> pros() {
         return List.of(
-            "Efficiency 7, Fortune 3 pickaxe that hits hard",
+            "Efficiency 4, Fortune 3 pickaxe that hits hard",
             "Permanent night vision",
-            "Right-click the air with a diamond pickaxe to fly through walls for 15 seconds, and again to stop early");
+            "Right-click the air with a diamond pickaxe to fly through walls for 15 seconds, and again to stop early",
+            "Better ores fill more hunger, and most give a buff. Sneak to eat one for its buff while you're full",
+            "Keep eating the same ore to make its buff last longer, up to 10 minutes. Every 3 also make most buffs stronger",
+            "  Copper goes up to Haste 7, which makes your pickaxe as fast as Efficiency 7",
+            "  Redstone: Speed. Lapis: Water Breathing. Quartz: Fire Resistance. Amethyst: Slow Falling",
+            "  Iron: Resistance. Gold: Regeneration. Emerald: Absorption. Diamond: Strength and Resistance");
     }
 
     @Override
