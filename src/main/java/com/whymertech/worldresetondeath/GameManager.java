@@ -1,5 +1,6 @@
 package com.whymertech.worldresetondeath;
 
+import org.bukkit.OfflinePlayer;
 import org.bukkit.*;
 import org.bukkit.advancement.Advancement;
 import org.bukkit.advancement.AdvancementProgress;
@@ -256,7 +257,7 @@ public class GameManager {
         gameLog.set(gamePath("revive"), isReviveEnabledForNewRuns());
         gameLog.set(gamePath("staged"), staged);
         for (Handicap handicap : Handicap.values()) {
-            gameLog.set(gamePath("handicaps." + handicap.key()), isHandicapEnabledForNewRuns(handicap));
+            gameLog.set(gamePath("handicaps." + handicap.key()), getHandicapNightsForNewRuns(handicap));
         }
 
         objectiveManager.resetGlobalInventory(); // Also saves the game log
@@ -291,25 +292,37 @@ public class GameManager {
 
     // ---------------------------------------------------------------- Handicaps
 
-    /** Whether the current run was started with this handicap. */
-    public boolean hasHandicap(Handicap handicap) {
-        return gameLog.getBoolean(gamePath("handicaps." + handicap.key()), false);
+    /** For how many nights of the current run this handicap helps, or 0 if it's off. */
+    public int getHandicapNights(Handicap handicap) {
+        return readNights(gamePath("handicaps." + handicap.key()));
     }
 
-    public boolean isHandicapEnabledForNewRuns(Handicap handicap) {
-        return gameLog.getBoolean("handicaps." + handicap.key(), false);
+    public int getHandicapNightsForNewRuns(Handicap handicap) {
+        return readNights("handicaps." + handicap.key());
+    }
+
+    /** They used to be only on or off. */
+    private int readNights(String path) {
+        return gameLog.isBoolean(path) ? (gameLog.getBoolean(path) ? Handicap.DEFAULT_NIGHTS : 0) : gameLog.getInt(path, 0);
+    }
+
+    /** What this handicap does in the current run. */
+    public String describe(Handicap handicap) {
+        return handicap.title() + ": " + handicap.description(getHandicapNights(handicap));
     }
 
     /**
-     * Turns a handicap on or off for every new run, and for the current one if nobody has joined it yet.
+     * Changes a handicap for every new run, and for the current one if nobody has joined it yet.
+     *
+     * @param nights how long it helps, or 0 to turn it off
      *
      * @return whether it applies to the current run
      */
-    public boolean setHandicap(Handicap handicap, boolean enabled) {
-        gameLog.set("handicaps." + handicap.key(), enabled);
+    public boolean setHandicap(Handicap handicap, int nights) {
+        gameLog.set("handicaps." + handicap.key(), nights);
         boolean appliesNow = gameNumber > 0 && countJoinedPlayers() == 0;
         if (appliesNow) {
-            gameLog.set(gamePath("handicaps." + handicap.key()), enabled);
+            gameLog.set(gamePath("handicaps." + handicap.key()), nights);
         }
         saveGameLog();
         return appliesNow;
@@ -569,22 +582,37 @@ public class GameManager {
         return isDead(player) && (current == null || current.equals(zombie.toString()));
     }
 
-    /** The names of the players who always respawn, in every run, by their UUID. */
-    public Map<UUID, String> getRespawningPlayers() {
-        Map<UUID, String> players = new LinkedHashMap<>();
+    /** The players who have a handicap of their own, in every run. */
+    public Map<UUID, PlayerHandicap> getPlayerHandicaps() {
+        Map<UUID, PlayerHandicap> players = new LinkedHashMap<>();
         var section = gameLog.getConfigurationSection("handicaps.players");
-        if (section != null) section.getKeys(false).forEach(uuid -> players.put(UUID.fromString(uuid), section.getString(uuid)));
+        if (section != null) section.getKeys(false).forEach(uuid -> players.put(UUID.fromString(uuid), getPlayerHandicap(UUID.fromString(uuid), section.getString(uuid + ".name"))));
         return players;
     }
 
-    /** Chooses whether this player always respawns. It applies right away, and until it's turned off. */
-    public void setAlwaysRespawns(UUID uuid, String name, boolean enabled) {
-        gameLog.set("handicaps.players." + uuid, enabled ? name : null);
+    private PlayerHandicap getPlayerHandicap(UUID uuid, String name) {
+        String path = "handicaps.players." + uuid;
+        return new PlayerHandicap(name, gameLog.getBoolean(path + ".respawns", false), gameLog.getInt(path + ".damageReduction", 0));
+    }
+
+    public PlayerHandicap getPlayerHandicap(OfflinePlayer player) {
+        return getPlayerHandicap(player.getUniqueId(), player.getName());
+    }
+
+    /** It applies right away, and until it's changed again. */
+    public void setPlayerHandicap(UUID uuid, PlayerHandicap handicap) {
+        String path = "handicaps.players." + uuid;
+        gameLog.set(path, null);
+        if (!handicap.isNone()) {
+            gameLog.set(path + ".name", handicap.name());
+            gameLog.set(path + ".respawns", handicap.respawns());
+            gameLog.set(path + ".damageReduction", handicap.damageReduction());
+        }
         saveGameLog();
     }
 
     public boolean alwaysRespawns(Player player) {
-        return gameLog.contains("handicaps.players." + player.getUniqueId());
+        return getPlayerHandicap(player).respawns();
     }
 
     /** Whether this player would respawn if they died now, instead of leaving a zombie behind. */
@@ -660,7 +688,7 @@ public class GameManager {
     /** Whether this handicap is helping right now. They all stop after the first few nights. */
     public boolean isActive(Handicap handicap) {
         World world = Bukkit.getWorld(WORLD_NAME);
-        return world != null && hasHandicap(handicap) && world.getFullTime() < Handicap.NIGHTS * TICKS_PER_DAY;
+        return world != null && world.getFullTime() < getHandicapNights(handicap) * TICKS_PER_DAY;
     }
 
     /** How much stronger mobs are right now. Deaths and cleared objectives still count during a calm start, but only show afterwards. */

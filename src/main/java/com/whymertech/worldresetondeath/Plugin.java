@@ -1,5 +1,6 @@
 package com.whymertech.worldresetondeath;
 
+import com.whymertech.worldresetondeath.listeners.HandicapListener;
 import com.whymertech.worldresetondeath.listeners.*;
 import com.whymertech.worldresetondeath.recipes.BlackSmithRecipes;
 import com.whymertech.worldresetondeath.roles.AdventurerRole;
@@ -110,6 +111,7 @@ public class Plugin extends JavaPlugin implements Listener
         LobbyItemListener roleMenu = new LobbyItemListener(gameManager, unlocks);
         getServer().getPluginManager().registerEvents(roleMenu, this);
         getServer().getPluginManager().registerEvents(new MobDamageListener(gameManager), this);
+        getServer().getPluginManager().registerEvents(new HandicapListener(gameManager), this);
         getServer().getPluginManager().registerEvents(new CraftingListener(this), this);
         getServer().getPluginManager().registerEvents(new FoodListener(gameManager), this);
 

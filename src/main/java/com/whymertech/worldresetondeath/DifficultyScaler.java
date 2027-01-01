@@ -44,7 +44,7 @@ public class DifficultyScaler implements Listener {
         if (!gameManager.isWorldReady()) return;
 
         int previous = level;
-        level = gameManager.isScalingEnabled() ? Math.min(MAX_LEVEL, gameManager.nightsPassed() / NIGHTS_PER_LEVEL) : 0;
+        level = gameManager.isScalingEnabled() ? Math.min(MAX_LEVEL, levelAfter(gameManager.nightsPassed())) : 0;
 
         // New worlds start with the normal limit, so this can't wait for the level to change
         GameManager.gameWorlds().forEach(this::setSpawnLimit);
@@ -58,6 +58,14 @@ public class DifficultyScaler implements Listener {
             announce();
         }
         announcedGame = gameManager.getGameNumber(); // Says nothing when a run in progress is loaded
+    }
+
+    /** A longer calm start puts off every level, so that mobs don't get much stronger all at once when it ends. */
+    private int levelAfter(int nights) {
+        int calmNights = gameManager.getHandicapNights(Handicap.CALM);
+        if (nights < calmNights) return 0;
+        int normal = nights / NIGHTS_PER_LEVEL;
+        return calmNights == 0 ? normal : Math.min(normal, 1 + (nights - calmNights) / NIGHTS_PER_LEVEL);
     }
 
     /** Covers mobs that just spawned and ones loaded along with their chunk. */

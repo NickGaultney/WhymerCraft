@@ -3,6 +3,7 @@ package com.whymertech.worldresetondeath.commands;
 import java.util.Arrays;
 import java.util.List;
 import java.util.UUID;
+import java.util.function.UnaryOperator;
 import java.util.stream.Stream;
 
 import org.bukkit.Bukkit;
@@ -14,8 +15,9 @@ import org.bukkit.entity.Player;
 
 import com.whymertech.worldresetondeath.GameManager;
 import com.whymertech.worldresetondeath.Handicap;
+import com.whymertech.worldresetondeath.PlayerHandicap;
 
-/** Chooses what makes the start of a run easier, and which players always respawn. */
+/** Chooses for how many nights the start of a run is easier, and which players have it easier all the time. */
 public class HandicapCommand implements TabExecutor {
 
     private final GameManager gameManager;
@@ -27,68 +29,120 @@ public class HandicapCommand implements TabExecutor {
     @Override
     public boolean onCommand(CommandSender sender, Command command, String label, String[] args) {
         if (args.length == 0) {
-            for (Handicap handicap : Handicap.values()) {
-                sender.sendMessage(handicap.title() + " (" + handicap.key() + ") is " + onOrOff(gameManager.hasHandicap(handicap)) + " in this run and "
-                    + onOrOff(gameManager.isHandicapEnabledForNewRuns(handicap)) + " for new runs. " + handicap.description());
-            }
-            var players = gameManager.getRespawningPlayers().values();
-            sender.sendMessage("Players who always respawn: " + (players.isEmpty() ? "none" : String.join(", ", players)));
+            list(sender);
             return true;
         }
         if (!sender.isOp()) {
             sender.sendMessage("You do not have permission to use this command.");
             return true;
         }
-        if (args.length != 2) return false; // Shows the usage message
 
         Handicap handicap = Arrays.stream(Handicap.values()).filter(each -> each.key().equalsIgnoreCase(args[0])).findFirst().orElse(null);
-        boolean enabled = args[1].equalsIgnoreCase("on");
-        if (!enabled && !args[1].equalsIgnoreCase("off")) return false;
-        if (handicap == null) {
-            setAlwaysRespawns(sender, args[0], enabled);
-            return true;
-        }
+        if (handicap != null) return args.length == 2 && setNights(handicap, args[1]); // Shows the usage message if it's false
 
-        boolean appliesNow = gameManager.setHandicap(handicap, enabled);
-        Bukkit.broadcastMessage("Handicap: " + handicap.title() + " is now " + onOrOff(enabled) + (appliesNow ? ". " : ", starting with the next run. ")
-            + (enabled ? handicap.description() : ""));
+        // Turning something on or off without saying what is about respawning
+        String what = args.length == 2 ? "respawn" : args.length == 3 ? args[1].toLowerCase() : "";
+        String value = args[args.length - 1];
+        return switch (what) {
+            case "respawn" -> {
+                if (!value.equalsIgnoreCase("on") && !value.equalsIgnoreCase("off")) yield false;
+                setAlwaysRespawns(sender, args[0], value.equalsIgnoreCase("on"));
+                yield true;
+            }
+            case "damage" -> {
+                int percent = value.equalsIgnoreCase("off") ? 0 : parse(value.replace("%", ""), 100);
+                if (percent >= 0) setDamageReduction(sender, args[0], percent);
+                yield percent >= 0;
+            }
+            default -> false;
+        };
+    }
+
+    private void list(CommandSender sender) {
+        for (Handicap handicap : Handicap.values()) {
+            int now = gameManager.getHandicapNights(handicap);
+            int later = gameManager.getHandicapNightsForNewRuns(handicap);
+            sender.sendMessage(handicap.title() + " (" + handicap.key() + "): " + nights(now) + " in this run, " + nights(later) + " for new runs."
+                + (now + later > 0 ? " " + handicap.description(now > 0 ? now : later) : ""));
+        }
+        var players = gameManager.getPlayerHandicaps().values();
+        sender.sendMessage("Players with a handicap: " + (players.isEmpty() ? "none" : ""));
+        players.forEach(player -> sender.sendMessage("- " + player.name() + ": " + player.describe()));
+    }
+
+    private boolean setNights(Handicap handicap, String value) {
+        int nights = switch (value.toLowerCase()) {
+            case "on" -> Handicap.DEFAULT_NIGHTS;
+            case "off" -> 0;
+            default -> parse(value, Handicap.MOST_NIGHTS);
+        };
+        if (nights < 0) return false;
+
+        boolean appliesNow = gameManager.setHandicap(handicap, nights);
+        Bukkit.broadcastMessage("Handicap: " + handicap.title() + " is now " + (nights == 0 ? "off" : "on for " + nights(nights)) + (appliesNow ? ". " : ", starting with the next run. ")
+            + (nights == 0 ? "" : handicap.description(nights)));
         return true;
     }
 
     private void setAlwaysRespawns(CommandSender sender, String typedName, boolean enabled) {
-        UUID uuid = null;
-        String name = null;
-        // Someone who already has it can be found even if the server has forgotten them
-        for (var player : gameManager.getRespawningPlayers().entrySet()) {
-            if (!player.getValue().equalsIgnoreCase(typedName)) continue;
-            uuid = player.getKey();
-            name = player.getValue();
-        }
-        OfflinePlayer known = Bukkit.getPlayerExact(typedName);
-        if (known == null) known = Bukkit.getOfflinePlayerIfCached(typedName);
-        if (uuid == null && known != null) {
-            uuid = known.getUniqueId();
-            name = known.getName();
-        }
-        if (uuid == null || name == null) {
-            sender.sendMessage("There's no handicap or player called " + typedName + ". Players have to join the server once first.");
-            return;
-        }
+        UUID uuid = change(sender, typedName, handicap -> handicap.withRespawns(enabled));
+        if (uuid == null) return;
 
-        gameManager.setAlwaysRespawns(uuid, name, enabled);
+        String name = nameOf(uuid, typedName);
         Bukkit.broadcastMessage("Handicap: " + name + (enabled ? " now always respawns with their items instead of leaving a zombie." : " no longer always respawns."));
         if (enabled && gameManager.isDead(uuid)) sender.sendMessage(name + " is still dead. Use /revive " + name + " to bring them back.");
     }
 
-    @Override
-    public List<String> onTabComplete(CommandSender sender, Command command, String label, String[] args) {
-        if (!sender.isOp() || args.length > 2) return List.of();
-        Stream<String> names = Stream.concat(Bukkit.getOnlinePlayers().stream().map(Player::getName), gameManager.getRespawningPlayers().values().stream());
-        Stream<String> options = args.length == 1 ? Stream.concat(Arrays.stream(Handicap.values()).map(Handicap::key), names).distinct() : Stream.of("on", "off");
-        return options.filter(option -> option.toLowerCase().startsWith(args[args.length - 1].toLowerCase())).toList();
+    private void setDamageReduction(CommandSender sender, String typedName, int percent) {
+        UUID uuid = change(sender, typedName, handicap -> handicap.withDamageReduction(percent));
+        if (uuid == null) return;
+        Bukkit.broadcastMessage("Handicap: " + nameOf(uuid, typedName) + (percent == 0 ? " takes normal damage again." : " now takes " + percent + "% less damage."));
     }
 
-    private static String onOrOff(boolean enabled) {
-        return enabled ? "on" : "off";
+    /** @return who was changed, or null if nobody has that name */
+    private UUID change(CommandSender sender, String typedName, UnaryOperator<PlayerHandicap> change) {
+        // Someone who already has one can be found even if the server has forgotten them
+        for (var player : gameManager.getPlayerHandicaps().entrySet()) {
+            if (!player.getValue().name().equalsIgnoreCase(typedName)) continue;
+            gameManager.setPlayerHandicap(player.getKey(), change.apply(player.getValue()));
+            return player.getKey();
+        }
+
+        OfflinePlayer known = Bukkit.getPlayerExact(typedName);
+        if (known == null) known = Bukkit.getOfflinePlayerIfCached(typedName);
+        if (known == null || known.getName() == null) {
+            sender.sendMessage("There's no handicap or player called " + typedName + ". Players have to join the server once first.");
+            return null;
+        }
+        gameManager.setPlayerHandicap(known.getUniqueId(), change.apply(gameManager.getPlayerHandicap(known)));
+        return known.getUniqueId();
+    }
+
+    private static String nameOf(UUID uuid, String typedName) {
+        String name = Bukkit.getOfflinePlayer(uuid).getName();
+        return name == null ? typedName : name;
+    }
+
+    /** A whole number from 0 to the most that's allowed, or -1 if it's something else. */
+    private static int parse(String value, int most) {
+        return value.matches("\\d{1,3}") && Integer.parseInt(value) <= most ? Integer.parseInt(value) : -1;
+    }
+
+    private static String nights(int nights) {
+        return nights == 0 ? "off" : nights == 1 ? "1 night" : nights + " nights";
+    }
+
+    @Override
+    public List<String> onTabComplete(CommandSender sender, Command command, String label, String[] args) {
+        if (!sender.isOp() || args.length == 0) return List.of();
+        boolean isPlayer = Arrays.stream(Handicap.values()).noneMatch(handicap -> handicap.key().equalsIgnoreCase(args[0]));
+        Stream<String> options = switch (args.length) {
+            case 1 -> Stream.of(Arrays.stream(Handicap.values()).map(Handicap::key), Bukkit.getOnlinePlayers().stream().map(Player::getName),
+                gameManager.getPlayerHandicaps().values().stream().map(PlayerHandicap::name)).flatMap(names -> names).distinct();
+            case 2 -> isPlayer ? Stream.of("respawn", "damage") : Stream.of("1", "2", "3", "4", "5", "off");
+            case 3 -> !isPlayer ? Stream.empty() : args[1].equalsIgnoreCase("damage") ? Stream.of("25", "50", "75", "off") : Stream.of("on", "off");
+            default -> Stream.empty();
+        };
+        return options.filter(option -> option.toLowerCase().startsWith(args[args.length - 1].toLowerCase())).toList();
     }
 }

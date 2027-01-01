@@ -1,5 +1,6 @@
 package com.whymertech.worldresetondeath.commands;
 
+import com.whymertech.worldresetondeath.PlayerHandicap;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.format.NamedTextColor;
 import org.bukkit.GameMode;
@@ -47,9 +48,11 @@ public class JoinCommand implements CommandExecutor {
                                 gameManager.addPlayer(player);
                                 GenericRole.describe(gameManager.getRole(player), player);
                                 for (Handicap handicap : Handicap.values()) {
-                                    if (gameManager.isActive(handicap)) player.sendMessage(Component.text(handicap.title() + ": " + handicap.description(), NamedTextColor.GREEN));
+                                    if (gameManager.isActive(handicap)) player.sendMessage(Component.text(gameManager.describe(handicap), NamedTextColor.GREEN));
                                 }
-                                if (gameManager.alwaysRespawns(player)) player.sendMessage(Component.text("Handicap: You always respawn when you die.", NamedTextColor.GREEN));
+                                PlayerHandicap own = gameManager.getPlayerHandicap(player);
+                                if (own.respawns()) player.sendMessage(Component.text("Handicap: You always respawn when you die.", NamedTextColor.GREEN));
+                                if (own.damageReduction() > 0) player.sendMessage(Component.text("Handicap: You take " + own.damageReduction() + "% less damage.", NamedTextColor.GREEN));
                                 augments.describe(player);
                                 gameManager.getObjectiveManager().showObjective(player);
                             } else {

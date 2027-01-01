@@ -32,7 +32,7 @@ public class StagesCommand implements TabExecutor {
             String curses = gameManager.getCurses().stream().map(Curse::title).collect(Collectors.joining(", "));
             sender.sendMessage("Stage " + (cleared + 1) + ", with " + cleared + " cleared so far.");
             sender.sendMessage("Monsters have " + gameManager.activeMobMultiplier() + "x health and damage. Curses: " + (curses.isEmpty() ? "none yet" : curses));
-            if (gameManager.isWorldReady() && gameManager.isActive(Handicap.CALM)) sender.sendMessage(Handicap.CALM.title() + ": " + Handicap.CALM.description());
+            if (gameManager.isWorldReady() && gameManager.isActive(Handicap.CALM)) sender.sendMessage(gameManager.describe(Handicap.CALM));
             return true;
         }
         if (!sender.isOp()) {
