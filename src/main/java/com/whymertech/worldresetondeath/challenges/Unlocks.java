@@ -175,7 +175,7 @@ public class Unlocks {
             player.sendMessage(Component.text("You've proven yourself worthy of a fight for " + feat.role() + "!", NamedTextColor.GOLD));
             player.playSound(player.getLocation(), Sound.ENTITY_PLAYER_LEVELUP, 1.0f, 0.7f);
             onReady.accept(player, feat);
-        } else if (feat.goal() <= 100 || after / 500 > before / 500) { // Not for every single block
+        } else if (feat.goal() <= 100 || after * 10 / feat.goal() > before * 10 / feat.goal()) { // Not for every single block
             player.sendActionBar(Component.text(feat.role() + ": " + after + " of " + feat.goal(), NamedTextColor.GOLD));
         }
     }

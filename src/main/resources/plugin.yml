@@ -51,6 +51,9 @@ commands:
   challenge:
     description: Make an arena appear nearby, where you can fight for a role you've earned
     usage: /challenge [role]
+  blueprint:
+    description: Open your blueprints, or give one a name
+    usage: /blueprint [rename <slot> <name>]
   scaling:
     description: Choose whether mobs ambush players and get more dangerous every 2 nights
     usage: /scaling [on | off]

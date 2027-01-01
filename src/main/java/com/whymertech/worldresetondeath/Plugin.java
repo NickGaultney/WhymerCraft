@@ -5,11 +5,15 @@ import com.whymertech.worldresetondeath.recipes.BlackSmithRecipes;
 import com.whymertech.worldresetondeath.roles.*;
 import org.bukkit.plugin.java.JavaPlugin;
 
+import com.whymertech.worldresetondeath.building.BuildingWand;
+import com.whymertech.worldresetondeath.building.HomeTurf;
+import com.whymertech.worldresetondeath.building.SavedBuilds;
 import com.whymertech.worldresetondeath.challenges.Arenas;
 import com.whymertech.worldresetondeath.challenges.BuiltChunks;
 import com.whymertech.worldresetondeath.challenges.FeatListener;
 import com.whymertech.worldresetondeath.challenges.Unlocks;
 import com.whymertech.worldresetondeath.commands.AugmentsCommand;
+import com.whymertech.worldresetondeath.commands.BlueprintCommand;
 import com.whymertech.worldresetondeath.commands.ChallengeCommand;
 import com.whymertech.worldresetondeath.commands.UnlocksCommand;
 import com.whymertech.worldresetondeath.commands.FishingCommand;
@@ -58,6 +62,7 @@ public class Plugin extends JavaPlugin implements Listener
     private Unlocks unlocks;
     private BuiltChunks builtChunks;
     private Arenas arenas;
+    private BuildingWand wand;
     Utils utils = new Utils(this);
 
 
@@ -78,13 +83,16 @@ public class Plugin extends JavaPlugin implements Listener
         seedManager = gameManager.getSeedManager();
         objectiveManager = gameManager.getObjectiveManager();
 
+        SavedBuilds savedBuilds = new SavedBuilds(this);
+        wand = new BuildingWand(this, gameManager, savedBuilds);
         unlocks = new Unlocks(this, gameManager);
         unlocks.start();
-        new FeatListener(unlocks).start(this);
         builtChunks = new BuiltChunks(this, gameManager);
         builtChunks.start();
-        arenas = new Arenas(this, gameManager, unlocks, builtChunks);
+        arenas = new Arenas(this, gameManager, unlocks, builtChunks, wand);
         arenas.start();
+        new FeatListener(unlocks, arenas).start(this);
+        wand.start(); // After the arenas, because those decide first about clicks on their altar
         unlocks.onReady(arenas::onFeatDone);
 
         getServer().getPluginManager().registerEvents(this, this); // Registering the main class as the listener
@@ -119,6 +127,8 @@ public class Plugin extends JavaPlugin implements Listener
         getServer().getPluginManager().registerEvents(new TrailBlazerRole(gameManager), this);
         getServer().getPluginManager().registerEvents(new TrapperRole(gameManager), this);
         getServer().getPluginManager().registerEvents(new GluttonRole(gameManager), this);
+        getServer().getPluginManager().registerEvents(new BuilderRole(gameManager), this);
+        getServer().getPluginManager().registerEvents(new HomeTurf(gameManager), this);
         getServer().getScheduler().runTaskTimer(this, this::updateRoles, 20, 20);
 
         Augments augments = new Augments(gameManager);
@@ -154,6 +164,7 @@ public class Plugin extends JavaPlugin implements Listener
         });
         getCommand("unlocks").setExecutor(new UnlocksCommand(gameManager, unlocks));
         getCommand("challenge").setExecutor(new ChallengeCommand(gameManager, unlocks, arenas));
+        getCommand("blueprint").setExecutor(new BlueprintCommand(wand, savedBuilds));
         getCommand("scaling").setExecutor(new ScalingCommand(gameManager, scaler));
         getCommand("fishing").setExecutor(new FishingCommand());
         getCommand("spawn").setExecutor(new SpawnCommand(this, gameManager));
@@ -183,6 +194,7 @@ public class Plugin extends JavaPlugin implements Listener
         }
         if (arenas != null) {
             arenas.shutDown();
+            wand.shutDown();
             unlocks.save();
             builtChunks.save();
         }

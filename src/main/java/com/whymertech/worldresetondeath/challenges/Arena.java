@@ -10,6 +10,7 @@ import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ThreadLocalRandom;
+import java.util.function.Consumer;
 
 import net.kyori.adventure.bossbar.BossBar;
 import net.kyori.adventure.text.Component;
@@ -27,12 +28,14 @@ import org.bukkit.block.BlockFace;
 import org.bukkit.entity.AbstractCubeMob;
 import org.bukkit.entity.Enemy;
 import org.bukkit.entity.EntityType;
+import org.bukkit.entity.Hoglin;
 import org.bukkit.entity.Item;
 import org.bukkit.entity.LivingEntity;
 import org.bukkit.entity.Mob;
 import org.bukkit.entity.PiglinAbstract;
 import org.bukkit.entity.Player;
 import org.bukkit.entity.memory.MemoryKey;
+import org.bukkit.event.entity.EntityDamageEvent;
 import org.bukkit.inventory.EquipmentSlot;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.persistence.PersistentDataType;
@@ -40,6 +43,7 @@ import org.bukkit.potion.PotionEffect;
 
 import com.whymertech.worldresetondeath.GameManager;
 import com.whymertech.worldresetondeath.Plugin;
+import com.whymertech.worldresetondeath.building.BuildingWand;
 
 /** One arena, and the fight in it: a few waves of monsters and then a boss. It can be tried as often as it takes. */
 class Arena {
@@ -65,6 +69,9 @@ class Arena {
     private final GameManager gameManager;
     private final Unlocks unlocks;
     private final ArenaTheme theme;
+    /** Only the Builder's arena has this. */
+    private final Siege siege;
+    private final int secondsBetweenWaves;
     private final BossBar bar = BossBar.bossBar(Component.empty(), 1, BossBar.Color.RED, BossBar.Overlay.PROGRESS);
 
     private Phase phase = Phase.WAITING;
@@ -84,7 +91,7 @@ class Arena {
     private boolean useFirstAbility;
     private int fightNumber = 0;
 
-    Arena(Plugin plugin, GameManager gameManager, Unlocks unlocks, UUID id, UUID owner, String ownerName, Feat feat, Block center, BlockFace door) {
+    Arena(Plugin plugin, GameManager gameManager, Unlocks unlocks, BuildingWand wand, UUID id, UUID owner, String ownerName, Feat feat, Block center, BlockFace door) {
         this.plugin = plugin;
         this.gameManager = gameManager;
         this.unlocks = unlocks;
@@ -94,6 +101,12 @@ class Arena {
         this.feat = feat;
         this.theme = ArenaTheme.of(feat);
         this.blueprint = new ArenaBlueprint(center, door, theme.look());
+        this.siege = theme == ArenaTheme.BUILDER ? new Siege(this, wand) : null;
+        this.secondsBetweenWaves = siege == null ? SECONDS_BETWEEN_WAVES : Siege.SECONDS_BETWEEN_WAVES;
+    }
+
+    Siege siege() {
+        return siege;
     }
 
     boolean isFighting() {
@@ -121,8 +134,12 @@ class Arena {
             .filter(player -> player.getLocation().distanceSquared(location) <= radius * radius).toList();
     }
 
-    private void tellFighters(Component message) {
-        onlineFighters().forEach(player -> player.sendMessage(message));
+    void tellFighters(Component message) {
+        forEachFighter(player -> player.sendMessage(message));
+    }
+
+    void forEachFighter(Consumer<Player> action) {
+        onlineFighters().forEach(action);
     }
 
     // ---------------------------------------------------------------- Starting and ending
@@ -139,7 +156,7 @@ class Arena {
         phase = Phase.FIGHTING;
         fightNumber++;
         wave = 0;
-        countdown = SECONDS_BETWEEN_WAVES;
+        countdown = secondsBetweenWaves;
         for (Player fighter : inside) {
             fighters.put(fighter.getUniqueId(), fighter.getHealth());
             tookPart.add(fighter.getUniqueId());
@@ -147,6 +164,7 @@ class Arena {
             fighter.showBossBar(bar);
             fighter.showTitle(Title.title(Component.text(theme.boss().name(), NamedTextColor.DARK_RED), Component.text(theme.waves() + " waves, and then the boss", NamedTextColor.RED)));
             fighter.playSound(fighter.getLocation(), Sound.ENTITY_ENDER_DRAGON_GROWL, 0.6f, 1.2f);
+            if (siege != null) siege.lend(fighter);
         }
         // Anything that got in earlier isn't part of this
         for (Enemy enemy : world().getEntitiesByClass(Enemy.class)) {
@@ -162,12 +180,14 @@ class Arena {
         phase = next;
         fightNumber++;
         onlineFighters().forEach(player -> player.hideBossBar(bar));
+        if (siege != null) onlineFighters().forEach(siege::takeBack);
         fighters.keySet().forEach(gameManager::stopFighting);
         fighters.clear();
         tookPart.clear();
         monsters.forEach(Mob::remove);
         monsters.clear();
         boss = null;
+        if (siege != null) siege.cleanUp();
         temporaryBlocks.forEach((block, material) -> {
             if (block.getType() == material) block.setType(Material.AIR);
         });
@@ -201,7 +221,10 @@ class Arena {
         fighters.remove(uuid);
         gameManager.stopFighting(uuid);
         Player player = Bukkit.getPlayer(uuid);
-        if (player != null) player.hideBossBar(bar);
+        if (player != null) {
+            player.hideBossBar(bar);
+            if (siege != null) siege.takeBack(player);
+        }
         if (fighters.isEmpty() && phase == Phase.FIGHTING) {
             endFight(Phase.WAITING);
         }
@@ -285,11 +308,14 @@ class Arena {
         if (boss != null) {
             if (!boss.isValid()) spawnBoss(bossHealth); // It can't have died, because then the fight would be over
             bossHealth = boss.getHealth();
-            useAbilities();
+            if (siege != null) siege.refill(onlineFighters());
+            if (siege == null || !siege.isBusy()) useAbilities();
         } else if (monsters.isEmpty()) {
+            if (siege != null && wave > 0 && countdown == secondsBetweenWaves) siege.supply(onlineFighters());
             if (--countdown <= 0) startWave();
-        } else if (++waveSeconds == SECONDS_UNTIL_GLOWING) {
-            monsters.forEach(monster -> monster.setGlowing(true)); // So that nobody has to look for the last one
+        } else {
+            if (++waveSeconds == SECONDS_UNTIL_GLOWING) monsters.forEach(monster -> monster.setGlowing(true)); // So that nobody has to look for the last one
+            if (siege != null) siege.everySecond(List.copyOf(monsters), waveSeconds);
         }
         updateBar();
     }
@@ -304,7 +330,8 @@ class Arena {
             bar.name(Component.text(theme.boss().name(), NamedTextColor.RED));
             bar.progress((float) Math.clamp(boss.getHealth() / boss.getAttribute(Attribute.MAX_HEALTH).getValue(), 0, 1));
         } else if (monsters.isEmpty()) {
-            bar.name(Component.text(wave == theme.waves() ? theme.boss().name() + " is coming" : "Wave " + (wave + 1) + " of " + theme.waves() + " is coming", NamedTextColor.YELLOW));
+            bar.name(Component.text((wave == theme.waves() ? theme.boss().name() + " is coming" : "Wave " + (wave + 1) + " of " + theme.waves() + " is coming")
+                + (siege == null ? "" : " in " + countdown), NamedTextColor.YELLOW));
             bar.progress(1);
         } else {
             bar.name(Component.text("Wave " + wave + " of " + theme.waves() + ": " + monsters.size() + " left", NamedTextColor.YELLOW));
@@ -315,7 +342,7 @@ class Arena {
     // ---------------------------------------------------------------- Monsters
 
     private void startWave() {
-        countdown = SECONDS_BETWEEN_WAVES;
+        countdown = secondsBetweenWaves;
         waveSeconds = 0;
         if (wave == theme.waves()) {
             spawnBoss(0);
@@ -325,7 +352,9 @@ class Arena {
         waveSize = ArenaTheme.countIn(wave, tookPart.size());
         List<EntityType> types = theme.monstersIn(wave);
         for (int i = 0; i < waveSize; i++) {
-            spawn(types.get(ThreadLocalRandom.current().nextInt(types.size())), findSpawn());
+            // Each wave of the siege brings something new that the walls have to deal with
+            EntityType type = siege != null && i == 0 ? types.getLast() : types.get(ThreadLocalRandom.current().nextInt(types.size()));
+            spawn(type, findSpawn());
         }
         world().playSound(blueprint.center().getLocation(), Sound.EVENT_RAID_HORN, 2.0f, 1.0f);
     }
@@ -361,6 +390,7 @@ class Arena {
         monster.setCanPickupItems(false);
         setBase(monster, Attribute.FOLLOW_RANGE, 48);
         if (monster instanceof PiglinAbstract piglin) piglin.setImmuneToZombification(true);
+        if (monster instanceof Hoglin hoglin) hoglin.setImmuneToZombification(true);
 
         Material weapon = switch (monster.getType()) {
             case SKELETON, STRAY, BOGGED -> Material.BOW;
@@ -392,6 +422,7 @@ class Arena {
         boolean first = health <= 0;
         double maxHealth = theme.bossHealth(tookPart.size());
         boss = spawn(type.type(), findSpawn());
+        if (siege != null) siege.onBossSpawn();
         setBase(boss, Attribute.MAX_HEALTH, maxHealth);
         setBase(boss, Attribute.ATTACK_DAMAGE, type.damage());
         setBase(boss, Attribute.MOVEMENT_SPEED, type.speed());
@@ -407,7 +438,8 @@ class Arena {
         if (!first) return;
         for (Player player : onlineFighters()) {
             player.showTitle(Title.title(Component.text(type.name(), NamedTextColor.DARK_RED), isProjectileProof(boss)
-                ? Component.text("Arrows bounce right off", NamedTextColor.RED) : Component.empty()));
+                ? Component.text("Arrows bounce right off", NamedTextColor.RED)
+                : siege != null ? Component.text("Make it run into a wall that's 2 blocks thick", NamedTextColor.RED) : Component.empty()));
         }
         world().playSound(boss.getLocation(), Sound.ENTITY_WITHER_SPAWN, 1.0f, 1.2f);
     }
@@ -415,6 +447,10 @@ class Arena {
     /** The Warlord has to be fought up close, like a Barbarian would. */
     boolean isProjectileProof(LivingEntity mob) {
         return feat == Feat.BARBARIAN && mob.equals(boss);
+    }
+
+    void onHurt(LivingEntity mob, EntityDamageEvent event) {
+        if (siege != null && mob.equals(boss)) siege.onBossHurt(mob, event);
     }
 
     private void useAbilities() {

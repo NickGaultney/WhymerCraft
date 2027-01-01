@@ -29,6 +29,7 @@ import com.whymertech.worldresetondeath.roles.ScoutRole;
 import com.whymertech.worldresetondeath.roles.TrailBlazerRole;
 import com.whymertech.worldresetondeath.roles.TrapperRole;
 import com.whymertech.worldresetondeath.roles.GluttonRole;
+import com.whymertech.worldresetondeath.roles.BuilderRole;
 
 import java.io.File;
 import java.io.IOException;
@@ -58,7 +59,7 @@ public class GameManager {
     public static final String LOBBY_WORLD_NAME = "lobby";
     /** Every role a player can pick, as typed after /role. */
     public static final List<String> ROLE_NAMES = List.of("Drowned", "TheHat", "Adventurer", "Farmer", "Miner", "Rogue", "Archer", "Fisherman", "Blacksmith", "Enchanter", "Undead",
-        "Barbarian", "MadScientist", "BloodMedic", "Scout", "TrailBlazer", "Trapper", "Glutton");
+        "Barbarian", "MadScientist", "BloodMedic", "Scout", "TrailBlazer", "Trapper", "Glutton", "Builder");
     private static final long TICKS_PER_DAY = 24000;
     public static final long RECREATE_DELAY = 100L; // 5 second delay
 
@@ -793,6 +794,7 @@ public class GameManager {
             case "trailblazer" -> new TrailBlazerRole(player);
             case "trapper" -> new TrapperRole(player);
             case "glutton" -> new GluttonRole(player);
+            case "builder" -> new BuilderRole(player);
             default -> null;
         };
     }

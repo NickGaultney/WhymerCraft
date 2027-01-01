@@ -23,6 +23,7 @@ import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
 import org.bukkit.event.Listener;
+import org.bukkit.event.block.BlockPlaceEvent;
 import org.bukkit.event.enchantment.EnchantItemEvent;
 import org.bukkit.event.entity.EntityDamageEvent;
 import org.bukkit.event.entity.EntityDeathEvent;
@@ -51,12 +52,14 @@ public class FeatListener implements Listener {
     private static final Set<PotionType> NOT_REALLY_POTIONS = Set.of(PotionType.WATER, PotionType.AWKWARD, PotionType.MUNDANE, PotionType.THICK);
 
     private final Unlocks unlocks;
+    private final Arenas arenas;
     private final Map<UUID, Location> lastLocations = new HashMap<>();
     private final Map<UUID, Double> partOfABlock = new HashMap<>();
     private final Set<UUID> nearlyDead = new HashSet<>();
 
-    public FeatListener(Unlocks unlocks) {
+    public FeatListener(Unlocks unlocks, Arenas arenas) {
         this.unlocks = unlocks;
+        this.arenas = arenas;
     }
 
     public void start(Plugin plugin) {
@@ -161,6 +164,13 @@ public class FeatListener implements Listener {
         if (event.getItem().getType().isEdible()) {
             unlocks.addDifferent(event.getPlayer(), Feat.GLUTTON, event.getItem().getType().name());
         }
+    }
+
+    /** Blocks in an arena don't count, because those are borrowed or come right back. */
+    @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
+    public void onPlace(BlockPlaceEvent event) {
+        if (arenas.isInArena(event.getBlock())) return;
+        unlocks.addProgress(event.getPlayer(), Feat.BUILDER, 1);
     }
 
     @EventHandler

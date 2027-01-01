@@ -69,6 +69,14 @@ public enum BossAbility {
         }
     },
 
+    /** Runs straight ahead, through anything that's only one block thick. */
+    SMASH {
+        @Override
+        void use(Arena arena, Mob boss, Player target) {
+            arena.siege().charge(boss, target);
+        }
+    },
+
     /** Arrows in every direction. */
     VOLLEY {
         @Override

@@ -58,7 +58,8 @@ public class LobbyItemListener implements Listener {
         new MenuRole(Material.FEATHER, ChatColor.BLUE, "Scout"),
         new MenuRole(Material.DIAMOND_AXE, ChatColor.GOLD, "Trail Blazer"),
         new MenuRole(Material.EGG, ChatColor.RED, "Trapper"),
-        new MenuRole(Material.PUMPKIN_PIE, ChatColor.GREEN, "Glutton"));
+        new MenuRole(Material.PUMPKIN_PIE, ChatColor.GREEN, "Glutton"),
+        new MenuRole(Material.BRICKS, ChatColor.BLUE, "Builder"));
     private static final MenuRole RANDOM = new MenuRole(Material.NETHER_STAR, ChatColor.LIGHT_PURPLE, "Random");
 
     private static final int RANDOM_SLOT = 49;

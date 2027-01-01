@@ -15,7 +15,8 @@ public enum Feat {
     SCOUT("Scout", 5000, "Travel 5,000 blocks"),
     TRAIL_BLAZER("Trail Blazer", 10, "Visit 10 different biomes"),
     TRAPPER("Trapper", 5, "Trap 5 mobs in a boat or minecart"),
-    GLUTTON("Glutton", 10, "Eat 10 different foods");
+    GLUTTON("Glutton", 10, "Eat 10 different foods"),
+    BUILDER("Builder", 1000, "Place 1,000 blocks");
 
     private final String role;
     private final int goal;

@@ -50,7 +50,11 @@ public enum ArenaTheme {
         new Look(Material.COBBLED_DEEPSLATE, Material.DEEPSLATE_BRICKS, Material.BLACK_TERRACOTTA, Material.OCHRE_FROGLIGHT, Decoration.COBWEBS)),
     GLUTTON(5, List.of(EntityType.SLIME, EntityType.ZOMBIE, EntityType.MAGMA_CUBE),
         new Boss("The Devourer", EntityType.RAVAGER, 150, 8, 0.3, 1.2, BossAbility.PULL, BossAbility.SLAM),
-        new Look(Material.BROWN_TERRACOTTA, Material.PINK_TERRACOTTA, Material.WHITE_TERRACOTTA, Material.SHROOMLIGHT, Decoration.NONE));
+        new Look(Material.BROWN_TERRACOTTA, Material.PINK_TERRACOTTA, Material.WHITE_TERRACOTTA, Material.SHROOMLIGHT, Decoration.NONE)),
+    /** Has some rules of its own, see {@link Siege}. */
+    BUILDER(5, List.of(EntityType.ZOMBIE, EntityType.SKELETON, EntityType.SPIDER, EntityType.CREEPER, EntityType.VINDICATOR),
+        new Boss("The Wrecker", EntityType.HOGLIN, 150, 6, 0.3, 1.6, BossAbility.SMASH, BossAbility.SUMMON),
+        new Look(Material.SMOOTH_STONE, Material.BRICKS, Material.YELLOW_TERRACOTTA, Material.OCHRE_FROGLIGHT, Decoration.NONE));
 
     /** Minecraft makes monsters hit 50% harder on Hard, on top of this damage. */
     public record Boss(String name, EntityType type, double health, double damage, double speed, double size, BossAbility first, BossAbility second) {}
