@@ -11,6 +11,7 @@ import com.whymertech.worldresetondeath.Augment;
 import com.whymertech.worldresetondeath.Augments;
 import com.whymertech.worldresetondeath.Curse;
 import com.whymertech.worldresetondeath.GameManager;
+import com.whymertech.worldresetondeath.Handicap;
 
 /** Chooses how many augments there are each day, if any. */
 public class AugmentsCommand implements CommandExecutor {
@@ -57,6 +58,7 @@ public class AugmentsCommand implements CommandExecutor {
 
     private void sendToday(CommandSender receiver) {
         if (!gameManager.isWorldReady()) return;
+        if (gameManager.isActive(Handicap.CALM)) receiver.sendMessage(Handicap.CALM.title() + ": " + Handicap.CALM.description());
         for (Augment augment : augments.getCurrent()) {
             receiver.sendMessage("Today: " + augment.title() + ". " + augments.describe(augment));
         }

@@ -254,6 +254,9 @@ public class GameManager {
         gameLog.set(gamePath("objective"), objective);
         gameLog.set(gamePath("revive"), isReviveEnabledForNewRuns());
         gameLog.set(gamePath("staged"), staged);
+        for (Handicap handicap : Handicap.values()) {
+            gameLog.set(gamePath("handicaps." + handicap.key()), isHandicapEnabledForNewRuns(handicap));
+        }
 
         objectiveManager.resetGlobalInventory(); // Also saves the game log
     }
@@ -283,6 +286,32 @@ public class GameManager {
     /** Whether new runs allow reviving. */
     public boolean isReviveEnabledForNewRuns() {
         return gameLog.getBoolean("revive", true);
+    }
+
+    // ---------------------------------------------------------------- Handicaps
+
+    /** Whether the current run was started with this handicap. */
+    public boolean hasHandicap(Handicap handicap) {
+        return gameLog.getBoolean(gamePath("handicaps." + handicap.key()), false);
+    }
+
+    public boolean isHandicapEnabledForNewRuns(Handicap handicap) {
+        return gameLog.getBoolean("handicaps." + handicap.key(), false);
+    }
+
+    /**
+     * Turns a handicap on or off for every new run, and for the current one if nobody has joined it yet.
+     *
+     * @return whether it applies to the current run
+     */
+    public boolean setHandicap(Handicap handicap, boolean enabled) {
+        gameLog.set("handicaps." + handicap.key(), enabled);
+        boolean appliesNow = gameNumber > 0 && countJoinedPlayers() == 0;
+        if (appliesNow) {
+            gameLog.set(gamePath("handicaps." + handicap.key()), enabled);
+        }
+        saveGameLog();
+        return appliesNow;
     }
 
     // ---------------------------------------------------------------- Stages
@@ -517,6 +546,34 @@ public class GameManager {
         }
     }
 
+    /** The names of everyone who's dead in this run. */
+    public List<String> getDeadPlayerNames() {
+        return deadPlayers.stream().map(uuid -> gameLog.getString(playerPath(uuid, "name"), uuid.toString())).toList();
+    }
+
+    /** The dead player with this name, even if they're offline, or null if nobody with that name is dead. */
+    public UUID getDeadPlayer(String name) {
+        return deadPlayers.stream().filter(uuid -> name.equalsIgnoreCase(gameLog.getString(playerPath(uuid, "name")))).findFirst().orElse(null);
+    }
+
+    /** Remembers which zombie belongs to the latest death, because one from before may still be around. */
+    public void setZombie(UUID player, UUID zombie) {
+        gameLog.set(playerPath(player, "zombie"), zombie.toString());
+        saveGameLog();
+    }
+
+    /** Whether curing or killing this zombie still matters to this player. */
+    public boolean isTheirZombie(UUID player, UUID zombie) {
+        String current = gameLog.getString(playerPath(player, "zombie"));
+        return isDead(player) && (current == null || current.equals(zombie.toString()));
+    }
+
+    /** Brings someone back at their bed or the run's spawn right after they died, without counting it as a death. */
+    public void respawn(Player player) {
+        Location bed = player.getRespawnLocation();
+        returnToSurvival(player, bed != null && isGameWorld(bed.getWorld()) ? bed : getGameSpawnLocation());
+    }
+
     public void reviveEveryone() {
         for (UUID uuid : List.copyOf(deadPlayers)) {
             revivePlayer(uuid, getGameSpawnLocation());
@@ -574,6 +631,17 @@ public class GameManager {
 
     public static List<World> gameWorlds() {
         return Bukkit.getWorlds().stream().filter(GameManager::isGameWorld).toList();
+    }
+
+    /** Whether this handicap is helping right now. They all stop after the first few nights. */
+    public boolean isActive(Handicap handicap) {
+        World world = Bukkit.getWorld(WORLD_NAME);
+        return world != null && hasHandicap(handicap) && world.getFullTime() < Handicap.NIGHTS * TICKS_PER_DAY;
+    }
+
+    /** How much stronger mobs are right now. Deaths and cleared objectives still count during a calm start, but only show afterwards. */
+    public double activeMobMultiplier() {
+        return isActive(Handicap.CALM) ? 1.0 : mobMultiplier;
     }
 
     /** How many nights the current run has lasted so far. */

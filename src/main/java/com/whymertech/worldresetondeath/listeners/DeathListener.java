@@ -28,6 +28,7 @@ import org.bukkit.potion.PotionEffectType;
 import org.joml.Random;
 
 import com.whymertech.worldresetondeath.GameManager;
+import com.whymertech.worldresetondeath.Handicap;
 import com.whymertech.worldresetondeath.MobTargets;
 import com.whymertech.worldresetondeath.Plugin;
 import com.whymertech.worldresetondeath.challenges.Arenas;
@@ -51,6 +52,8 @@ public class DeathListener implements Listener {
     private static final double HUNTED_RADIUS = 32;
     /** Zombies whose players were already warned. */
     private final Set<UUID> warned = new HashSet<>();
+    private boolean wasRespawning;
+    private int lastGame;
 
     public DeathListener(Plugin plugin, GameManager gameManager) {
         this.plugin = plugin;
@@ -62,14 +65,30 @@ public class DeathListener implements Listener {
 
     public void start() {
         Bukkit.getScheduler().runTaskTimer(plugin, this::huntZombies, 20, 20);
+        Bukkit.getScheduler().runTaskTimer(plugin, this::announceEndOfRespawning, 20, 20);
+    }
+
+    private void announceEndOfRespawning() {
+        if (!gameManager.isWorldReady()) return;
+        boolean respawning = gameManager.isActive(Handicap.RESPAWN);
+        if (wasRespawning && !respawning && lastGame == gameManager.getGameNumber()) {
+            Bukkit.broadcast(Component.text("Nobody respawns from now on. If you die, you're dead.", NamedTextColor.RED));
+        }
+        wasRespawning = respawning;
+        lastGame = gameManager.getGameNumber();
     }
 
     /** The team has a few minutes to revive someone. After that, every monster around goes after their zombie. */
     private void huntZombies() {
-        if (!gameManager.zombieExists() || !gameManager.isWorldReady()) return;
+        if (!gameManager.isWorldReady()) return;
 
         for (Zombie zombie : Bukkit.getWorld(GameManager.WORLD_NAME).getEntitiesByClass(Zombie.class)) {
-            if (getPlayerUuid(zombie) == null) continue;
+            UUID playerUuid = getPlayerUuid(zombie);
+            if (playerUuid == null) continue;
+            if (!gameManager.isTheirZombie(playerUuid, zombie.getUniqueId())) {
+                zombie.remove(); // They came back some other way
+                continue;
+            }
 
             // Game time stops while the server is off, and sleeping doesn't skip it
             long now = zombie.getWorld().getGameTime();
@@ -123,6 +142,16 @@ public class DeathListener implements Listener {
             return;
         }
 
+        if (gameManager.isActive(Handicap.RESPAWN)) {
+            if (event.deathMessage() != null) Bukkit.broadcast(event.deathMessage());
+            player.closeInventory();
+            player.setGameMode(GameMode.SPECTATOR); // Nothing can hurt them until they're back
+            Bukkit.getScheduler().runTask(plugin, () -> {
+                if (player.isOnline() && gameManager.isWorldReady()) gameManager.respawn(player);
+            });
+            return;
+        }
+
         if (gameManager.zombieExists()) {
             Bukkit.broadcastMessage(player.getName() + " you're dead...and so is everyone else.");
             gameOver(player.getUniqueId(), player.getName());
@@ -172,6 +201,7 @@ public class DeathListener implements Listener {
         zombie.getPersistentDataContainer().set(playerUuidKey, PersistentDataType.STRING, player.getUniqueId().toString());
         zombie.getPersistentDataContainer().set(playerNameKey, PersistentDataType.STRING, player.getName());
         zombie.getPersistentDataContainer().set(huntedSinceKey, PersistentDataType.LONG, zombie.getWorld().getGameTime());
+        gameManager.setZombie(player.getUniqueId(), zombie.getUniqueId());
         Bukkit.broadcast(Component.text("Monsters will find their zombie in " + SECONDS_UNTIL_HUNTED / 60 + " minutes.", NamedTextColor.GRAY));
     }
 
@@ -189,7 +219,7 @@ public class DeathListener implements Listener {
     @EventHandler
     public void onEntityPotionEffect(EntityPotionEffectEvent event) {
         UUID playerUuid = getPlayerUuid(event.getEntity());
-        if (playerUuid == null || !gameManager.isDead(playerUuid)) return;
+        if (playerUuid == null || !gameManager.isTheirZombie(playerUuid, event.getEntity().getUniqueId())) return;
 
         if (event.getAction() == EntityPotionEffectEvent.Action.ADDED && event.getNewEffect().getType().equals(PotionEffectType.WEAKNESS)) {
             Entity zombie = event.getEntity();
@@ -212,7 +242,7 @@ public class DeathListener implements Listener {
         UUID playerUuid = getPlayerUuid(event.getEntity());
 
         if (playerUuid != null) {
-            if (gameManager.isResetting() || !gameManager.isDead(playerUuid)) return; // They may be back already
+            if (gameManager.isResetting() || !gameManager.isTheirZombie(playerUuid, event.getEntity().getUniqueId())) return; // They may be back already
             String playerName = getPlayerName(event.getEntity());
             Bukkit.broadcastMessage(playerName + "'s soul has been lost. The world shudders...");
             gameOver(playerUuid, playerName);

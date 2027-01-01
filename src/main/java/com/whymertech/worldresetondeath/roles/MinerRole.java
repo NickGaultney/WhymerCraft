@@ -70,6 +70,7 @@ public class MinerRole extends GenericRole implements Listener {
     private static final int ORES_PER_LEVEL = 3;
     private static final int LONGEST_BUFF = 10 * 60 * 20;
     private static final int EATING_TICKS = 30;
+    private static final int EATING_TICKS_WHEN_FULL = 5;
 
     private static final int XRAY_TICKS = 300;
     private static final int RECAST_DELAY = 15;
@@ -388,8 +389,9 @@ public class MinerRole extends GenericRole implements Listener {
         if (item == null || !ORE_FOOD.containsKey(item.getType()) || !(gameManager.getRole(player) instanceof MinerRole)) return;
         if (player.getGameMode() != GameMode.SURVIVAL || player.hasCooldown(item.getType())) return;
         OreFood food = ORE_FOOD.get(item.getType());
-        // When they're full, only for the buff. They have to sneak, so that nobody wastes a diamond with a stray click
-        if (player.getFoodLevel() >= 20 && (!player.isSneaking() || food.buffs().stream().noneMatch(buff -> hasRoom(player, buff)))) return;
+        // When they're full, only for the buff
+        boolean full = player.getFoodLevel() >= 20;
+        if (full && food.buffs().stream().noneMatch(buff -> hasRoom(player, buff))) return;
 
         if (event.getAction() == Action.RIGHT_CLICK_BLOCK) {
             // Still let Miners open chests and place redstone
@@ -398,7 +400,7 @@ public class MinerRole extends GenericRole implements Listener {
             return;
         }
 
-        player.setCooldown(item.getType(), EATING_TICKS);
+        player.setCooldown(item.getType(), full ? EATING_TICKS_WHEN_FULL : EATING_TICKS);
         player.setFoodLevel(Math.min(20, player.getFoodLevel() + food.hunger()));
         player.setSaturation(Math.min(player.getFoodLevel(), player.getSaturation() + food.hunger()));
         food.buffs().forEach(buff -> strengthen(player, buff));
@@ -445,7 +447,7 @@ public class MinerRole extends GenericRole implements Listener {
             "Efficiency 4, Fortune 3 pickaxe that hits hard",
             "Permanent night vision",
             "Right-click the air with a diamond pickaxe to fly through walls for 15 seconds, and again to stop early",
-            "Better ores fill more hunger, and most give a buff. Sneak to eat one for its buff while you're full",
+            "Better ores fill more hunger, and most give a buff. When you're full, you can still eat them for the buff, and much faster",
             "Keep eating the same ore to make its buff last longer, up to 10 minutes. Every 3 also make most buffs stronger",
             "  Copper goes up to Haste 7, which makes your pickaxe as fast as Efficiency 7",
             "  Redstone: Speed. Lapis: Water Breathing. Quartz: Fire Resistance. Amethyst: Slow Falling",

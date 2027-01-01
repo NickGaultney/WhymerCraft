@@ -119,7 +119,7 @@ public class Stages implements Listener {
                 .append(Component.text("Keep going to see how far you get, or end it with /kys.", NamedTextColor.YELLOW).decoration(TextDecoration.BOLD, false)));
         }
         Bukkit.broadcast(Component.text("+ Everyone gets 2 extra hearts and is fully healed", NamedTextColor.GREEN));
-        Bukkit.broadcast(Component.text("- Monsters are as strong as if two players had died: " + gameManager.mobMultiplier + "x health and damage", NamedTextColor.RED));
+        Bukkit.broadcast(Component.text("- Monsters are as strong as if two players had died: " + gameManager.mobMultiplier + "x health and damage" + (gameManager.isActive(Handicap.CALM) ? ", once the calm start is over" : ""), NamedTextColor.RED));
 
         gameManager.reviveEveryone();
         for (Player online : Bukkit.getOnlinePlayers()) {

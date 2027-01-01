@@ -34,8 +34,11 @@ commands:
     description: Show the games played so far and their seeds
     usage: /games [page]
   revive:
-    description: Choose whether dead players can be revived
-    usage: /revive [on | off]
+    description: Revive someone, or choose whether dead players can be revived
+    usage: /revive [<player> | on | off]
+  handicap:
+    description: Show or choose what makes the first 2 nights of a run easier
+    usage: /handicap [calm | respawn] [on | off]
   augments:
     description: Choose how many augments there are each day
     usage: /augments [on | off | 1 | 2 | 3]

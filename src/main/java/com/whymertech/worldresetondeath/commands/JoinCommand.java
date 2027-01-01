@@ -1,5 +1,7 @@
 package com.whymertech.worldresetondeath.commands;
 
+import net.kyori.adventure.text.Component;
+import net.kyori.adventure.text.format.NamedTextColor;
 import org.bukkit.GameMode;
 import org.bukkit.command.Command;
 import org.bukkit.command.CommandExecutor;
@@ -8,6 +10,7 @@ import org.bukkit.entity.Player;
 
 import com.whymertech.worldresetondeath.Augments;
 import com.whymertech.worldresetondeath.GameManager;
+import com.whymertech.worldresetondeath.Handicap;
 import com.whymertech.worldresetondeath.Plugin;
 import com.whymertech.worldresetondeath.roles.GenericRole;
 
@@ -43,6 +46,9 @@ public class JoinCommand implements CommandExecutor {
                                 plugin.getLogger().info(sender.getName() + " executed /join command");
                                 gameManager.addPlayer(player);
                                 GenericRole.describe(gameManager.getRole(player), player);
+                                for (Handicap handicap : Handicap.values()) {
+                                    if (gameManager.isActive(handicap)) player.sendMessage(Component.text(handicap.title() + ": " + handicap.description(), NamedTextColor.GREEN));
+                                }
                                 augments.describe(player);
                                 gameManager.getObjectiveManager().showObjective(player);
                             } else {
