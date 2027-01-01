@@ -34,7 +34,7 @@ commands:
     description: Choose whether dead players can be revived
     usage: /revive [on | off]
   scaling:
-    description: Choose whether mobs get more dangerous every 2 nights
+    description: Choose whether mobs ambush players and get more dangerous every 2 nights
     usage: /scaling [on | off]
   fishing:
     description: Show what a Fisherman can catch and how likely it is

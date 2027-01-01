@@ -8,7 +8,7 @@ import org.bukkit.command.CommandSender;
 import com.whymertech.worldresetondeath.DifficultyScaler;
 import com.whymertech.worldresetondeath.GameManager;
 
-/** Chooses whether mobs get more dangerous as a run goes on. */
+/** Chooses whether mobs get more dangerous as a run goes on, and whether they ambush players. */
 public class ScalingCommand implements CommandExecutor {
 
     private final GameManager gameManager;
@@ -38,7 +38,7 @@ public class ScalingCommand implements CommandExecutor {
 
         gameManager.setScalingEnabled(enabled);
         Bukkit.broadcastMessage(enabled
-            ? "Difficulty scaling is now on. Mobs get more dangerous every 2 nights."
+            ? "Difficulty scaling is now on. Mobs get more dangerous every 2 nights, and ambush you every few minutes."
             : "Difficulty scaling is now off.");
         scaler.update();
         return true;

@@ -71,6 +71,10 @@ public class DifficultyScaler implements Listener {
         }
     }
 
+    public int getLevel() {
+        return level;
+    }
+
     public int nightsPassed() {
         return (int) (Bukkit.getWorld(GameManager.WORLD_NAME).getFullTime() / TICKS_PER_DAY);
     }

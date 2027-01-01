@@ -92,6 +92,7 @@ public class Plugin extends JavaPlugin implements Listener
         DifficultyScaler scaler = new DifficultyScaler(gameManager);
         getServer().getPluginManager().registerEvents(scaler, this);
         scaler.start(this);
+        new Ambushes(gameManager, scaler).start(this);
 
         getCommand("kys").setExecutor(new KysCommand(this, gameManager)); // Registering the kys command
         getCommand("join").setExecutor(new JoinCommand(this, gameManager)); // Registering the join command

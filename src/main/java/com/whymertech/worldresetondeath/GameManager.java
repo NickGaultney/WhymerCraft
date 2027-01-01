@@ -240,7 +240,7 @@ public class GameManager {
         return gameLog.getBoolean("revive", true);
     }
 
-    /** Whether mobs get more dangerous as a run goes on. */
+    /** Whether mobs get more dangerous as a run goes on, and ambush players. */
     public boolean isScalingEnabled() {
         return gameLog.getBoolean("scaling", true);
     }
