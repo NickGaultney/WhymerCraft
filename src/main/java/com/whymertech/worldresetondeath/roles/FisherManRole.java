@@ -16,10 +16,14 @@ import org.bukkit.World;
 import org.bukkit.attribute.Attribute;
 import org.bukkit.attribute.AttributeModifier;
 import org.bukkit.enchantments.Enchantment;
+import org.bukkit.entity.FishHook;
 import org.bukkit.entity.Item;
+import org.bukkit.entity.Mob;
 import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.Listener;
+import org.bukkit.event.entity.EntityDamageByEntityEvent;
+import org.bukkit.event.entity.EntityDamageEvent;
 import org.bukkit.event.entity.EntityPotionEffectEvent;
 import org.bukkit.event.player.PlayerFishEvent;
 import org.bukkit.event.player.PlayerItemConsumeEvent;
@@ -90,6 +94,7 @@ public class FisherManRole extends GenericRole implements Listener {
     private final Map<UUID, Double> boatSpeeds = new HashMap<>();
 
     private static final int PUFFERFISH_BUFF_TICKS = 30 * 20;
+    private static final double HOOKED_DAMAGE = 1.5;
 
     public double health = 20.0;
     public int speedLevel = 1;
@@ -288,6 +293,18 @@ public class FisherManRole extends GenericRole implements Listener {
         }
     }
 
+    /** A mob on the Fisherman's own hook takes more damage from their melee attacks. */
+    @EventHandler
+    public void onAttackHookedMob(EntityDamageByEntityEvent event) {
+        if (event.getCause() != EntityDamageEvent.DamageCause.ENTITY_ATTACK) return;
+        if (!(event.getDamager() instanceof Player player) || !(event.getEntity() instanceof Mob mob)) return;
+
+        FishHook hook = player.getFishHook();
+        if (hook != null && mob.equals(hook.getHookedEntity()) && gameManager.getRole(player) instanceof FisherManRole) {
+            event.setDamage(event.getDamage() * HOOKED_DAMAGE);
+        }
+    }
+
     /** Starts checking once a second whether each Fisherman is near water. */
     public void startWaterChecks(Plugin plugin) {
         Bukkit.getScheduler().runTaskTimer(plugin, () -> {
@@ -355,6 +372,7 @@ public class FisherManRole extends GenericRole implements Listener {
             "Can fish up rare items: use /fishing to see the odds",
             "Fish are extra filling",
             "Pufferfish give Strength and Regeneration for 30 seconds",
+            "Hits mobs on your hook for 1.5x damage",
             "Rows boats much faster");
     }
 
