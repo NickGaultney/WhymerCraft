@@ -1,5 +1,6 @@
 package com.whymertech.worldresetondeath.commands;
 
+import org.bukkit.Bukkit;
 import org.bukkit.command.Command;
 import org.bukkit.command.CommandExecutor;
 import org.bukkit.command.CommandSender;
@@ -24,9 +25,10 @@ public class KysCommand implements CommandExecutor {
                 plugin.getLogger().info("Unauthorized kys command attempt by: " + sender.getName());
             } else if (gameManager.isResetting()) {
                 sender.sendMessage("A new world is already being built.");
-            } else if (gameManager.isWorldReady()) {
-                sender.sendMessage("A hardcore world already exists...use /join to teleport to it");
             } else {
+                if (gameManager.isWorldReady()) {
+                    Bukkit.broadcastMessage(sender.getName() + " ended the run.");
+                }
                 sender.sendMessage("Kill Yourself");
                 plugin.getLogger().info(sender.getName() + " executed /kys command");
                 gameManager.resetGame("Abandoned");
