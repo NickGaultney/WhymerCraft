@@ -47,7 +47,7 @@ public class Augments {
         }, 1, 20);
     }
 
-    /** Today's augments. Empty if they're turned off. */
+    /** Today's augments. Empty if they're turned off, or during a {@link Handicap#CALM} start. */
     public List<Augment> getCurrent() {
         return current;
     }
@@ -67,7 +67,7 @@ public class Augments {
         currentGame = game;
         currentDay = day;
 
-        int perDay = gameManager.getAugmentsPerDay();
+        int perDay = gameManager.isActive(Handicap.CALM) ? 0 : gameManager.getAugmentsPerDay();
         if (!isNewDay && current.size() == perDay) return;
 
         current = perDay == 0 ? List.of() : withoutCurses(pick(game, day, perDay), game, day);

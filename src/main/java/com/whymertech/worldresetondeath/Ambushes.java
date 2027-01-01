@@ -90,7 +90,7 @@ public class Ambushes {
             if (gameManager.getRole(player) instanceof UndeadRole) continue; // Mobs leave them alone
 
             if (relentless) sendMobs(player, 1);
-            if (!gameManager.isScalingEnabled()) continue;
+            if (!gameManager.isScalingEnabled() || gameManager.isActive(Handicap.CALM)) continue;
 
             int left = secondsLeft.computeIfAbsent(player.getUniqueId(), uuid -> nextDelay()) - 1;
             if (left <= 0) {

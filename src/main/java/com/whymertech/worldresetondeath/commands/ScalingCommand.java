@@ -7,6 +7,7 @@ import org.bukkit.command.CommandSender;
 
 import com.whymertech.worldresetondeath.DifficultyScaler;
 import com.whymertech.worldresetondeath.GameManager;
+import com.whymertech.worldresetondeath.Handicap;
 
 /** Chooses whether mobs get more dangerous as a run goes on, and whether they ambush players. */
 public class ScalingCommand implements CommandExecutor {
@@ -25,6 +26,7 @@ public class ScalingCommand implements CommandExecutor {
             sender.sendMessage("Difficulty scaling is " + (gameManager.isScalingEnabled() ? "on." : "off."));
             if (gameManager.isWorldReady()) {
                 sender.sendMessage("Nights passed: " + gameManager.nightsPassed() + ". " + scaler.describe());
+                if (gameManager.isActive(Handicap.CALM)) sender.sendMessage(Handicap.CALM.title() + ": " + Handicap.CALM.description());
             }
             return true;
         }

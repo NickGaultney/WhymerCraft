@@ -37,13 +37,13 @@ public class MobDamageListener implements Listener {
     public void onExplosionPrime(ExplosionPrimeEvent event) {
 
         if (event.getEntity() instanceof Enemy && !Arenas.isArenaMob(event.getEntity())) {
-            event.setRadius(event.getRadius() * (float) gameManager.mobMultiplier);
+            event.setRadius(event.getRadius() * (float) gameManager.activeMobMultiplier());
         }
     }
 
     @EventHandler
     public void onEntityDamageByEntity(EntityDamageByEntityEvent event) {
-        if (gameManager.mobMultiplier == 1.0) return;
+        if (gameManager.activeMobMultiplier() == 1.0) return;
         
         Entity damager = event.getDamager();
         if (damager instanceof Projectile projectile && projectile.getShooter() instanceof Entity shooter) {
@@ -51,15 +51,15 @@ public class MobDamageListener implements Listener {
         }
 
         if (damager instanceof Enemy && !Arenas.isArenaMob(damager)) {
-            event.setDamage(event.getDamage() * gameManager.mobMultiplier);
+            event.setDamage(event.getDamage() * gameManager.activeMobMultiplier());
         }
     }
 
     @EventHandler
     public void onCreatureSpawn(CreatureSpawnEvent event) {
-        if (gameManager.mobMultiplier == 1.0 || event.getEntity().getPersistentDataContainer().has(TrapperRole.TRAPPED) || Arenas.isArenaMob(event.getEntity())) return;
+        if (gameManager.activeMobMultiplier() == 1.0 || event.getEntity().getPersistentDataContainer().has(TrapperRole.TRAPPED) || Arenas.isArenaMob(event.getEntity())) return;
 
-        int deathCount = (int) (gameManager.mobMultiplier / 0.25) - 4;
+        int deathCount = (int) (gameManager.activeMobMultiplier() / 0.25) - 4;
 
         // Check if the entity is a hostile mob
         if (event.getEntity() instanceof Enemy) {
@@ -69,16 +69,16 @@ public class MobDamageListener implements Listener {
                 Creeper creeper = (Creeper) event.getEntity();
 
                 // Explosion radius increase moved to the onExplosionPrime event
-                //creeper.setExplosionRadius((int) (creeper.getExplosionRadius() * gameManager.mobMultiplier));
+                //creeper.setExplosionRadius((int) (creeper.getExplosionRadius() * gameManager.activeMobMultiplier()));
 
-                if (gameManager.mobMultiplier <= 4.0) {
+                if (gameManager.activeMobMultiplier() <= 4.0) {
                     double tickReduction = deathCount * 2;    // This should come out to 2 ticks less per death. Creepers normally have 30 ticks
                     creeper.setMaxFuseTicks( (int) (creeper.getMaxFuseTicks() - tickReduction));
                 } else {
                     creeper.setMaxFuseTicks((creeper.getMaxFuseTicks() - 24));
                 }
 
-                if (gameManager.mobMultiplier >= 4.5) {
+                if (gameManager.activeMobMultiplier() >= 4.5) {
                     creeper.setPowered(true);
                 }
 
@@ -110,7 +110,7 @@ public class MobDamageListener implements Listener {
             // Increase health by the multiplier
             AttributeInstance healthAttribute = mob.getAttribute(Attribute.MAX_HEALTH);
             if (healthAttribute != null) {
-                healthAttribute.setBaseValue(healthAttribute.getBaseValue() * gameManager.mobMultiplier);
+                healthAttribute.setBaseValue(healthAttribute.getBaseValue() * gameManager.activeMobMultiplier());
                 mob.setHealth(healthAttribute.getBaseValue()); // Set current health to new max health
             }
         }

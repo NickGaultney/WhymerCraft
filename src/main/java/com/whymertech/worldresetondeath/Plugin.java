@@ -19,6 +19,7 @@ import com.whymertech.worldresetondeath.commands.ChallengeCommand;
 import com.whymertech.worldresetondeath.commands.UnlocksCommand;
 import com.whymertech.worldresetondeath.commands.FishingCommand;
 import com.whymertech.worldresetondeath.commands.GamesCommand;
+import com.whymertech.worldresetondeath.commands.HandicapCommand;
 import com.whymertech.worldresetondeath.commands.JoinCommand;
 import com.whymertech.worldresetondeath.commands.KysCommand;
 import com.whymertech.worldresetondeath.commands.LobbyCommand;
@@ -166,6 +167,7 @@ public class Plugin extends JavaPlugin implements Listener
         getCommand("nextseed").setExecutor(new NextSeedCommand(seedManager));
         getCommand("nextseed").setTabCompleter(new NextSeedCommand(seedManager));
         getCommand("revive").setExecutor(new ReviveCommand(gameManager));
+        getCommand("handicap").setExecutor(new HandicapCommand(gameManager));
         getCommand("augments").setExecutor(new AugmentsCommand(gameManager, augments));
         getCommand("objective").setExecutor(new ObjectiveCommand(gameManager));
         getCommand("stages").setExecutor(new StagesCommand(gameManager));

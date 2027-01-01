@@ -65,7 +65,7 @@ public class PlayerListener implements Listener {
             .append(Component.text(gameManager.getObjectiveMaterial().toString(), NamedTextColor.BLUE))
             .appendNewline()
             .append(Component.text("The current mob multiplier is "))
-            .append(Component.text(gameManager.mobMultiplier, NamedTextColor.RED))
+            .append(Component.text(gameManager.activeMobMultiplier(), NamedTextColor.RED))
             .appendNewline()
             .append(status));
     }

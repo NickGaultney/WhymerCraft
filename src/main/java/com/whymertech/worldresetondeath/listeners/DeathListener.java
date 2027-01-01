@@ -28,6 +28,7 @@ import org.bukkit.potion.PotionEffectType;
 import org.joml.Random;
 
 import com.whymertech.worldresetondeath.GameManager;
+import com.whymertech.worldresetondeath.Handicap;
 import com.whymertech.worldresetondeath.MobTargets;
 import com.whymertech.worldresetondeath.Plugin;
 import com.whymertech.worldresetondeath.challenges.Arenas;
@@ -51,6 +52,8 @@ public class DeathListener implements Listener {
     private static final double HUNTED_RADIUS = 32;
     /** Zombies whose players were already warned. */
     private final Set<UUID> warned = new HashSet<>();
+    private boolean wasRespawning;
+    private int lastGame;
 
     public DeathListener(Plugin plugin, GameManager gameManager) {
         this.plugin = plugin;
@@ -62,6 +65,17 @@ public class DeathListener implements Listener {
 
     public void start() {
         Bukkit.getScheduler().runTaskTimer(plugin, this::huntZombies, 20, 20);
+        Bukkit.getScheduler().runTaskTimer(plugin, this::announceEndOfRespawning, 20, 20);
+    }
+
+    private void announceEndOfRespawning() {
+        if (!gameManager.isWorldReady()) return;
+        boolean respawning = gameManager.isActive(Handicap.RESPAWN);
+        if (wasRespawning && !respawning && lastGame == gameManager.getGameNumber()) {
+            Bukkit.broadcast(Component.text("Nobody respawns from now on. If you die, you're dead.", NamedTextColor.RED));
+        }
+        wasRespawning = respawning;
+        lastGame = gameManager.getGameNumber();
     }
 
     /** The team has a few minutes to revive someone. After that, every monster around goes after their zombie. */
@@ -125,6 +139,16 @@ public class DeathListener implements Listener {
         if (gameManager.isDead(player)) {
             // Already a spectator, so they must have fallen into the void
             teleportToSpawn(player);
+            return;
+        }
+
+        if (gameManager.isActive(Handicap.RESPAWN)) {
+            if (event.deathMessage() != null) Bukkit.broadcast(event.deathMessage());
+            player.closeInventory();
+            player.setGameMode(GameMode.SPECTATOR); // Nothing can hurt them until they're back
+            Bukkit.getScheduler().runTask(plugin, () -> {
+                if (player.isOnline() && gameManager.isWorldReady()) gameManager.respawn(player);
+            });
             return;
         }
 
