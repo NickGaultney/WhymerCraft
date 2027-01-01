@@ -24,4 +24,20 @@ public class LobbyManager {
 
         return eyeOfEnder;
     }
+
+    private static final NamespacedKey STATS_ITEM = new NamespacedKey("worldresetondeath", "stats_item");
+
+    /** Opens the {@link StatsMenu}. */
+    public static ItemStack createStatsItem() {
+        ItemStack book = new ItemStack(Material.BOOK);
+        book.editMeta(meta -> {
+            meta.setDisplayName(ChatColor.GOLD + "Your Stats");
+            meta.getPersistentDataContainer().set(STATS_ITEM, PersistentDataType.BOOLEAN, true);
+        });
+        return book;
+    }
+
+    public static boolean isStatsItem(ItemStack item) {
+        return item != null && item.getType() == Material.BOOK && item.getPersistentDataContainer().has(STATS_ITEM);
+    }
 }

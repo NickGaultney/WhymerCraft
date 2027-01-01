@@ -8,7 +8,6 @@ import java.util.function.Function;
 import java.util.function.ObjIntConsumer;
 import java.util.function.Supplier;
 
-import com.google.common.collect.ImmutableMultimap;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.format.NamedTextColor;
 import org.bukkit.Bukkit;
@@ -26,7 +25,6 @@ import org.bukkit.event.inventory.InventoryCloseEvent;
 import org.bukkit.event.inventory.InventoryDragEvent;
 import org.bukkit.inventory.Inventory;
 import org.bukkit.inventory.InventoryHolder;
-import org.bukkit.inventory.ItemFlag;
 import org.bukkit.inventory.ItemStack;
 
 /**
@@ -189,13 +187,13 @@ public class SettingsMenu implements Listener, CommandExecutor {
     private void draw(Page page) {
         Inventory inventory = page.getInventory();
         inventory.setItem(STATUS_SLOT, isLocked()
-            ? createItem(Material.RED_DYE, ChatColor.RED + "Locked", Lore.wrap(ChatColor.GRAY, "", "Someone has joined this run, so only your own handicaps can still change. The rest opens up again when a new run starts."))
-            : createItem(Material.LIME_DYE, ChatColor.GREEN + "Open", Lore.wrap(ChatColor.GRAY, "", "Anyone can change these until the first player joins the run. They stay like this for later runs too.")));
-        inventory.setItem(9, createItem(Material.OAK_SIGN, ChatColor.GOLD + "Handicaps for everyone", List.of()));
-        inventory.setItem(18, createItem(Material.OAK_SIGN, ChatColor.GOLD + "The run", List.of()));
-        inventory.setItem(36, createItem(Material.OAK_SIGN, ChatColor.GOLD + "Your own handicaps", Lore.wrap(ChatColor.GRAY, "", "You can change these at any time. They're only for you.")));
+            ? MenuIcon.create(Material.RED_DYE, ChatColor.RED + "Locked", Lore.wrap(ChatColor.GRAY, "", "Someone has joined this run, so only your own handicaps can still change. The rest opens up again when a new run starts."))
+            : MenuIcon.create(Material.LIME_DYE, ChatColor.GREEN + "Open", Lore.wrap(ChatColor.GRAY, "", "Anyone can change these until the first player joins the run. They stay like this for later runs too.")));
+        inventory.setItem(9, MenuIcon.create(Material.OAK_SIGN, ChatColor.GOLD + "Handicaps for everyone", List.of()));
+        inventory.setItem(18, MenuIcon.create(Material.OAK_SIGN, ChatColor.GOLD + "The run", List.of()));
+        inventory.setItem(36, MenuIcon.create(Material.OAK_SIGN, ChatColor.GOLD + "Your own handicaps", Lore.wrap(ChatColor.GRAY, "", "You can change these at any time. They're only for you.")));
         // Players who are in the run already have a role
-        if (!gameManager.playerHasJoined(page.viewer)) inventory.setItem(BACK_SLOT, createItem(Material.ENDER_PEARL, ChatColor.WHITE + "Role Selector", List.of()));
+        if (!gameManager.playerHasJoined(page.viewer)) inventory.setItem(BACK_SLOT, MenuIcon.create(Material.ENDER_PEARL, ChatColor.WHITE + "Role Selector", List.of()));
         for (Setting setting : settings) inventory.setItem(setting.slot(), createItem(page.viewer, setting));
     }
 
@@ -206,19 +204,7 @@ public class SettingsMenu implements Listener, CommandExecutor {
 
         List<String> lore = new ArrayList<>(Lore.wrap(ChatColor.GRAY, "", setting.description().apply(player)));
         lore.addAll(Lore.wrap(locked ? ChatColor.RED : ChatColor.YELLOW, "", locked ? "Locked during this run" : setting.help()));
-        return createItem(setting.icon().get(), ChatColor.WHITE + setting.title() + ": " + (off ? ChatColor.RED : ChatColor.GREEN) + value, lore);
-    }
-
-    private static ItemStack createItem(Material icon, String name, List<String> lore) {
-        ItemStack item = new ItemStack(icon);
-        item.editMeta(meta -> {
-            meta.setDisplayName(name);
-            meta.setLore(lore);
-            // What the icon itself does has nothing to do with the setting
-            meta.setAttributeModifiers(ImmutableMultimap.of());
-            meta.addItemFlags(ItemFlag.HIDE_ATTRIBUTES, ItemFlag.HIDE_ADDITIONAL_TOOLTIP);
-        });
-        return item;
+        return MenuIcon.create(setting.icon().get(), ChatColor.WHITE + setting.title() + ": " + (off ? ChatColor.RED : ChatColor.GREEN) + value, lore);
     }
 
     @EventHandler

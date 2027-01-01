@@ -136,6 +136,7 @@ public class ObjectiveManager implements Listener {
             if (gameManager.isStaged()) {
                 stages.clearObjective(player);
             } else {
+                PlayerStats.countObjective(player);
                 Bukkit.broadcastMessage("Victory is yours!");
                 gameManager.resetGame("Won");
             }
