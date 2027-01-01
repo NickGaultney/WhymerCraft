@@ -9,6 +9,7 @@ import org.bukkit.command.CommandSender;
 
 import com.whymertech.worldresetondeath.Augment;
 import com.whymertech.worldresetondeath.Augments;
+import com.whymertech.worldresetondeath.Curse;
 import com.whymertech.worldresetondeath.GameManager;
 
 /** Chooses how many augments there are each day, if any. */
@@ -58,6 +59,9 @@ public class AugmentsCommand implements CommandExecutor {
         if (!gameManager.isWorldReady()) return;
         for (Augment augment : augments.getCurrent()) {
             receiver.sendMessage("Today: " + augment.title() + ". " + augments.describe(augment));
+        }
+        for (Curse curse : gameManager.getCurses()) {
+            receiver.sendMessage("Curse: " + curse.title() + ". " + curse.description());
         }
     }
 }

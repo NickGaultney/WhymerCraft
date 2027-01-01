@@ -119,6 +119,11 @@ public class AugmentEffects implements Listener {
         return augments.has(augment);
     }
 
+    /** Also true if it's a power of this mob in particular. */
+    private boolean has(Augment augment, LivingEntity mob) {
+        return has(augment) || CurseEffects.powersOf(mob).contains(augment);
+    }
+
     private static boolean chance(double chance) {
         return ThreadLocalRandom.current().nextDouble() < chance;
     }
@@ -266,11 +271,11 @@ public class AugmentEffects implements Listener {
 
     private void applyTo(LivingEntity mob) {
         // Minecraft applies a mob's speed twice, so this is what makes them really go twice as fast
-        setModifier(mob, Attribute.MOVEMENT_SPEED, "augment_speed", has(Augment.DOUBLE_SPEED) ? Math.sqrt(2) - 1 : 0, Operation.MULTIPLY_SCALAR_1);
+        setModifier(mob, Attribute.MOVEMENT_SPEED, "augment_speed", has(Augment.DOUBLE_SPEED, mob) ? Math.sqrt(2) - 1 : 0, Operation.MULTIPLY_SCALAR_1);
         setModifier(mob, Attribute.MOVEMENT_SPEED, "augment_tiny_speed", has(Augment.TINY_TERRORS) ? 0.1 : 0, Operation.MULTIPLY_SCALAR_1);
         setModifier(mob, Attribute.SCALE, "augment_scale", has(Augment.GIANTS) ? 0.5 : has(Augment.TINY_TERRORS) ? -0.5 : 0, Operation.MULTIPLY_SCALAR_1);
         setModifier(mob, Attribute.ATTACK_DAMAGE, "augment_damage", has(Augment.GIANTS) ? 0.5 : 0, Operation.MULTIPLY_SCALAR_1);
-        setModifier(mob, Attribute.ATTACK_KNOCKBACK, "augment_knockback", has(Augment.HEAVY_HITTERS) ? 2 : 0, Operation.ADD_NUMBER);
+        setModifier(mob, Attribute.ATTACK_KNOCKBACK, "augment_knockback", has(Augment.HEAVY_HITTERS, mob) ? 2 : 0, Operation.ADD_NUMBER);
         setModifier(mob, Attribute.GRAVITY, "augment_gravity", has(Augment.MOON_GRAVITY) ? -0.5 : 0, Operation.MULTIPLY_SCALAR_1);
         setModifier(mob, Attribute.SAFE_FALL_DISTANCE, "augment_fall", has(Augment.MOON_GRAVITY) ? 4 : 0, Operation.ADD_NUMBER);
         if (isZombie(mob)) {
@@ -458,7 +463,7 @@ public class AugmentEffects implements Listener {
 
     @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
     public void onMobHurt(EntityDamageByEntityEvent event) {
-        if (!has(Augment.THORNY) || event.getCause() != EntityDamageEvent.DamageCause.ENTITY_ATTACK) return;
+        if (!(event.getEntity() instanceof LivingEntity mob) || !has(Augment.THORNY, mob) || event.getCause() != EntityDamageEvent.DamageCause.ENTITY_ATTACK) return;
         if (event.getDamager() instanceof Player player && event.getEntity() instanceof Enemy && GameManager.isGameWorld(player.getWorld())) {
             player.damage(Math.max(1, Math.min(4, event.getFinalDamage() * THORNS_SHARE)));
         }
@@ -469,10 +474,10 @@ public class AugmentEffects implements Listener {
         if (!(event.getEntity() instanceof Player player) || event.getFinalDamage() <= 0) return;
         if (!(attacker(event) instanceof Enemy enemy) || !(enemy instanceof Mob mob) || mob.isDead()) return;
 
-        if (has(Augment.VENOMOUS)) {
+        if (has(Augment.VENOMOUS, mob)) {
             player.addPotionEffect(new PotionEffect(PotionEffectType.POISON, POISON_TICKS, 0));
         }
-        if (has(Augment.VAMPIRES)) {
+        if (has(Augment.VAMPIRES, mob)) {
             heal(mob, event.getFinalDamage());
         }
         if (has(Augment.WEB_SLINGERS) && mob instanceof Spider) {

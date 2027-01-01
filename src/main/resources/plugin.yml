@@ -39,6 +39,12 @@ commands:
   objective:
     description: Show or change what the current run needs
     usage: /objective [item]
+  stages:
+    description: Show how far the run has come, or choose whether runs have more than one objective
+    usage: /stages [on | off]
+  curse:
+    description: Vote for a curse after clearing an objective
+    usage: /curse
   scaling:
     description: Choose whether mobs ambush players and get more dangerous every 2 nights
     usage: /scaling [on | off]

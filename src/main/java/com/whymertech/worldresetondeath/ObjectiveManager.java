@@ -41,11 +41,16 @@ public class ObjectiveManager implements Listener {
     private Plugin plugin;
     private Inventory globalInventory;
     private GameManager gameManager;
+    private Stages stages;
 
     public ObjectiveManager(Plugin plugin, GameManager gameManager) {
         this.plugin = plugin;
         this.gameManager = gameManager;
         this.globalInventory = Bukkit.createInventory(null, 27, "Objective Chest");
+    }
+
+    public void setStages(Stages stages) {
+        this.stages = stages;
     }
 
     /** Empties the shared chest and puts the book for the current objective in it. */
@@ -100,12 +105,12 @@ public class ObjectiveManager implements Listener {
 
     @EventHandler
     public void onInventoryClick(InventoryClickEvent event) {
-        checkForVictory(event.getInventory());
+        checkForVictory(event.getInventory(), (Player) event.getWhoClicked());
     }
 
     @EventHandler
     public void onInventoryDrag(InventoryDragEvent event) {
-        checkForVictory(event.getInventory());
+        checkForVictory(event.getInventory(), (Player) event.getWhoClicked());
     }
 
     @EventHandler
@@ -115,14 +120,17 @@ public class ObjectiveManager implements Listener {
         }
     }
 
-    private void checkForVictory(Inventory inventory) {
+    private void checkForVictory(Inventory inventory, Player player) {
         if (!inventory.equals(globalInventory)) return;
 
         // These events fire before the item moves, so look at the chest once it has
         Bukkit.getScheduler().runTask(plugin, () -> {
             if (gameManager.isResetting()) return;
 
-            if (globalInventory.contains(gameManager.getObjectiveMaterial())) {
+            if (!globalInventory.contains(gameManager.getObjectiveMaterial())) return;
+            if (gameManager.isStaged()) {
+                stages.clearObjective(player);
+            } else {
                 Bukkit.broadcastMessage("Victory is yours!");
                 gameManager.resetGame("Won");
             }
@@ -145,9 +153,12 @@ public class ObjectiveManager implements Listener {
             if (!player.isOnline() || !GameManager.isGameWorld(player.getWorld())) return;
 
             Component item = Component.translatable(gameManager.getObjectiveMaterial().translationKey(), NamedTextColor.GOLD, TextDecoration.BOLD);
-            player.showTitle(Title.title(item, Component.text("Put it in an ender chest to win", NamedTextColor.YELLOW),
+            int stage = gameManager.getClearedObjectives().size() + 1;
+            String onScreen = gameManager.isStaged() ? "Stage " + stage + ": put it in an ender chest" : "Put it in an ender chest to win";
+            String inChat = gameManager.isStaged() ? "Stage " + stage + ": put this in an ender chest: " : "To win: put this in an ender chest: ";
+            player.showTitle(Title.title(item, Component.text(onScreen, NamedTextColor.YELLOW),
                 Title.Times.times(Duration.ofMillis(500), Duration.ofSeconds(5), Duration.ofSeconds(1))));
-            player.sendMessage(Component.text("To win: put this in an ender chest: ", NamedTextColor.YELLOW).append(item));
+            player.sendMessage(Component.text(inChat, NamedTextColor.YELLOW).append(item));
         }, 30);
     }
 

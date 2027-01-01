@@ -11,6 +11,7 @@ import com.whymertech.worldresetondeath.commands.GamesCommand;
 import com.whymertech.worldresetondeath.commands.JoinCommand;
 import com.whymertech.worldresetondeath.commands.KysCommand;
 import com.whymertech.worldresetondeath.commands.LobbyCommand;
+import com.whymertech.worldresetondeath.commands.StagesCommand;
 import com.whymertech.worldresetondeath.commands.NextSeedCommand;
 import com.whymertech.worldresetondeath.commands.ObjectiveCommand;
 import com.whymertech.worldresetondeath.commands.ResetPlayerCommand;
@@ -110,6 +111,11 @@ public class Plugin extends JavaPlugin implements Listener
         scaler.start(this);
         new Ambushes(gameManager, scaler, augments).start(this);
 
+        Stages stages = new Stages(gameManager, augments);
+        objectiveManager.setStages(stages);
+        stages.start(this);
+        new CurseEffects(gameManager).start(this);
+
         getCommand("kys").setExecutor(new KysCommand(this, gameManager)); // Registering the kys command
         getCommand("join").setExecutor(new JoinCommand(this, gameManager, augments)); // Registering the join command
         getCommand("lobby").setExecutor(new LobbyCommand(this, gameManager)); // Registering the lobby command
@@ -122,6 +128,12 @@ public class Plugin extends JavaPlugin implements Listener
         getCommand("revive").setExecutor(new ReviveCommand(gameManager));
         getCommand("augments").setExecutor(new AugmentsCommand(gameManager, augments));
         getCommand("objective").setExecutor(new ObjectiveCommand(gameManager));
+        getCommand("stages").setExecutor(new StagesCommand(gameManager));
+        getCommand("curse").setExecutor((sender, command, label, args) -> {
+            if (sender instanceof Player player) stages.openMenu(player);
+            else sender.sendMessage("Only players can vote.");
+            return true;
+        });
         getCommand("scaling").setExecutor(new ScalingCommand(gameManager, scaler));
         getCommand("fishing").setExecutor(new FishingCommand());
         getCommand("spawn").setExecutor(new SpawnCommand(this, gameManager));

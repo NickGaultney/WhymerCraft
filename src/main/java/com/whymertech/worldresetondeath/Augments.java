@@ -53,7 +53,7 @@ public class Augments {
     }
 
     public boolean has(Augment augment) {
-        return current.contains(augment);
+        return current.contains(augment) || gameManager.getCurses().stream().anyMatch(curse -> curse.augment() == augment);
     }
 
     /** Switches to today's augments if they aren't active yet. */
@@ -70,7 +70,7 @@ public class Augments {
         int perDay = gameManager.getAugmentsPerDay();
         if (!isNewDay && current.size() == perDay) return;
 
-        current = perDay == 0 ? List.of() : pick(game, day, perDay);
+        current = perDay == 0 ? List.of() : withoutCurses(pick(game, day, perDay), game, day);
         effects.applyToAllMobs();
         if (isNewMorning && !current.isEmpty()) {
             GameManager.gameWorlds().forEach(world -> world.getPlayers().forEach(this::announce));
@@ -98,6 +98,27 @@ public class Augments {
             pile.removeAll(today);
         }
         return today;
+    }
+
+    /** Swaps any that are already permanent for the rest of the run. */
+    private List<Augment> withoutCurses(List<Augment> picked, int game, int day) {
+        List<Augment> permanent = gameManager.getCurses().stream().map(Curse::augment).toList();
+        List<Augment> others = new ArrayList<>(List.of(Augment.values()));
+        others.removeAll(permanent);
+        Collections.shuffle(others, new Random(game * 7919L + day));
+
+        List<Augment> result = new ArrayList<>(picked);
+        result.removeAll(permanent);
+        for (Augment other : others) {
+            if (result.size() == picked.size()) break;
+            if (result.stream().allMatch(other::fitsWith)) result.add(other);
+        }
+        return List.copyOf(result);
+    }
+
+    /** Brings every mob in line right away, after something changed in the middle of the day. */
+    public void refresh() {
+        effects.applyToAllMobs();
     }
 
     /** The first ones in the pile that can go together. */
@@ -146,6 +167,10 @@ public class Augments {
         for (Augment augment : current) {
             player.sendMessage(Component.text("Today's augment: " + augment.title() + ". ", NamedTextColor.GOLD)
                 .append(Component.text(describe(augment), NamedTextColor.YELLOW)));
+        }
+        for (Curse curse : gameManager.getCurses()) {
+            player.sendMessage(Component.text("Curse: " + curse.title() + ". ", NamedTextColor.DARK_RED)
+                .append(Component.text(curse.description(), NamedTextColor.GRAY)));
         }
     }
 }

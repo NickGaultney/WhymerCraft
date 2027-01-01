@@ -38,6 +38,7 @@ import java.nio.file.StandardCopyOption;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.Comparator;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -83,6 +84,13 @@ public class GameManager {
     private boolean resetting = false;
     private boolean resetFailed = false;
     public double mobMultiplier = 1.0;
+    /** How much stronger mobs get when a player dies. */
+    private static final double MULTIPLIER_PER_DEATH = 0.25;
+    private static final int DEATHS_PER_STAGE = 2;
+
+    private boolean staged = false;
+    private final List<Material> clearedObjectives = new ArrayList<>();
+    private final List<Curse> curses = new ArrayList<>();
     public Material objectiveMaterial;
 
     public GameManager(Plugin plugin) {
@@ -151,6 +159,17 @@ public class GameManager {
             saveGameLog();
         }
         objectiveManager.loadChest(gameLog.getString("current_game.chest"));
+
+        staged = gameLog.getBoolean(gamePath("staged"), false);
+        for (String objective : gameLog.getStringList(gamePath("cleared"))) {
+            clearedObjectives.add(Material.matchMaterial(objective));
+        }
+        for (String curse : gameLog.getStringList(gamePath("curses"))) {
+            curses.add(Curse.valueOf(curse));
+        }
+        if (!gameLog.contains("stages")) {
+            setStagesEnabled(true); // Also covers a run from before this was added, if nobody has joined it
+        }
     }
 
     private String gamePath(String path) {
@@ -180,7 +199,14 @@ public class GameManager {
     private void logResult(String result) {
         if (gameNumber == 0) return;
         gameLog.set(gamePath("ended"), LocalDateTime.now().format(LOG_TIME));
-        gameLog.set(gamePath("result"), result);
+        gameLog.set(gamePath("result"), describeResult(result));
+    }
+
+    private String describeResult(String result) {
+        int cleared = clearedObjectives.size();
+        if (cleared == 0) return result;
+        if (cleared >= Stages.STAGES_TO_WIN) return "Won with " + cleared + " objectives cleared";
+        return result + " after clearing " + cleared + (cleared == 1 ? " objective" : " objectives");
     }
 
     /** Every game played so far, newest first. */
@@ -207,7 +233,10 @@ public class GameManager {
     private void startNewGame(SeedManager.SeedChoice seed) {
         gameNumber++;
         mobMultiplier = 1.0;
-        objectiveMaterial = objectiveManager.selectRandomObjective();
+        staged = areStagesEnabled();
+        clearedObjectives.clear();
+        curses.clear();
+        objectiveMaterial = staged ? Stages.nextObjective(clearedObjectives) : objectiveManager.selectRandomObjective();
         deadPlayers.clear();
         roleCache.clear();
 
@@ -221,6 +250,7 @@ public class GameManager {
         gameLog.set(gamePath("mobMultiplier"), mobMultiplier);
         gameLog.set(gamePath("objective"), objective);
         gameLog.set(gamePath("revive"), isReviveEnabledForNewRuns());
+        gameLog.set(gamePath("staged"), staged);
 
         objectiveManager.resetGlobalInventory(); // Also saves the game log
     }
@@ -251,6 +281,70 @@ public class GameManager {
     public boolean isReviveEnabledForNewRuns() {
         return gameLog.getBoolean("revive", true);
     }
+
+    // ---------------------------------------------------------------- Stages
+
+    /** Whether new runs have more than one objective. */
+    public boolean areStagesEnabled() {
+        return gameLog.getBoolean("stages", true);
+    }
+
+    /**
+     * Turns stages on or off for every new run, and for the current one if nobody has joined it yet.
+     *
+     * @return whether it applies to the current run
+     */
+    public boolean setStagesEnabled(boolean enabled) {
+        gameLog.set("stages", enabled);
+        boolean appliesNow = gameNumber > 0 && countJoinedPlayers() == 0;
+        if (appliesNow && staged != enabled) {
+            staged = enabled;
+            gameLog.set(gamePath("staged"), enabled);
+            if (enabled) setObjective(Stages.nextObjective(clearedObjectives));
+        }
+        saveGameLog();
+        return appliesNow;
+    }
+
+    /** Whether the current run has more than one objective. */
+    public boolean isStaged() {
+        return staged;
+    }
+
+    public List<Material> getClearedObjectives() {
+        return Collections.unmodifiableList(clearedObjectives);
+    }
+
+    public List<Curse> getCurses() {
+        return Collections.unmodifiableList(curses);
+    }
+
+    /** Checks off the current objective. Mobs get as much stronger as they would from two deaths. */
+    public void clearObjective() {
+        clearedObjectives.add(objectiveMaterial);
+        mobMultiplier += DEATHS_PER_STAGE * MULTIPLIER_PER_DEATH;
+        gameLog.set(gamePath("mobMultiplier"), mobMultiplier);
+        gameLog.set(gamePath("cleared"), clearedObjectives.stream().map(material -> material.getKey().toString()).toList());
+        saveGameLog();
+    }
+
+    public void addCurse(Curse curse) {
+        curses.add(curse);
+        gameLog.set(gamePath("curses"), curses.stream().map(Curse::name).toList());
+        saveGameLog();
+    }
+
+    /** The first night on which the Hunter may come. */
+    public int getNextHunt() {
+        return gameLog.getInt(gamePath("nextHunt"), 0);
+    }
+
+    public void setNextHunt(int night) {
+        gameLog.set(gamePath("nextHunt"), night);
+        saveGameLog();
+    }
+
+    // ---------------------------------------------------------------- Settings
 
     /** Whether mobs get more dangerous as a run goes on, and ambush players. */
     public boolean isScalingEnabled() {
@@ -375,7 +469,7 @@ public class GameManager {
     /** Records the first death of the run. Mobs get stronger for the rest of it. */
     public void addDeadPlayer(Player player) {
         deadPlayers.add(player.getUniqueId());
-        mobMultiplier += 0.25;
+        mobMultiplier += MULTIPLIER_PER_DEATH;
         gameLog.set(gamePath("mobMultiplier"), mobMultiplier);
         saveDeadPlayers();
     }
@@ -391,6 +485,12 @@ public class GameManager {
         Player player = Bukkit.getPlayer(uuid);
         if (player != null) {
             returnToSurvival(player, location);
+        }
+    }
+
+    public void reviveEveryone() {
+        for (UUID uuid : List.copyOf(deadPlayers)) {
+            revivePlayer(uuid, getGameSpawnLocation());
         }
     }
 
@@ -425,7 +525,11 @@ public class GameManager {
     }
 
     public boolean isDead(Player player) {
-        return deadPlayers.contains(player.getUniqueId());
+        return isDead(player.getUniqueId());
+    }
+
+    public boolean isDead(UUID uuid) {
+        return deadPlayers.contains(uuid);
     }
 
     public boolean zombieExists() {

@@ -110,6 +110,12 @@ public class Ambushes {
         return true;
     }
 
+    /** A place on land from which a mob can reach this player, or null if there isn't one. */
+    static Location findSpotNear(Player player) {
+        List<Block> spots = findSpots(player.getLocation().getBlock(), Ambushes::isOpen, block -> block.getRelative(BlockFace.DOWN).isSolid());
+        return spots.isEmpty() ? null : pick(spots).getLocation().add(0.5, 0, 0.5);
+    }
+
     /**
      * Spawns mobs that can get to this player and sends them after them.
      *

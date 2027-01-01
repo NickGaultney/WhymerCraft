@@ -24,7 +24,8 @@ public class ObjectiveCommand implements TabExecutor {
     @Override
     public boolean onCommand(CommandSender sender, Command command, String label, String[] args) {
         if (args.length == 0) {
-            sender.sendMessage("The objective is: " + name(gameManager.getObjectiveMaterial()));
+            sender.sendMessage((gameManager.isStaged() ? "Stage " + (gameManager.getClearedObjectives().size() + 1) + ". " : "")
+                + "The objective is: " + name(gameManager.getObjectiveMaterial()));
             return true;
         }
         if (!sender.isOp()) {

@@ -123,7 +123,7 @@ public class DeathListener implements Listener {
     @EventHandler
     public void onEntityPotionEffect(EntityPotionEffectEvent event) {
         UUID playerUuid = getPlayerUuid(event.getEntity());
-        if (playerUuid == null) return;
+        if (playerUuid == null || !gameManager.isDead(playerUuid)) return;
 
         if (event.getAction() == EntityPotionEffectEvent.Action.ADDED && event.getNewEffect().getType().equals(PotionEffectType.WEAKNESS)) {
             Entity zombie = event.getEntity();
@@ -146,7 +146,7 @@ public class DeathListener implements Listener {
         UUID playerUuid = getPlayerUuid(event.getEntity());
 
         if (playerUuid != null) {
-            if (gameManager.isResetting() || !gameManager.zombieExists()) return;
+            if (gameManager.isResetting() || !gameManager.isDead(playerUuid)) return; // They may be back already
             String playerName = getPlayerName(event.getEntity());
             Bukkit.broadcastMessage(playerName + "'s soul has been lost. The world shudders...");
             gameOver(playerUuid, playerName);

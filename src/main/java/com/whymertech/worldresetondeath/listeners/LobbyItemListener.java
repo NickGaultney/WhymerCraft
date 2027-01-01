@@ -22,12 +22,11 @@ import java.util.stream.Stream;
 
 import com.google.common.collect.ImmutableMultimap;
 import com.whymertech.worldresetondeath.GameManager;
+import com.whymertech.worldresetondeath.Lore;
 import com.whymertech.worldresetondeath.roles.GenericRole;
 import com.whymertech.worldresetondeath.roles.Role;
 
 public class LobbyItemListener implements Listener {
-
-    private static final int LORE_WIDTH = 45;
 
     private final GameManager gameManager;
 
@@ -115,8 +114,8 @@ public class LobbyItemListener implements Listener {
     private ItemStack createRoleItem(Player player, MenuRole menuRole) {
         Role role = gameManager.getRoleFromName(player, menuRole.name());
         List<String> lore = new ArrayList<>();
-        role.pros().forEach(pro -> wrap(ChatColor.GREEN, "+ ", pro, lore));
-        role.cons().forEach(con -> wrap(ChatColor.RED, "- ", con, lore));
+        role.pros().forEach(pro -> lore.addAll(Lore.wrap(ChatColor.GREEN, "+ ", pro)));
+        role.cons().forEach(con -> lore.addAll(Lore.wrap(ChatColor.RED, "- ", con)));
 
         ItemStack item = createMenuItem(menuRole.icon(), menuRole.color() + menuRole.name());
         item.editMeta(meta -> {
@@ -126,19 +125,6 @@ public class LobbyItemListener implements Listener {
             meta.addItemFlags(ItemFlag.HIDE_ATTRIBUTES);
         });
         return item;
-    }
-
-    /** The game doesn't wrap long lines on items. */
-    private static void wrap(ChatColor color, String bullet, String text, List<String> lines) {
-        StringBuilder line = new StringBuilder(bullet);
-        for (String word : text.strip().split(" ")) {
-            if (line.length() + word.length() > LORE_WIDTH) {
-                lines.add(color + line.toString());
-                line = new StringBuilder("  ");
-            }
-            line.append(word).append(' ');
-        }
-        lines.add(color + line.toString());
     }
 
     private ItemStack createMenuItem(Material material, String name) {
