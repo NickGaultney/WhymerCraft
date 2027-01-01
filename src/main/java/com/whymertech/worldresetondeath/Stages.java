@@ -39,9 +39,9 @@ public class Stages implements Listener {
     /** Clearing this many counts as a win. Players can keep going after that. */
     public static final int STAGES_TO_WIN = 3;
 
-    private static final List<Material> FIRST_OBJECTIVES = List.of(Material.DRAGON_BREATH, Material.DRAGON_EGG);
-    private static final List<Material> LATER_OBJECTIVES = List.of(Material.RECOVERY_COMPASS, Material.NETHER_STAR,
-        Material.TOTEM_OF_UNDYING, Material.HEAVY_CORE);
+    private static final List<Material> FIRST_OBJECTIVES = List.of(Material.DRAGON_BREATH, Material.DRAGON_EGG, Material.NETHER_STAR);
+    /** In any order, for players who keep going after they've won. */
+    private static final List<Material> LATER_OBJECTIVES = List.of(Material.RECOVERY_COMPASS, Material.TOTEM_OF_UNDYING, Material.HEAVY_CORE);
 
     private static final int CURSES_OFFERED = 3;
     private static final int SECONDS_TO_VOTE = 60;
