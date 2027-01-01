@@ -49,6 +49,7 @@ public class JoinCommand implements CommandExecutor {
                                 for (Handicap handicap : Handicap.values()) {
                                     if (gameManager.isActive(handicap)) player.sendMessage(Component.text(handicap.title() + ": " + handicap.description(), NamedTextColor.GREEN));
                                 }
+                                if (gameManager.alwaysRespawns(player)) player.sendMessage(Component.text("Handicap: You always respawn when you die.", NamedTextColor.GREEN));
                                 augments.describe(player);
                                 gameManager.getObjectiveManager().showObjective(player);
                             } else {

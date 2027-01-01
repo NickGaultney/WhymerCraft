@@ -45,6 +45,7 @@ import java.util.Comparator;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.Iterator;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -566,6 +567,29 @@ public class GameManager {
     public boolean isTheirZombie(UUID player, UUID zombie) {
         String current = gameLog.getString(playerPath(player, "zombie"));
         return isDead(player) && (current == null || current.equals(zombie.toString()));
+    }
+
+    /** The names of the players who always respawn, in every run, by their UUID. */
+    public Map<UUID, String> getRespawningPlayers() {
+        Map<UUID, String> players = new LinkedHashMap<>();
+        var section = gameLog.getConfigurationSection("handicaps.players");
+        if (section != null) section.getKeys(false).forEach(uuid -> players.put(UUID.fromString(uuid), section.getString(uuid)));
+        return players;
+    }
+
+    /** Chooses whether this player always respawns. It applies right away, and until it's turned off. */
+    public void setAlwaysRespawns(UUID uuid, String name, boolean enabled) {
+        gameLog.set("handicaps.players." + uuid, enabled ? name : null);
+        saveGameLog();
+    }
+
+    public boolean alwaysRespawns(Player player) {
+        return gameLog.contains("handicaps.players." + player.getUniqueId());
+    }
+
+    /** Whether this player would respawn if they died now, instead of leaving a zombie behind. */
+    public boolean wouldRespawn(Player player) {
+        return alwaysRespawns(player) || isActive(Handicap.RESPAWN);
     }
 
     /** Brings someone back at their bed or the run's spawn right after they died, without counting it as a death. */

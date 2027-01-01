@@ -37,8 +37,8 @@ commands:
     description: Revive someone, or choose whether dead players can be revived
     usage: /revive [<player> | on | off]
   handicap:
-    description: Show or choose what makes the first 2 nights of a run easier
-    usage: /handicap [calm | respawn] [on | off]
+    description: Show or choose what makes the first 2 nights of a run easier, and which players always respawn
+    usage: /handicap [calm | respawn | <player>] [on | off]
   augments:
     description: Choose how many augments there are each day
     usage: /augments [on | off | 1 | 2 | 3]
