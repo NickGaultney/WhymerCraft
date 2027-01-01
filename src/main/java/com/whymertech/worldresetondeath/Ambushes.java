@@ -86,6 +86,7 @@ public class Ambushes {
         // Only the overworld. The Nether and The End are dangerous enough already
         for (Player player : Bukkit.getWorld(GameManager.WORLD_NAME).getPlayers()) {
             if (player.getGameMode() != GameMode.SURVIVAL || player.isDead()) continue;
+            if (gameManager.isFighting(player)) continue;
             if (gameManager.getRole(player) instanceof UndeadRole) continue; // Mobs leave them alone
 
             if (relentless) sendMobs(player, 1);

@@ -92,6 +92,7 @@ public class GameManager {
     private final List<Material> clearedObjectives = new ArrayList<>();
     private final List<Curse> curses = new ArrayList<>();
     public Material objectiveMaterial;
+    private final Set<UUID> arenaFighters = new HashSet<>();
 
     public GameManager(Plugin plugin) {
         this.plugin = plugin;
@@ -239,6 +240,7 @@ public class GameManager {
         objectiveMaterial = staged ? Stages.nextObjective(clearedObjectives) : objectiveManager.selectRandomObjective();
         deadPlayers.clear();
         roleCache.clear();
+        arenaFighters.clear();
 
         String objective = objectiveMaterial.getKey().toString();
         gameLog.set("current_game.number", gameNumber);
@@ -342,6 +344,52 @@ public class GameManager {
     public void setNextHunt(int night) {
         gameLog.set(gamePath("nextHunt"), night);
         saveGameLog();
+    }
+
+    // ---------------------------------------------------------------- Unlocking roles
+
+    /** Whether players have to unlock most roles before they can pick them. */
+    public boolean areUnlocksEnabled() {
+        return gameLog.getBoolean("unlocks", true);
+    }
+
+    public void setUnlocksEnabled(boolean enabled) {
+        gameLog.set("unlocks", enabled);
+        saveGameLog();
+    }
+
+    /** The role this player got by picking Random in this run, or null if they haven't done that. */
+    public String getRolledRole(Player player) {
+        return gameLog.getString(playerPath(player.getUniqueId(), "rolled"));
+    }
+
+    public void setRolledRole(Player player, String role) {
+        gameLog.set(playerPath(player.getUniqueId(), "rolled"), role);
+        saveGameLog();
+    }
+
+    /** How many nights the run has to last before they can keep their random role, or -1 if that isn't decided yet. */
+    public int getRandomRoleKeptOn(Player player) {
+        return gameLog.getInt(playerPath(player.getUniqueId(), "keepOnNight"), -1);
+    }
+
+    public void setRandomRoleKeptOn(Player player, int night) {
+        gameLog.set(playerPath(player.getUniqueId(), "keepOnNight"), night);
+        saveGameLog();
+    }
+
+    /** Whether this player is in an arena fight, where augments, ambushes and so on leave them alone. */
+    public boolean isFighting(Player player) {
+        return arenaFighters.contains(player.getUniqueId());
+    }
+
+    public void setFighting(Player player, boolean fighting) {
+        if (fighting) arenaFighters.add(player.getUniqueId());
+        else stopFighting(player.getUniqueId());
+    }
+
+    public void stopFighting(UUID uuid) {
+        arenaFighters.remove(uuid);
     }
 
     // ---------------------------------------------------------------- Settings

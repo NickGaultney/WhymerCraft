@@ -20,6 +20,7 @@ import org.bukkit.event.player.PlayerItemConsumeEvent;
 import org.bukkit.event.player.PlayerMoveEvent;
 
 import com.whymertech.worldresetondeath.GameManager;
+import com.whymertech.worldresetondeath.challenges.Arenas;
 
 import org.bukkit.Bukkit;
 import org.bukkit.Location;
@@ -79,7 +80,7 @@ public class UndeadRole extends GenericRole implements Listener {
             Role playerRole = gameManager.getRole(player);
 
             if (playerRole != null && playerRole instanceof UndeadRole) {
-                if (event.getEntity().hasMetadata("attackUndead")) return;
+                if (event.getEntity().hasMetadata("attackUndead") || Arenas.isArenaMob(event.getEntity())) return;
 
                 if (event.getEntity() instanceof Enemy) {
                     event.setCancelled(true);

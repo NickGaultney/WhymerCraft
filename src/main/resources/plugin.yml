@@ -45,6 +45,12 @@ commands:
   curse:
     description: Vote for a curse after clearing an objective
     usage: /curse
+  unlocks:
+    description: Show how to unlock each role, or choose whether roles have to be unlocked
+    usage: /unlocks [on | off]
+  challenge:
+    description: Make an arena appear nearby, where you can fight for a role you've earned
+    usage: /challenge [role]
   scaling:
     description: Choose whether mobs ambush players and get more dangerous every 2 nights
     usage: /scaling [on | off]

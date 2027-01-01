@@ -62,6 +62,7 @@ import org.bukkit.persistence.PersistentDataType;
 import org.bukkit.potion.PotionEffect;
 import org.bukkit.potion.PotionEffectType;
 
+import com.whymertech.worldresetondeath.challenges.Arenas;
 import com.whymertech.worldresetondeath.roles.UndeadRole;
 
 /** Does what today's {@link Augment}s say. */
@@ -121,7 +122,7 @@ public class AugmentEffects implements Listener {
 
     /** Also true if it's a power of this mob in particular. */
     private boolean has(Augment augment, LivingEntity mob) {
-        return has(augment) || CurseEffects.powersOf(mob).contains(augment);
+        return !Arenas.isArenaMob(mob) && (has(augment) || CurseEffects.powersOf(mob).contains(augment));
     }
 
     private static boolean chance(double chance) {
@@ -133,7 +134,7 @@ public class AugmentEffects implements Listener {
     public void everySecond() {
         Bukkit.getOnlinePlayers().forEach(this::applyGravity);
         for (Player player : Bukkit.getOnlinePlayers()) {
-            boolean canGetCold = has(Augment.BITTER_COLD) && isPlaying(player);
+            boolean canGetCold = has(Augment.BITTER_COLD) && isAffected(player);
             if (player.isFreezeTickingLocked() && !canGetCold) player.lockFreezeTicks(false);
         }
         if (!gameManager.isWorldReady()) return;
@@ -144,11 +145,11 @@ public class AugmentEffects implements Listener {
         for (World world : GameManager.gameWorlds()) {
             if (has(Augment.REGROWTH)) {
                 for (Enemy enemy : world.getEntitiesByClass(Enemy.class)) {
-                    if (enemy instanceof LivingEntity mob && !mob.isDead()) heal(mob, 1);
+                    if (enemy instanceof LivingEntity mob && !mob.isDead() && !Arenas.isArenaMob(mob)) heal(mob, 1);
                 }
             }
             for (Player player : world.getPlayers()) {
-                if (isPlaying(player)) affectPlayer(player);
+                if (isAffected(player)) affectPlayer(player);
             }
         }
     }
@@ -158,8 +159,9 @@ public class AugmentEffects implements Listener {
         return world.getTime() >= 13000 && world.getTime() < 23000;
     }
 
-    private static boolean isPlaying(Player player) {
-        return player.getGameMode() == GameMode.SURVIVAL && !player.isDead() && GameManager.isGameWorld(player.getWorld());
+    /** Arena fights have their own difficulty, so augments stop at the door. */
+    private boolean isAffected(Player player) {
+        return !gameManager.isFighting(player) && player.getGameMode() == GameMode.SURVIVAL && !player.isDead() && GameManager.isGameWorld(player.getWorld());
     }
 
     private void keepWeather(World world) {
@@ -224,7 +226,7 @@ public class AugmentEffects implements Listener {
     }
 
     private void applyGravity(Player player) {
-        boolean active = has(Augment.MOON_GRAVITY) && GameManager.isGameWorld(player.getWorld());
+        boolean active = has(Augment.MOON_GRAVITY) && !gameManager.isFighting(player) && GameManager.isGameWorld(player.getWorld());
         setModifier(player, Attribute.GRAVITY, "augment_gravity", active ? -0.5 : 0, Operation.MULTIPLY_SCALAR_1);
         setModifier(player, Attribute.SAFE_FALL_DISTANCE, "augment_fall", active ? 4 : 0, Operation.ADD_NUMBER);
     }
@@ -232,7 +234,7 @@ public class AugmentEffects implements Listener {
     private void angerEndermen() {
         for (World world : GameManager.gameWorlds()) {
             List<Player> players = world.getPlayers().stream()
-                .filter(player -> player.getGameMode() == GameMode.SURVIVAL && !player.isDead())
+                .filter(this::isAffected)
                 .filter(player -> !(gameManager.getRole(player) instanceof UndeadRole)) // Mobs leave them alone
                 .toList();
             if (players.isEmpty()) continue;
@@ -270,6 +272,7 @@ public class AugmentEffects implements Listener {
     }
 
     private void applyTo(LivingEntity mob) {
+        if (Arenas.isArenaMob(mob)) return;
         // Minecraft applies a mob's speed twice, so this is what makes them really go twice as fast
         setModifier(mob, Attribute.MOVEMENT_SPEED, "augment_speed", has(Augment.DOUBLE_SPEED, mob) ? Math.sqrt(2) - 1 : 0, Operation.MULTIPLY_SCALAR_1);
         setModifier(mob, Attribute.MOVEMENT_SPEED, "augment_tiny_speed", has(Augment.TINY_TERRORS) ? 0.1 : 0, Operation.MULTIPLY_SCALAR_1);
@@ -339,7 +342,7 @@ public class AugmentEffects implements Listener {
     @EventHandler
     public void onBabySpawn(CreatureSpawnEvent event) {
         if (has(Augment.BABY_BOOM) && event.getEntity() instanceof Enemy && event.getEntity() instanceof Ageable monster
-            && GameManager.isGameWorld(monster.getWorld())) {
+            && !Arenas.isArenaMob(monster) && GameManager.isGameWorld(monster.getWorld())) {
             monster.setBaby();
         }
     }
@@ -385,7 +388,7 @@ public class AugmentEffects implements Listener {
     @EventHandler(ignoreCancelled = true)
     public void onMobDeath(EntityDeathEvent event) {
         LivingEntity mob = event.getEntity();
-        if (!(mob instanceof Enemy) || mob.getKiller() == null || !GameManager.isGameWorld(mob.getWorld())) return;
+        if (!(mob instanceof Enemy) || mob.getKiller() == null || !GameManager.isGameWorld(mob.getWorld()) || Arenas.isArenaMob(mob)) return;
 
         if (has(Augment.JACKPOT)) {
             event.setDroppedExp(event.getDroppedExp() * 2);
@@ -429,7 +432,7 @@ public class AugmentEffects implements Listener {
 
     @EventHandler
     public void onExplosionPrime(ExplosionPrimeEvent event) {
-        if (has(Augment.BIG_BOOMS) && event.getEntity() instanceof Enemy) {
+        if (has(Augment.BIG_BOOMS) && event.getEntity() instanceof Enemy && !Arenas.isArenaMob(event.getEntity())) {
             event.setRadius(event.getRadius() * 2);
         }
     }
@@ -437,7 +440,7 @@ public class AugmentEffects implements Listener {
     @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
     public void onSkeletonShoot(EntityShootBowEvent event) {
         if (busy || !has(Augment.SHARPSHOOTERS) || !(event.getEntity() instanceof AbstractSkeleton skeleton)) return;
-        if (!GameManager.isGameWorld(skeleton.getWorld())) return;
+        if (!GameManager.isGameWorld(skeleton.getWorld()) || Arenas.isArenaMob(skeleton)) return;
 
         LivingEntity target = skeleton.getTarget();
         float force = event.getForce();
@@ -456,6 +459,7 @@ public class AugmentEffects implements Listener {
     public void onHit(EntityDamageByEntityEvent event) {
         if (!has(Augment.GLASS_CANNONS)) return;
         Entity attacker = attacker(event);
+        if (Arenas.isArenaMob(attacker) || Arenas.isArenaMob(event.getEntity())) return;
         boolean playerHitsMob = attacker instanceof Player && event.getEntity() instanceof Enemy;
         boolean mobHitsPlayer = attacker instanceof Enemy && event.getEntity() instanceof Player;
         if (playerHitsMob || mobHitsPlayer) event.setDamage(event.getDamage() * HARDER_HITS);
@@ -480,7 +484,7 @@ public class AugmentEffects implements Listener {
         if (has(Augment.VAMPIRES, mob)) {
             heal(mob, event.getFinalDamage());
         }
-        if (has(Augment.WEB_SLINGERS) && mob instanceof Spider) {
+        if (has(Augment.WEB_SLINGERS, mob) && mob instanceof Spider) {
             Block feet = player.getLocation().getBlock();
             if (feet.isEmpty()) feet.setType(Material.COBWEB);
         }
@@ -513,7 +517,7 @@ public class AugmentEffects implements Listener {
     @EventHandler(ignoreCancelled = true)
     public void onHungerChange(FoodLevelChangeEvent event) {
         int before = event.getEntity().getFoodLevel();
-        if (has(Augment.FAMINE) && event.getFoodLevel() < before && GameManager.isGameWorld(event.getEntity().getWorld())) {
+        if (has(Augment.FAMINE) && !(event.getEntity() instanceof Player player && gameManager.isFighting(player)) && event.getFoodLevel() < before && GameManager.isGameWorld(event.getEntity().getWorld())) {
             event.setFoodLevel(Math.max(0, before - 2 * (before - event.getFoodLevel())));
         }
     }
@@ -521,7 +525,7 @@ public class AugmentEffects implements Listener {
     @EventHandler(ignoreCancelled = true)
     public void onHeal(EntityRegainHealthEvent event) {
         if (has(Augment.NO_REST) && event.getRegainReason() == EntityRegainHealthEvent.RegainReason.SATIATED
-            && event.getEntity() instanceof Player player && GameManager.isGameWorld(player.getWorld())) {
+            && event.getEntity() instanceof Player player && isAffected(player)) {
             event.setCancelled(true);
         }
     }

@@ -15,6 +15,8 @@ import org.bukkit.entity.SpawnCategory;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.Listener;
 
+import com.whymertech.worldresetondeath.challenges.Arenas;
+
 /** Makes more and faster mobs spawn the longer a run lasts. This is on top of what player deaths do. */
 public class DifficultyScaler implements Listener {
 
@@ -103,6 +105,7 @@ public class DifficultyScaler implements Listener {
     }
 
     private void setSpeed(LivingEntity mob) {
+        if (Arenas.isArenaMob(mob)) return;
         AugmentEffects.setModifier(mob, Attribute.MOVEMENT_SPEED, "difficulty_speed", level * SPEED_PER_LEVEL, AttributeModifier.Operation.MULTIPLY_SCALAR_1);
     }
 }

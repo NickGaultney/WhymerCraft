@@ -23,6 +23,7 @@ import org.bukkit.inventory.meta.SpawnEggMeta;
 import org.bukkit.persistence.PersistentDataType;
 
 import com.whymertech.worldresetondeath.GameManager;
+import com.whymertech.worldresetondeath.challenges.Arenas;
 
 /** Catches mobs and lets them out again somewhere else. */
 public class TrapperRole extends GenericRole implements Listener {
@@ -80,7 +81,7 @@ public class TrapperRole extends GenericRole implements Listener {
         if (!(target instanceof Mob mob) || mob.isDead()) return null;
 
         Material egg = Bukkit.getItemFactory().getSpawnEgg(mob.getType());
-        if (egg == null || mob instanceof Boss || mob.getPersistentDataContainer().has(PLAYER_ZOMBIE)) {
+        if (egg == null || mob instanceof Boss || Arenas.isArenaMob(mob) || mob.getPersistentDataContainer().has(PLAYER_ZOMBIE)) {
             player.sendActionBar(Component.text("You can't trap that", NamedTextColor.RED));
             return null;
         }

@@ -44,7 +44,8 @@ public class DeathListener implements Listener {
         this.playerNameKey = new NamespacedKey(plugin, "player_name");
     }
 
-    @EventHandler
+    /** Skips players who were defeated in an arena, because that doesn't count. */
+    @EventHandler(ignoreCancelled = true)
     public void onPlayerDeath(PlayerDeathEvent event) {
         Player player = event.getEntity();
         if (!GameManager.isGameWorld(player.getWorld())) return;

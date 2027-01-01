@@ -194,7 +194,7 @@ public class CurseEffects implements Listener {
     /** Everyone the Hunter can go after. Mobs leave the Undead alone. */
     private List<Player> findPrey(World world) {
         return world.getPlayers().stream()
-            .filter(player -> player.getGameMode() == GameMode.SURVIVAL && !player.isDead())
+            .filter(player -> player.getGameMode() == GameMode.SURVIVAL && !player.isDead() && !gameManager.isFighting(player))
             .filter(player -> !(gameManager.getRole(player) instanceof UndeadRole)).toList();
     }
 

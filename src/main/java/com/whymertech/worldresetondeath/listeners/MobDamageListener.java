@@ -22,6 +22,7 @@ import org.bukkit.entity.Projectile;
 import org.joml.Random;
 
 import com.whymertech.worldresetondeath.GameManager;
+import com.whymertech.worldresetondeath.challenges.Arenas;
 import com.whymertech.worldresetondeath.roles.TrapperRole;
 
 public class MobDamageListener implements Listener {
@@ -35,7 +36,7 @@ public class MobDamageListener implements Listener {
     @EventHandler
     public void onExplosionPrime(ExplosionPrimeEvent event) {
 
-        if (event.getEntity() instanceof Enemy) {
+        if (event.getEntity() instanceof Enemy && !Arenas.isArenaMob(event.getEntity())) {
             event.setRadius(event.getRadius() * (float) gameManager.mobMultiplier);
         }
     }
@@ -49,14 +50,14 @@ public class MobDamageListener implements Listener {
             damager = shooter; // Arrows, fireballs and so on count as the mob that fired them
         }
 
-        if (damager instanceof Enemy) {
+        if (damager instanceof Enemy && !Arenas.isArenaMob(damager)) {
             event.setDamage(event.getDamage() * gameManager.mobMultiplier);
         }
     }
 
     @EventHandler
     public void onCreatureSpawn(CreatureSpawnEvent event) {
-        if (gameManager.mobMultiplier == 1.0 || event.getEntity().getPersistentDataContainer().has(TrapperRole.TRAPPED)) return;
+        if (gameManager.mobMultiplier == 1.0 || event.getEntity().getPersistentDataContainer().has(TrapperRole.TRAPPED) || Arenas.isArenaMob(event.getEntity())) return;
 
         int deathCount = (int) (gameManager.mobMultiplier / 0.25) - 4;
 

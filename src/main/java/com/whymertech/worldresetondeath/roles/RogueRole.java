@@ -23,6 +23,7 @@ import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.meta.ItemMeta;
 
 import com.whymertech.worldresetondeath.GameManager;
+import com.whymertech.worldresetondeath.challenges.Arenas;
 
 public class RogueRole extends GenericRole implements Listener {
     public double health = 14.0;
@@ -137,7 +138,7 @@ public class RogueRole extends GenericRole implements Listener {
 
             // Check if the player has the "rogue" role
             Role playerRole = gameManager.getRole(player);
-            if (playerRole != null && playerRole instanceof RogueRole) {
+            if (playerRole != null && playerRole instanceof RogueRole && !Arenas.isArenaMob(event.getEntity())) { // Those don't get stronger either
                 event.setDamage(event.getDamage() * gameManager.mobMultiplier);
             }
         }

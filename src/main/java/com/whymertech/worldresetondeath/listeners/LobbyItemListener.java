@@ -18,25 +18,28 @@ import org.bukkit.persistence.PersistentDataType;
 
 import java.util.ArrayList;
 import java.util.List;
-import java.util.stream.Stream;
 
 import com.google.common.collect.ImmutableMultimap;
 import com.whymertech.worldresetondeath.GameManager;
 import com.whymertech.worldresetondeath.Lore;
+import com.whymertech.worldresetondeath.challenges.Feat;
+import com.whymertech.worldresetondeath.challenges.Unlocks;
 import com.whymertech.worldresetondeath.roles.GenericRole;
 import com.whymertech.worldresetondeath.roles.Role;
 
 public class LobbyItemListener implements Listener {
 
     private final GameManager gameManager;
+    private final Unlocks unlocks;
 
-    public LobbyItemListener(GameManager gameManager) {
+    public LobbyItemListener(GameManager gameManager, Unlocks unlocks) {
         this.gameManager = gameManager;
+        this.unlocks = unlocks;
     }
 
     private record MenuRole(Material icon, ChatColor color, String name) {}
 
-    /** What the menu shows, in order. Every icon is different, because that's how a click is recognised. */
+    /** What the menu shows, in order. */
     private static final List<MenuRole> MENU_ROLES = List.of(
         new MenuRole(Material.WOODEN_SWORD, ChatColor.RED, "Rogue"),
         new MenuRole(Material.DIAMOND_PICKAXE, ChatColor.GREEN, "Miner"),
@@ -57,6 +60,8 @@ public class LobbyItemListener implements Listener {
         new MenuRole(Material.EGG, ChatColor.RED, "Trapper"),
         new MenuRole(Material.PUMPKIN_PIE, ChatColor.GREEN, "Glutton"));
     private static final MenuRole RANDOM = new MenuRole(Material.NETHER_STAR, ChatColor.LIGHT_PURPLE, "Random");
+
+    private static final int RANDOM_SLOT = 49;
 
     private static final String SELECTOR_TITLE = ChatColor.DARK_PURPLE + "Select Your Role";
     private static final String INFO_TITLE = ChatColor.DARK_PURPLE + "Role Info";
@@ -101,23 +106,52 @@ public class LobbyItemListener implements Listener {
     private void openMenu(Player player, String title, ItemStack switchButton) {
         Inventory menu = Bukkit.createInventory(null, 54, title);
         for (int i = 0; i < MENU_ROLES.size(); i++) {
-            menu.setItem(10 + i / 7 * 9 + i % 7, createRoleItem(player, MENU_ROLES.get(i))); // Rows of 7, with a border
+            menu.setItem(slotOf(i), createRoleItem(player, MENU_ROLES.get(i)));
         }
         menu.setItem(45, switchButton);
         if (title.equals(SELECTOR_TITLE)) {
-            menu.setItem(49, createMenuItem(RANDOM.icon(), RANDOM.color() + RANDOM.name()));
+            menu.setItem(RANDOM_SLOT, createRandomItem());
         }
         player.openInventory(menu);
+    }
+
+    /** Rows of 7, with a border. */
+    private static int slotOf(int index) {
+        return 10 + index / 7 * 9 + index % 7;
+    }
+
+    /** The role that was clicked, or null if it was something else. */
+    private static MenuRole roleAt(int slot) {
+        if (slot == RANDOM_SLOT) return RANDOM;
+        for (int i = 0; i < MENU_ROLES.size(); i++) {
+            if (slotOf(i) == slot) return MENU_ROLES.get(i);
+        }
+        return null;
+    }
+
+    private ItemStack createRandomItem() {
+        ItemStack item = createMenuItem(RANDOM.icon(), RANDOM.color() + RANDOM.name());
+        if (gameManager.areUnlocksEnabled()) {
+            item.editMeta(meta -> meta.setLore(Lore.wrap(ChatColor.GRAY, "", "You can get any role, even a locked one. Survive 3 nights with it and it's yours to keep.")));
+        }
+        return item;
     }
 
     /** A role's icon, which explains the role when the player points at it. */
     private ItemStack createRoleItem(Player player, MenuRole menuRole) {
         Role role = gameManager.getRoleFromName(player, menuRole.name());
         List<String> lore = new ArrayList<>();
+        Feat locked = unlocks.lockedBy(player, role.name());
+        if (locked != null) {
+            lore.addAll(unlocks.isReady(player.getUniqueId(), locked)
+                ? Lore.wrap(ChatColor.YELLOW, "", "Locked. Use /challenge " + locked.role() + " during a run and win the fight.")
+                : Lore.wrap(ChatColor.GRAY, "", "Locked. " + locked.description() + " (" + unlocks.getProgress(player.getUniqueId(), locked) + "/" + locked.goal() + "), then win a fight."));
+        }
         role.pros().forEach(pro -> lore.addAll(Lore.wrap(ChatColor.GREEN, "+ ", pro)));
         role.cons().forEach(con -> lore.addAll(Lore.wrap(ChatColor.RED, "- ", con)));
 
-        ItemStack item = createMenuItem(menuRole.icon(), menuRole.color() + menuRole.name());
+        ItemStack item = locked != null ? createMenuItem(Material.GRAY_STAINED_GLASS_PANE, ChatColor.DARK_GRAY + menuRole.name())
+            : createMenuItem(menuRole.icon(), menuRole.color() + menuRole.name());
         item.editMeta(meta -> {
             meta.setLore(lore);
             // The icon's own damage and armor numbers have nothing to do with the role
@@ -144,6 +178,7 @@ public class LobbyItemListener implements Listener {
         Player player = (Player) event.getWhoClicked();
         ItemStack clickedItem = event.getCurrentItem();
         if (clickedItem == null) return;
+        MenuRole clicked = roleAt(event.getSlot());
 
         switch (clickedItem.getType()) {
             case AIR -> {}
@@ -152,16 +187,14 @@ public class LobbyItemListener implements Listener {
             default -> {
                 if (event.getView().getTitle().equals(INFO_TITLE)) {
                     // Only reading about it, so this doesn't pick the role
-                    MENU_ROLES.stream().filter(role -> role.icon() == clickedItem.getType()).findFirst()
-                        .ifPresent(role -> GenericRole.describe(gameManager.getRoleFromName(player, role.name()), player, ""));
+                    if (clicked != null) GenericRole.describe(gameManager.getRoleFromName(player, clicked.name()), player, "");
                     return;
                 }
-                Stream.concat(MENU_ROLES.stream(), Stream.of(RANDOM))
-                    .filter(role -> role.icon() == clickedItem.getType())
-                    .findFirst().ifPresent(role -> {
-                        player.performCommand("role " + role.name());
-                        player.performCommand("join");
-                    });
+                if (clicked != null) {
+                    player.performCommand("role " + clicked.name()); // Explains how to get it if it's locked
+                    if (clicked != RANDOM && unlocks.lockedBy(player, clicked.name()) != null) return;
+                    player.performCommand("join");
+                }
                 player.closeInventory(); // Close the menu after selection
             }
         }

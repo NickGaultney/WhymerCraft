@@ -5,7 +5,13 @@ import com.whymertech.worldresetondeath.recipes.BlackSmithRecipes;
 import com.whymertech.worldresetondeath.roles.*;
 import org.bukkit.plugin.java.JavaPlugin;
 
+import com.whymertech.worldresetondeath.challenges.Arenas;
+import com.whymertech.worldresetondeath.challenges.BuiltChunks;
+import com.whymertech.worldresetondeath.challenges.FeatListener;
+import com.whymertech.worldresetondeath.challenges.Unlocks;
 import com.whymertech.worldresetondeath.commands.AugmentsCommand;
+import com.whymertech.worldresetondeath.commands.ChallengeCommand;
+import com.whymertech.worldresetondeath.commands.UnlocksCommand;
 import com.whymertech.worldresetondeath.commands.FishingCommand;
 import com.whymertech.worldresetondeath.commands.GamesCommand;
 import com.whymertech.worldresetondeath.commands.JoinCommand;
@@ -49,6 +55,9 @@ public class Plugin extends JavaPlugin implements Listener
     private GameManager gameManager;
     private SeedManager seedManager;
     private ObjectiveManager objectiveManager;
+    private Unlocks unlocks;
+    private BuiltChunks builtChunks;
+    private Arenas arenas;
     Utils utils = new Utils(this);
 
 
@@ -69,6 +78,15 @@ public class Plugin extends JavaPlugin implements Listener
         seedManager = gameManager.getSeedManager();
         objectiveManager = gameManager.getObjectiveManager();
 
+        unlocks = new Unlocks(this, gameManager);
+        unlocks.start();
+        new FeatListener(unlocks).start(this);
+        builtChunks = new BuiltChunks(this, gameManager);
+        builtChunks.start();
+        arenas = new Arenas(this, gameManager, unlocks, builtChunks);
+        arenas.start();
+        unlocks.onReady(arenas::onFeatDone);
+
         getServer().getPluginManager().registerEvents(this, this); // Registering the main class as the listener
         getServer().getPluginManager().registerEvents(new PortalListener(this), this);
         getServer().getPluginManager().registerEvents(new DeathListener(this, gameManager), this);
@@ -76,7 +94,7 @@ public class Plugin extends JavaPlugin implements Listener
         getServer().getPluginManager().registerEvents(new DoubleJumpListener(this, gameManager), this);
         getServer().getPluginManager().registerEvents(new AnvilListener(gameManager), this);
         getServer().getPluginManager().registerEvents(new EnchantmentListener(gameManager), this);
-        getServer().getPluginManager().registerEvents(new LobbyItemListener(gameManager), this);
+        getServer().getPluginManager().registerEvents(new LobbyItemListener(gameManager, unlocks), this);
         getServer().getPluginManager().registerEvents(new MobDamageListener(gameManager), this);
         getServer().getPluginManager().registerEvents(new CraftingListener(this), this);
         getServer().getPluginManager().registerEvents(new FoodListener(gameManager), this);
@@ -119,7 +137,7 @@ public class Plugin extends JavaPlugin implements Listener
         getCommand("kys").setExecutor(new KysCommand(this, gameManager)); // Registering the kys command
         getCommand("join").setExecutor(new JoinCommand(this, gameManager, augments)); // Registering the join command
         getCommand("lobby").setExecutor(new LobbyCommand(this, gameManager)); // Registering the lobby command
-        getCommand("role").setExecutor(new RoleCommand(gameManager));   // Registering the role command
+        getCommand("role").setExecutor(new RoleCommand(gameManager, unlocks));   // Registering the role command
         getCommand("role").setTabCompleter(new RoleTabCompleter());
 
         getCommand("addseed").setExecutor(new AddSeedCommand(seedManager));   // Registering the addseed command
@@ -134,6 +152,8 @@ public class Plugin extends JavaPlugin implements Listener
             else sender.sendMessage("Only players can vote.");
             return true;
         });
+        getCommand("unlocks").setExecutor(new UnlocksCommand(gameManager, unlocks));
+        getCommand("challenge").setExecutor(new ChallengeCommand(gameManager, unlocks, arenas));
         getCommand("scaling").setExecutor(new ScalingCommand(gameManager, scaler));
         getCommand("fishing").setExecutor(new FishingCommand());
         getCommand("spawn").setExecutor(new SpawnCommand(this, gameManager));
@@ -160,6 +180,11 @@ public class Plugin extends JavaPlugin implements Listener
     public void onDisable() {
         if (objectiveManager != null) {
             objectiveManager.saveChest();
+        }
+        if (arenas != null) {
+            arenas.shutDown();
+            unlocks.save();
+            builtChunks.save();
         }
         getLogger().info("WorldResetOnDeath plugin has been disabled!");
     }

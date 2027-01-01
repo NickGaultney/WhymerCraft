@@ -15,6 +15,7 @@ import org.bukkit.inventory.ItemStack;
 import org.bukkit.projectiles.ProjectileSource;
 
 import com.whymertech.worldresetondeath.GameManager;
+import com.whymertech.worldresetondeath.challenges.Arenas;
 
 public class ArcherRole extends GenericRole implements Listener{
     public double health = 16.0;
@@ -106,6 +107,8 @@ public class ArcherRole extends GenericRole implements Listener{
             Role playerRole = gameManager.getRole(player);
 
             if (playerRole == null || !(playerRole instanceof ArcherRole)) return;
+
+            if (Arenas.isArenaMob(event.getEntity())) return; // Those don't get stronger either
 
             // Scale the damage
             event.setDamage(event.getDamage() * gameManager.mobMultiplier);
