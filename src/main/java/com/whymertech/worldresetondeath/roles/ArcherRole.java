@@ -1,5 +1,6 @@
 package com.whymertech.worldresetondeath.roles;
 
+import java.util.List;
 import org.bukkit.Bukkit;
 import org.bukkit.Location;
 import org.bukkit.Material;
@@ -14,6 +15,7 @@ import org.bukkit.inventory.ItemStack;
 import org.bukkit.projectiles.ProjectileSource;
 
 import com.whymertech.worldresetondeath.GameManager;
+import com.whymertech.worldresetondeath.challenges.Arenas;
 
 public class ArcherRole extends GenericRole implements Listener{
     public double health = 16.0;
@@ -106,9 +108,30 @@ public class ArcherRole extends GenericRole implements Listener{
 
             if (playerRole == null || !(playerRole instanceof ArcherRole)) return;
 
+            if (Arenas.isArenaMob(event.getEntity())) return; // Those don't get stronger either
+
             // Scale the damage
             event.setDamage(event.getDamage() * gameManager.mobMultiplier);
 
         }
+    }
+
+    @Override
+    public List<String> pros() {
+        return List.of(
+            "Infinity bow with Power 5 and Flame",
+            "Press your swap hands key (F) with the bow to change how it shoots:",
+            "  Single Shot: very fast with no need to draw fully, but 40% damage",
+            "  Volley: 5 arrows in a row. Spread Shot: 7 arrows at once",
+            "  Crossbow Shot: hits 4x harder than normal with big knockback, but takes 5 seconds to reload",
+            "Very fast, and can double jump",
+            "Much less fall damage while wearing your boots",
+            "Your arrows get stronger along with the mobs");
+    }
+
+    @Override
+    public List<String> cons() {
+        return List.of(
+            "8 hearts");
     }
 }

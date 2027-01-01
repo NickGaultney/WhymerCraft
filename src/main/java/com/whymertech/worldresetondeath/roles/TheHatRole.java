@@ -1,7 +1,10 @@
 package com.whymertech.worldresetondeath.roles;
 
+import java.util.List;
 import org.bukkit.Material;
 import org.bukkit.World;
+import org.bukkit.block.BlockState;
+import org.bukkit.block.Chest;
 import org.bukkit.block.structure.Mirror;
 import org.bukkit.block.structure.StructureRotation;
 import org.bukkit.enchantments.Enchantment;
@@ -10,6 +13,7 @@ import org.bukkit.event.EventHandler;
 import org.bukkit.event.Listener;
 import org.bukkit.event.player.PlayerInteractEvent;
 import org.bukkit.event.player.PlayerItemConsumeEvent;
+import org.bukkit.inventory.Inventory;
 import org.bukkit.inventory.ItemStack;
 
 import com.whymertech.worldresetondeath.GameManager;
@@ -84,12 +88,30 @@ public class TheHatRole extends GenericRole implements Listener {
                 }
             }
             skyblock.place(island, false, r, Mirror.NONE, 0, 1, new Random());
+            replaceTools(island, Math.max(skyblock.getSize().getBlockX(), skyblock.getSize().getBlockZ()));
             spawn = new Location(world, island.getBlockX() + x, island.getBlockY() + yOffset, island.getBlockZ() + z);
             plugin.getLogger().info("Skyblock has been placed");
         } catch (IOException e) {
             giveItems();
             spawn = world.getSpawnLocation();
             plugin.getLogger().severe("Failed to generate skyblock: " + e.getMessage());
+        }
+    }
+
+    /** The tools in the island's chest have Efficiency, which other roles don't get. Servers keep their own copy of the island, so it can't just be changed there. */
+    private static void replaceTools(Location island, int size) {
+        for (int x = island.getBlockX() - size >> 4; x <= island.getBlockX() + size >> 4; x++) {
+            for (int z = island.getBlockZ() - size >> 4; z <= island.getBlockZ() + size >> 4; z++) {
+                for (BlockState state : island.getWorld().getChunkAt(x, z).getTileEntities(block -> block.getType() == Material.CHEST, false)) {
+                    if (!(state instanceof Chest chest)) continue;
+                    Inventory inventory = chest.getBlockInventory();
+                    for (int slot = 0; slot < inventory.getSize(); slot++) {
+                        ItemStack item = inventory.getItem(slot);
+                        if (item == null || item.getEnchantmentLevel(Enchantment.UNBREAKING) != 255 || !item.containsEnchantment(Enchantment.EFFICIENCY)) continue; // Not one of ours
+                        inventory.setItem(slot, createBaseTool(item.getType()));
+                    }
+                }
+            }
         }
     }
 
@@ -145,4 +167,16 @@ public class TheHatRole extends GenericRole implements Listener {
         }
     }
 
+    @Override
+    public List<String> pros() {
+        return List.of(
+            "Flies, with an elytra and endless rockets",
+            "They're in a chest on a second island near your first one");
+    }
+
+    @Override
+    public List<String> cons() {
+        return List.of(
+            "Starts on a sky island with no gear");
+    }
 }

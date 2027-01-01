@@ -1,0 +1,33 @@
+# The seed pool a new server starts with. It's copied to plugins/worldresetondeath/seedFile.yml,
+# and /addseed adds to that copy. Start a name with a world type to use it, e.g. "amplified:Name".
+seeds:
+  '-1581936529537575630':
+    name: FrozenOceanWithLava
+  '-6206306261539670935':
+    name: WeirdUnderWaterCave
+  '-2800885312725471241':
+    name: EarlyVillage
+  '-7417157268905316998':
+    name: EasyTrailChamber
+  '2482490754905255652':
+    name: DesertTempleInLava
+  '1669984371247603308':
+    name: ThreeBirdsOneStone
+  '11297487':
+    name: FloatingBrokenCove
+  '-8979686311440168433':
+    name: cursed1
+  '1870652620':
+    name: cursed2
+  '255574':
+    name: cursed3
+  '7543247900868871606':
+    name: cherryblossom
+  '3178467082':
+    name: abandonedVillage
+  '12996268':
+    name: desertOasis
+  '9103104192154171990':
+    name: amplified:AssumingThisDoesntMeltEverything
+  '-645168667241424':
+    name: blursed

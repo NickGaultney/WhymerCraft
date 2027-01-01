@@ -2,7 +2,6 @@ package com.whymertech.worldresetondeath.commands;
 
 import org.bukkit.Bukkit;
 import org.bukkit.GameMode;
-import org.bukkit.World;
 import org.bukkit.command.Command;
 import org.bukkit.command.CommandExecutor;
 import org.bukkit.command.CommandSender;
@@ -26,7 +25,7 @@ public class LobbyCommand implements CommandExecutor {
             if (sender instanceof Player) {
                 Player player = (Player) sender;
                 if (player.isOp()) { // Check if the player is an operator
-                    if (gameManager.worldExists(GameManager.LOBBY_WORLD_NAME)) { // Check if the world exists
+                    if (Bukkit.getWorld(GameManager.LOBBY_WORLD_NAME) != null) { // Check if the world exists
                         sender.sendMessage("Joining Lobby...");
                         plugin.getLogger().info(sender.getName() + " executed /lobby command");
                         teleportPlayerToLobby(player);
@@ -45,8 +44,7 @@ public class LobbyCommand implements CommandExecutor {
     }
 
     private void teleportPlayerToLobby(Player player) {
-        World world = Bukkit.getWorld(GameManager.LOBBY_WORLD_NAME);
-        player.teleport(world.getSpawnLocation());
+        player.teleport(GameManager.getLobbySpawnLocation());
         player.setGameMode(GameMode.ADVENTURE); // Set player game mode to survival
         //player.getInventory().clear(); // Clear player inventor
         //player.setHealth(20); // Refill health

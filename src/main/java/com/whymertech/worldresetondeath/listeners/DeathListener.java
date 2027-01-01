@@ -1,152 +1,221 @@
 package com.whymertech.worldresetondeath.listeners;
 
+import net.kyori.adventure.text.Component;
+import net.kyori.adventure.text.format.NamedTextColor;
 import org.bukkit.Bukkit;
-import org.bukkit.Chunk;
 import org.bukkit.GameMode;
 import org.bukkit.Location;
 import org.bukkit.Material;
-import org.bukkit.World;
+import org.bukkit.NamespacedKey;
 import org.bukkit.configuration.file.YamlConfiguration;
 import org.bukkit.entity.Animals;
-import org.bukkit.entity.Cow;
+import org.bukkit.entity.Enemy;
+import org.bukkit.entity.Entity;
+import org.bukkit.entity.Mob;
 import org.bukkit.entity.Player;
 import org.bukkit.entity.Zombie;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.Listener;
+import org.bukkit.event.entity.EntityCombustEvent;
+import org.bukkit.event.entity.EntityDamageEvent;
 import org.bukkit.event.entity.EntityDeathEvent;
 import org.bukkit.event.entity.EntityPotionEffectEvent;
+import org.bukkit.event.entity.EntityTransformEvent;
 import org.bukkit.event.entity.PlayerDeathEvent;
 import org.bukkit.inventory.ItemStack;
-import org.bukkit.metadata.FixedMetadataValue;
-import org.bukkit.metadata.MetadataValue;
+import org.bukkit.persistence.PersistentDataType;
 import org.bukkit.potion.PotionEffectType;
-import org.bukkit.scheduler.BukkitRunnable;
 import org.joml.Random;
 
 import com.whymertech.worldresetondeath.GameManager;
+import com.whymertech.worldresetondeath.MobTargets;
 import com.whymertech.worldresetondeath.Plugin;
-import com.whymertech.worldresetondeath.roles.Role;
+import com.whymertech.worldresetondeath.challenges.Arenas;
 
 import java.io.IOException;
 import java.util.HashSet;
-import java.util.List;
+import java.util.Set;
 import java.util.UUID;
 
 public class DeathListener implements Listener {
 
     private final Plugin plugin;
-    private GameManager gameManager;
-    private final HashSet<UUID> deadPlayers;
+    private final GameManager gameManager;
+
+    // Saved with the zombie, so it still belongs to its player after a restart
+    private final NamespacedKey playerUuidKey;
+    private final NamespacedKey playerNameKey;
+    private final NamespacedKey huntedSinceKey;
+
+    private static final int SECONDS_UNTIL_HUNTED = 5 * 60;
+    private static final double HUNTED_RADIUS = 32;
+    /** Zombies whose players were already warned. */
+    private final Set<UUID> warned = new HashSet<>();
 
     public DeathListener(Plugin plugin, GameManager gameManager) {
         this.plugin = plugin;
         this.gameManager = gameManager;
-        deadPlayers = gameManager.getDeadPlayers();
+        this.playerUuidKey = new NamespacedKey(plugin, "player_uuid");
+        this.playerNameKey = new NamespacedKey(plugin, "player_name");
+        this.huntedSinceKey = new NamespacedKey(plugin, "died_at");
     }
 
-    @EventHandler
+    public void start() {
+        Bukkit.getScheduler().runTaskTimer(plugin, this::huntZombies, 20, 20);
+    }
+
+    /** The team has a few minutes to revive someone. After that, every monster around goes after their zombie. */
+    private void huntZombies() {
+        if (!gameManager.zombieExists() || !gameManager.isWorldReady()) return;
+
+        for (Zombie zombie : Bukkit.getWorld(GameManager.WORLD_NAME).getEntitiesByClass(Zombie.class)) {
+            if (getPlayerUuid(zombie) == null) continue;
+
+            // Game time stops while the server is off, and sleeping doesn't skip it
+            long now = zombie.getWorld().getGameTime();
+            Long diedAt = zombie.getPersistentDataContainer().get(huntedSinceKey, PersistentDataType.LONG);
+            if (diedAt == null) {
+                zombie.getPersistentDataContainer().set(huntedSinceKey, PersistentDataType.LONG, now);
+                continue;
+            }
+            if (now - diedAt < SECONDS_UNTIL_HUNTED * 20L) continue;
+
+            if (warned.add(zombie.getUniqueId())) {
+                Bukkit.broadcast(Component.text("Monsters have found " + getPlayerName(zombie) + "'s zombie. Revive them before it's too late!", NamedTextColor.RED));
+            }
+            for (Entity entity : zombie.getNearbyEntities(HUNTED_RADIUS, HUNTED_RADIUS, HUNTED_RADIUS)) {
+                if (entity instanceof Enemy && entity instanceof Mob mob && getPlayerUuid(mob) == null && !Arenas.isArenaMob(mob)) {
+                    MobTargets.attack(mob, zombie);
+                }
+            }
+        }
+    }
+
+    /** Neither daylight nor anything else can set them on fire. */
+    @EventHandler(ignoreCancelled = true)
+    public void onCombust(EntityCombustEvent event) {
+        if (getPlayerUuid(event.getEntity()) != null) event.setCancelled(true);
+    }
+
+    @EventHandler(ignoreCancelled = true)
+    public void onBurn(EntityDamageEvent event) {
+        switch (event.getCause()) {
+            case FIRE, FIRE_TICK, LAVA, HOT_FLOOR, CAMPFIRE -> {
+                if (getPlayerUuid(event.getEntity()) != null) event.setCancelled(true);
+            }
+            default -> {}
+        }
+    }
+
+    /** Skips players who were defeated in an arena, because that doesn't count. */
+    @EventHandler(ignoreCancelled = true)
     public void onPlayerDeath(PlayerDeathEvent event) {
         Player player = event.getEntity();
-        World world = Bukkit.getWorld(GameManager.WORLD_NAME);
-        
-        World lobbyWorld = Bukkit.getWorld(GameManager.LOBBY_WORLD_NAME);
-        World playerWorld = player.getWorld();
+        if (!GameManager.isGameWorld(player.getWorld())) return;
 
-        if (playerWorld == lobbyWorld) return;  
+        // Nobody goes through a normal death and respawn. They become a spectator, or the run ends.
+        event.setCancelled(true);
+        if (gameManager.isResetting()) return;
 
-        if (!deadPlayers.isEmpty()) {
-            event.setDeathMessage(player.getName() + " you're dead...and so is everyone else.");
-            gameOver(player);
+        if (gameManager.isDead(player)) {
+            // Already a spectator, so they must have fallen into the void
+            teleportToSpawn(player);
             return;
         }
 
-        // TODO: This is where dead players are referenced. I believe the log file isn't used ever as reference. We should have some way to override death 
-        deadPlayers.add(player.getUniqueId());
+        if (gameManager.zombieExists()) {
+            Bukkit.broadcastMessage(player.getName() + " you're dead...and so is everyone else.");
+            gameOver(player.getUniqueId(), player.getName());
+            return;
+        }
 
-        // Prevent the normal death process
-        //event.setDeathMessage(player.getName() + " has fallen, but their spirit lingers...");
+        Component deathMessage = event.deathMessage();
+        if (deathMessage != null) {
+            Bukkit.broadcast(deathMessage);
+        }
 
-        // Set player to spectator mode
-        player.setGameMode(GameMode.SPECTATOR);
-        UUID playerUUID = player.getUniqueId();
-
+        if (!gameManager.isReviveEnabled()) {
+            Bukkit.broadcastMessage("There are no revives in this run, so it's over.");
+            gameOver(player.getUniqueId(), player.getName());
+            return;
+        }
         Bukkit.broadcastMessage("Their strength grows stronger");
-        gameManager.updatePlayerDeaths();
 
-        // Spawn a zombie at world spawn with player's name
-        Location spawnLocation = world.getSpawnLocation();
-        Chunk chunk = spawnLocation.getChunk();
+        gameManager.addDeadPlayer(player);
+        player.closeInventory();
+        player.setGameMode(GameMode.SPECTATOR);
+        spawnPlayerZombie(player);
+        teleportToSpawn(player);
+    }
 
-        new BukkitRunnable() {
-            @Override
-            public void run() {
-                player.teleport(spawnLocation);
+    private void teleportToSpawn(Player player) {
+        // Players can't be moved to another world until the death event is over
+        Bukkit.getScheduler().runTask(plugin, () -> {
+            if (player.isOnline() && gameManager.isWorldReady()) {
+                player.teleport(gameManager.getGameSpawnLocation());
             }
-        }.runTaskLater(plugin, 10L); // Delay to give time for death event to be fully processed
+        });
+    }
 
-        // Load the chunk and keep it loaded
-        chunk.load(true);
-        
-        Zombie playerZombie = world.spawn(spawnLocation, Zombie.class);
-        playerZombie.setCustomName(player.getName());
-        playerZombie.setCustomNameVisible(true);
-        playerZombie.getEquipment().setArmorContents(player.getInventory().getArmorContents());
-        playerZombie.setHealth(20.0); // Set zombie's health
-        playerZombie.setPersistent(true);
-        playerZombie.setMetadata("playerUUID", new FixedMetadataValue(plugin, playerUUID.toString()));
-        playerZombie.setRemoveWhenFarAway(false);
-        playerZombie.setAdult();
+    private void spawnPlayerZombie(Player player) {
+        Location spawnLocation = gameManager.getGameSpawnLocation();
+        spawnLocation.getChunk().load(true);
+
+        Zombie zombie = spawnLocation.getWorld().spawn(spawnLocation, Zombie.class);
+        zombie.setCustomName(player.getName());
+        zombie.setCustomNameVisible(true);
+        zombie.getEquipment().setArmorContents(player.getInventory().getArmorContents());
+        zombie.setHealth(20.0);
+        zombie.setPersistent(true);
+        zombie.setRemoveWhenFarAway(false);
+        zombie.setAdult();
+        zombie.getPersistentDataContainer().set(playerUuidKey, PersistentDataType.STRING, player.getUniqueId().toString());
+        zombie.getPersistentDataContainer().set(playerNameKey, PersistentDataType.STRING, player.getName());
+        zombie.getPersistentDataContainer().set(huntedSinceKey, PersistentDataType.LONG, zombie.getWorld().getGameTime());
+        Bukkit.broadcast(Component.text("Monsters will find their zombie in " + SECONDS_UNTIL_HUNTED / 60 + " minutes.", NamedTextColor.GRAY));
+    }
+
+    /** Returns the player this zombie belongs to, or null if it's an ordinary mob. */
+    private UUID getPlayerUuid(Entity entity) {
+        if (!(entity instanceof Zombie)) return null;
+        String uuid = entity.getPersistentDataContainer().get(playerUuidKey, PersistentDataType.STRING);
+        return uuid == null ? null : UUID.fromString(uuid);
+    }
+
+    private String getPlayerName(Entity zombie) {
+        return zombie.getPersistentDataContainer().getOrDefault(playerNameKey, PersistentDataType.STRING, "Someone");
     }
 
     @EventHandler
     public void onEntityPotionEffect(EntityPotionEffectEvent event) {
-        if (event.getEntity() instanceof Zombie) {
-            Zombie zombie = (Zombie) event.getEntity();
+        UUID playerUuid = getPlayerUuid(event.getEntity());
+        if (playerUuid == null || !gameManager.isDead(playerUuid)) return;
 
-            if (zombie.hasMetadata("playerUUID")) {
-                // Check if the potion effect is related to curing (like weakness)
-                if (event.getAction() == EntityPotionEffectEvent.Action.ADDED && event.getNewEffect().getType() == PotionEffectType.WEAKNESS) {
-                    List<MetadataValue> metadataValues = zombie.getMetadata("playerUUID");
-                    for (MetadataValue value : metadataValues) {
-                        if (value.getOwningPlugin().equals(plugin)) {
-                            String uuidString = value.asString();
-                            UUID playerUUID = UUID.fromString(uuidString);
-                            Player player = Bukkit.getPlayer(playerUUID);
+        if (event.getAction() == EntityPotionEffectEvent.Action.ADDED && event.getNewEffect().getType().equals(PotionEffectType.WEAKNESS)) {
+            Entity zombie = event.getEntity();
+            Bukkit.broadcastMessage(getPlayerName(zombie) + " has been revived.");
+            gameManager.revivePlayer(playerUuid, zombie.getLocation());
+            zombie.remove();
+        }
+    }
 
-                            // Use the playerUUID as needed
-                            // Start curing process, once completed, allow player to respawn
-                            Bukkit.broadcastMessage(player.getName() + " has been revived.");
-                            deadPlayers.remove(playerUUID);
-                            gameManager.resetPlayerDeathCount();
-                            
-                            attemptRespawn(player.getName(), zombie.getLocation());
-
-                            zombie.remove();
-                            return;
-                        }
-                    }
-                }
-            }
+    @EventHandler
+    public void onEntityTransform(EntityTransformEvent event) {
+        // A zombie that drowns becomes a different mob, and the player could never be revived
+        if (getPlayerUuid(event.getEntity()) != null) {
+            event.setCancelled(true);
         }
     }
 
     @EventHandler
     public void onEntityDeath(EntityDeathEvent event) {
-        if (event.getEntity() instanceof Zombie) {
-            Zombie zombie = (Zombie) event.getEntity();
+        UUID playerUuid = getPlayerUuid(event.getEntity());
 
-            if (zombie.hasMetadata("playerUUID")) {
-                List<MetadataValue> metadataValues = zombie.getMetadata("playerUUID");
-                for (MetadataValue value : metadataValues) {
-                    if (value.getOwningPlugin().equals(plugin)) {
-                        String uuidString = value.asString();
-                        UUID playerUUID = UUID.fromString(uuidString);
-                        Player player = Bukkit.getPlayer(playerUUID);
-                        Bukkit.broadcastMessage(player.getName() + "\'s soul has been lost. The world shudders...");
-                        gameOver(player);
-                    }
-                }
-            }
+        if (playerUuid != null) {
+            if (gameManager.isResetting() || !gameManager.isDead(playerUuid)) return; // They may be back already
+            String playerName = getPlayerName(event.getEntity());
+            Bukkit.broadcastMessage(playerName + "'s soul has been lost. The world shudders...");
+            gameOver(playerUuid, playerName);
         } else if (event.getEntity() instanceof Animals) {
             Random random = new Random();
             int chance = random.nextInt(10);
@@ -157,125 +226,24 @@ public class DeathListener implements Listener {
         }
     }
 
-    private void attemptRespawn(String playerName, Location zombieLocation) {
-        for (Player p : Bukkit.getOnlinePlayers()) {
-            if (p.getName().equals(playerName)) {
-                Role playerRole = gameManager.getRole(p);
-                p.setGameMode(GameMode.SURVIVAL);
-                p.teleport(zombieLocation);
-                playerRole.addEffects();
-                break;
-            }
-        }
+    private void gameOver(UUID playerUuid, String playerName) {
+        logDeath(playerUuid, playerName);
+        gameManager.resetGame("Lost when " + playerName + " died");
     }
 
-    private void gameOver(Player player) {
-        deadPlayers.clear();
-        gameManager.resetPlayer(player);
-        String playerName = player.getName();
-        String playerUUID = player.getUniqueId().toString();
-
-        // Load the death log file
+    private void logDeath(UUID playerUuid, String playerName) {
         YamlConfiguration deathLog = YamlConfiguration.loadConfiguration(plugin.getDeathLogFile());
 
-        // Get the current death count
-        int deathCount = deathLog.getInt(playerName + ".deaths", 0);
-
-        // Increment the death count
-        deathCount++;
-
-        // Update the death count in the YAML file
+        int deathCount = deathLog.getInt(playerName + ".deaths", 0) + 1;
         deathLog.set(playerName + ".deaths", deathCount);
-        deathLog.set(playerName + ".uuid", playerUUID.toString());
+        deathLog.set(playerName + ".uuid", playerUuid.toString());
 
-        // Save the updated death log
         try {
             deathLog.save(plugin.getDeathLogFile());
         } catch (IOException e) {
             plugin.getLogger().severe("Failed to save death log file: " + e.getMessage());
         }
 
-        // Log the death count to the console
         plugin.getLogger().info(playerName + " has died " + deathCount + " times.");
-
-        // Broadcast the death tally to the server
-        //broadcastDeathTally(deathLog);
-        
-        gameManager.resetGame();
     }
-
-    // @EventHandler
-    // public void damage(EntityDamageEvent ev) { //Listens to EntityDamageEvent
-    //     if (ev.getEntity() instanceof Player) {
-    //         Player player = (Player) ev.getEntity();  
-    //         String playerName = player.getName();
-    //         UUID playerUUID = player.getUniqueId();
-    //         if ((player.getHealth() - ev.getFinalDamage()) <= 0) {
-    //             ev.setCancelled(true);
-    //             gameManager.resetPlayer(player);
-
-    //             // Load the death log file
-    //             YamlConfiguration deathLog = YamlConfiguration.loadConfiguration(plugin.getDeathLogFile());
-
-    //             // Get the current death count
-    //             int deathCount = deathLog.getInt(playerName + ".deaths", 0);
-
-    //             // Increment the death count
-    //             deathCount++;
-
-    //             // Update the death count in the YAML file
-    //             deathLog.set(playerName + ".deaths", deathCount);
-    //             deathLog.set(playerName + ".uuid", playerUUID.toString());
-
-    //             // Save the updated death log
-    //             try {
-    //                 deathLog.save(plugin.getDeathLogFile());
-    //             } catch (IOException e) {
-    //                 plugin.getLogger().severe("Failed to save death log file: " + e.getMessage());
-    //             }
-
-    //             // Log the death count to the console
-    //             plugin.getLogger().info(playerName + " has died " + deathCount + " times.");
-
-    //             // Broadcast the death tally to the server
-    //             //broadcastDeathTally(deathLog);
-                
-    //             Entity killerEntity = ev.getDamageSource().getCausingEntity();
-    //             String killerName;
-                
-    //             if (killerEntity == null) {
-    //                 killerName = "something";
-    //             } else {
-    //                 killerName = ev.getDamageSource().getCausingEntity().getName();
-    //                 if (killerName == null) {
-    //                     killerName = "something";
-    //                 }
-    //             }
-
-                
-
-    //             Bukkit.broadcastMessage(player.getName() + " was slain by a " + killerName + " for " + ev.getFinalDamage() + " points of damage.");
-    //             gameManager.resetGame();
-    //         }
-    //     }
-        
-    // }
-
-    // private void broadcastDeathTally(YamlConfiguration deathLog) {
-    //     StringBuilder message = new StringBuilder("\n*\n*\nDeath Tally:\n");
-
-    //     // Get all player names from the YAML file
-    //     Set<String> players = deathLog.getKeys(false);
-
-    //     // Build the broadcast message
-    //     for (String player : players) {
-    //         int deaths = deathLog.getInt(player + ".deaths");
-    //         message.append(player).append(": ").append(deaths).append(" deaths\n");
-    //     }
-
-    //     message.append("\n*\n*");
-    //     // Broadcast the message to the server
-    //     Bukkit.broadcastMessage(message.toString());
-    // }
-
 }

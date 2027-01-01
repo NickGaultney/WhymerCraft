@@ -68,7 +68,11 @@ public class PortalListener implements Listener {
                     player.sendMessage("Teleporting to " + endWorld.getName());
                     plugin.getLogger().info("Teleporting to " + endWorld.getName());
                 }
-            }        
+            } else if (fromWorld.getName().equals(GameManager.LOBBY_WORLD_NAME)) {
+                // The pool of portals under the lobby catches anyone who falls off
+                event.setTo(GameManager.getLobbySpawnLocation());
+                player.setFallDistance(0);
+            }
         } else {
             plugin.getLogger().warning("could not teleport");
         }
@@ -82,6 +86,7 @@ public class PortalListener implements Listener {
 
         Location from = event.getFrom();
         Location to = event.getTo();
+        if (to == null) return;
 
         String[] startComponents = from.getWorld().getName().split("_", 2);
         String[] endComponents = to.getWorld().getName().split("_", 2);
@@ -89,7 +94,11 @@ public class PortalListener implements Listener {
 
         String newTo = to.getWorld().getName().replace(endComponents[0], startComponents[0]);
 
-        to.setWorld(Bukkit.getWorld(newTo));
+        World newWorld = Bukkit.getWorld(newTo);
+        if (newWorld == null) return;
+
+        to.setWorld(newWorld);
+        event.setTo(to);
 
     }
 

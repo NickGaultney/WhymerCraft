@@ -1,5 +1,6 @@
 package com.whymertech.worldresetondeath.roles;
 
+import java.util.List;
 import org.bukkit.Material;
 import org.bukkit.World;
 import org.bukkit.entity.Player;
@@ -68,7 +69,7 @@ public class EnchanterRole extends GenericRole {
         giveBaseAxe();
         giveBaseShovel();
 
-        super.player.getInventory().addItem(bookShelves);
+        super.player.getInventory().addItem(new ItemStack(Material.ENCHANTING_TABLE), bookShelves, new ItemStack(Material.BOOK, 10));
     }
 
     @Override
@@ -78,5 +79,18 @@ public class EnchanterRole extends GenericRole {
 
     public void addEffects() {
         addWeakness();
+    }
+
+    @Override
+    public List<String> pros() {
+        return List.of(
+            "Enchanting costs no levels",
+            "Starts with an enchanting table, 15 bookshelves and 10 books");
+    }
+
+    @Override
+    public List<String> cons() {
+        return List.of(
+            "Weak in melee");
     }
 }

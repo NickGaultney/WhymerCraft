@@ -1,7 +1,7 @@
 name: worldresetondeath
 main: com.whymertech.worldresetondeath.Plugin
 version: 0.1
-api-version: 1.20.6
+api-version: '26.4.1'
 commands:
   kys:
     description: Kill Yourself
@@ -24,3 +24,42 @@ commands:
   resetplayer:
     description: Resets the player's role and returns to lobby
     usage: /resetplayer <player name>
+  nextseed:
+    description: Choose the seed for the next run
+    usage: /nextseed [<seed> [world type] | random | pool]
+  games:
+    description: Show the games played so far and their seeds
+    usage: /games [page]
+  revive:
+    description: Choose whether dead players can be revived
+    usage: /revive [on | off]
+  augments:
+    description: Choose how many augments there are each day
+    usage: /augments [on | off | 1 | 2 | 3]
+  objective:
+    description: Show or change what the current run needs
+    usage: /objective [item]
+  stages:
+    description: Show how far the run has come, or choose whether runs have more than one objective
+    usage: /stages [on | off]
+  curse:
+    description: Vote for a curse after clearing an objective
+    usage: /curse
+  unlocks:
+    description: Show how to unlock each role, or choose whether roles have to be unlocked
+    usage: /unlocks [on | off]
+  challenge:
+    description: Make an arena appear nearby, where you can fight for a role you've earned
+    usage: /challenge [role]
+  blueprint:
+    description: Open your blueprints, or give one a name
+    usage: /blueprint [rename <slot> <name>]
+  scaling:
+    description: Choose whether mobs ambush players and get more dangerous every 2 nights
+    usage: /scaling [on | off]
+  fishing:
+    description: Show what a Fisherman can catch and how likely it is
+    usage: /fishing
+  spawn:
+    description: Show where spawn is and point towards it
+    usage: /spawn

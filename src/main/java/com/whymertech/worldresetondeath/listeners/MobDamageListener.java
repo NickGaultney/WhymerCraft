@@ -17,10 +17,13 @@ import org.bukkit.event.EventHandler;
 import org.bukkit.event.Listener;
 import org.bukkit.event.entity.CreatureSpawnEvent;
 import org.bukkit.event.entity.EntityDamageByEntityEvent;
-import org.bukkit.event.entity.EntityExplodeEvent;
+import org.bukkit.event.entity.ExplosionPrimeEvent;
+import org.bukkit.entity.Projectile;
 import org.joml.Random;
 
 import com.whymertech.worldresetondeath.GameManager;
+import com.whymertech.worldresetondeath.challenges.Arenas;
+import com.whymertech.worldresetondeath.roles.TrapperRole;
 
 public class MobDamageListener implements Listener {
 
@@ -31,14 +34,10 @@ public class MobDamageListener implements Listener {
     }
 
     @EventHandler
-    public void onEntityExplode(EntityExplodeEvent event) {
+    public void onExplosionPrime(ExplosionPrimeEvent event) {
 
-        if (event.getEntity() instanceof Enemy) {
-            // Get the current explosion radius
-            float currentRadius = event.getYield();
-
-            // Double the explosion radius
-            event.setYield(currentRadius * (float) gameManager.mobMultiplier);
+        if (event.getEntity() instanceof Enemy && !Arenas.isArenaMob(event.getEntity())) {
+            event.setRadius(event.getRadius() * (float) gameManager.mobMultiplier);
         }
     }
 
@@ -46,14 +45,19 @@ public class MobDamageListener implements Listener {
     public void onEntityDamageByEntity(EntityDamageByEntityEvent event) {
         if (gameManager.mobMultiplier == 1.0) return;
         
-        if (event.getDamager() instanceof Enemy) {
+        Entity damager = event.getDamager();
+        if (damager instanceof Projectile projectile && projectile.getShooter() instanceof Entity shooter) {
+            damager = shooter; // Arrows, fireballs and so on count as the mob that fired them
+        }
+
+        if (damager instanceof Enemy && !Arenas.isArenaMob(damager)) {
             event.setDamage(event.getDamage() * gameManager.mobMultiplier);
         }
     }
 
     @EventHandler
     public void onCreatureSpawn(CreatureSpawnEvent event) {
-        if (gameManager.mobMultiplier == 1.0) return;
+        if (gameManager.mobMultiplier == 1.0 || event.getEntity().getPersistentDataContainer().has(TrapperRole.TRAPPED) || Arenas.isArenaMob(event.getEntity())) return;
 
         int deathCount = (int) (gameManager.mobMultiplier / 0.25) - 4;
 
@@ -64,7 +68,7 @@ public class MobDamageListener implements Listener {
             if (mob instanceof Creeper) {
                 Creeper creeper = (Creeper) event.getEntity();
 
-                // Explosion radius increase moved to the onEntityExplode event
+                // Explosion radius increase moved to the onExplosionPrime event
                 //creeper.setExplosionRadius((int) (creeper.getExplosionRadius() * gameManager.mobMultiplier));
 
                 if (gameManager.mobMultiplier <= 4.0) {
@@ -82,12 +86,12 @@ public class MobDamageListener implements Listener {
             }
 
             if (mob instanceof Zombie || mob instanceof Spider || mob instanceof CaveSpider) {
-                AttributeInstance speedAttribute = mob.getAttribute(Attribute.GENERIC_MOVEMENT_SPEED);
+                AttributeInstance speedAttribute = mob.getAttribute(Attribute.MOVEMENT_SPEED);
 
                 if (speedAttribute != null) {
                     double speedIncrease = (deathCount * 2) / 100.0; // This should come out to an increase of 0.02 per player death
-                    // Set the new speed value (default is 0.23)
-                    speedAttribute.setBaseValue(0.23 + speedIncrease); // Example: Increase speed
+                    // Add to the mob's own speed. Zombies start at 0.23 and spiders at 0.3
+                    speedAttribute.setBaseValue(speedAttribute.getBaseValue() + speedIncrease);
                 }
             }
 
@@ -104,7 +108,7 @@ public class MobDamageListener implements Listener {
             }
 
             // Increase health by the multiplier
-            AttributeInstance healthAttribute = mob.getAttribute(Attribute.GENERIC_MAX_HEALTH);
+            AttributeInstance healthAttribute = mob.getAttribute(Attribute.MAX_HEALTH);
             if (healthAttribute != null) {
                 healthAttribute.setBaseValue(healthAttribute.getBaseValue() * gameManager.mobMultiplier);
                 mob.setHealth(healthAttribute.getBaseValue()); // Set current health to new max health

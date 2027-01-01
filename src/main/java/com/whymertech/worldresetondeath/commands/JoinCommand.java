@@ -1,23 +1,25 @@
 package com.whymertech.worldresetondeath.commands;
 
-import org.bukkit.Bukkit;
 import org.bukkit.GameMode;
-import org.bukkit.World;
 import org.bukkit.command.Command;
 import org.bukkit.command.CommandExecutor;
 import org.bukkit.command.CommandSender;
 import org.bukkit.entity.Player;
 
+import com.whymertech.worldresetondeath.Augments;
 import com.whymertech.worldresetondeath.GameManager;
 import com.whymertech.worldresetondeath.Plugin;
+import com.whymertech.worldresetondeath.roles.GenericRole;
 
 public class JoinCommand implements CommandExecutor {
     private Plugin plugin;
     private GameManager gameManager;
+    private final Augments augments;
 
-    public JoinCommand(Plugin plugin, GameManager gameManager) {
+    public JoinCommand(Plugin plugin, GameManager gameManager, Augments augments) {
         this.plugin = plugin;
         this.gameManager = gameManager;
+        this.augments = augments;
     }
 
     @Override
@@ -26,17 +28,23 @@ public class JoinCommand implements CommandExecutor {
             if (sender instanceof Player) {
                 Player player = (Player) sender;
 
-                if (gameManager.worldExists(GameManager.WORLD_NAME)) { // Check if the world exists
-                    if (!player.getWorld().getName().equals(GameManager.WORLD_NAME)) {
+                if (gameManager.isResetting()) {
+                    player.sendMessage("The new world is still being built. Try again in a moment.");
+                } else if (gameManager.isWorldReady()) { // Check if the world exists
+                    if (!GameManager.isGameWorld(player.getWorld())) {
                         if (gameManager.playerHasJoined(player)) {
                             sender.sendMessage("Joining World...");
                             plugin.getLogger().info(sender.getName() + " executed /join command");
                             teleportPlayerToWorld(player);
+                            gameManager.getObjectiveManager().showObjective(player);
                         } else {
                             if (gameManager.getRole(player) != null) {
                                 sender.sendMessage("Brace yourself.");
                                 plugin.getLogger().info(sender.getName() + " executed /join command");
                                 gameManager.addPlayer(player);
+                                GenericRole.describe(gameManager.getRole(player), player);
+                                augments.describe(player);
+                                gameManager.getObjectiveManager().showObjective(player);
                             } else {
                                 player.sendMessage("You must select a role first.");
                             }
@@ -58,9 +66,8 @@ public class JoinCommand implements CommandExecutor {
     }
 
     private void teleportPlayerToWorld(Player player) {
-        World world = Bukkit.getWorld(GameManager.WORLD_NAME);
-        
-        player.setGameMode(GameMode.SURVIVAL); // Set player game mode to survival
-        player.teleport(world.getSpawnLocation());
+        // Coming back doesn't bring anyone back to life
+        player.setGameMode(gameManager.isDead(player) ? GameMode.SPECTATOR : GameMode.SURVIVAL);
+        player.teleport(gameManager.getGameSpawnLocation());
     }
 }

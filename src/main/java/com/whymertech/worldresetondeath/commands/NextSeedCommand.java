@@ -1,0 +1,76 @@
+package com.whymertech.worldresetondeath.commands;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Locale;
+
+import org.bukkit.WorldType;
+import org.bukkit.command.Command;
+import org.bukkit.command.CommandSender;
+import org.bukkit.command.TabExecutor;
+
+import com.whymertech.worldresetondeath.SeedManager;
+
+public class NextSeedCommand implements TabExecutor {
+
+    private final SeedManager seedManager;
+
+    public NextSeedCommand(SeedManager seedManager) {
+        this.seedManager = seedManager;
+    }
+
+    @Override
+    public boolean onCommand(CommandSender sender, Command command, String label, String[] args) {
+        if (!sender.isOp()) {
+            sender.sendMessage("You do not have permission to use this command.");
+            return true;
+        }
+        if (args.length > 2) return false; // Shows the usage message
+
+        if (args.length > 0) {
+            if (args.length == 1 && args[0].equalsIgnoreCase("random")) {
+                seedManager.setAlwaysRandom(true);
+            } else if (args.length == 1 && args[0].equalsIgnoreCase("pool")) {
+                seedManager.setAlwaysRandom(false);
+            } else {
+                Long seed = SeedManager.parseSeed(args[0]);
+                if (seed == null) {
+                    sender.sendMessage("The seed has to be a whole number, \"random\" or \"pool\".");
+                    return true;
+                }
+
+                WorldType type = args.length == 2 ? findWorldType(args[1]) : WorldType.NORMAL;
+                if (type == null) {
+                    sender.sendMessage("There is no world type called " + args[1] + ". Press Tab after the seed to see them all.");
+                    return true;
+                }
+                seedManager.selectNextSeed(new SeedManager.SeedChoice(seed, type));
+            }
+        }
+
+        sender.sendMessage(seedManager.describeNextSeed());
+        return true;
+    }
+
+    private static WorldType findWorldType(String name) {
+        for (WorldType type : WorldType.values()) {
+            if (type.name().equalsIgnoreCase(name)) return type;
+        }
+        return null;
+    }
+
+    @Override
+    public List<String> onTabComplete(CommandSender sender, Command command, String label, String[] args) {
+        List<String> options = new ArrayList<>();
+        if (args.length == 1) {
+            options.add("random");
+            options.add("pool");
+        } else if (args.length == 2) {
+            for (WorldType type : WorldType.values()) {
+                options.add(type.name().toLowerCase(Locale.ROOT));
+            }
+        }
+        String typed = args[args.length - 1].toLowerCase(Locale.ROOT);
+        return options.stream().filter(option -> option.startsWith(typed)).toList();
+    }
+}

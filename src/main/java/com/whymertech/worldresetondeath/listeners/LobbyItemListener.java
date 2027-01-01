@@ -11,31 +11,67 @@ import org.bukkit.event.EventHandler;
 import org.bukkit.event.inventory.InventoryClickEvent;
 import org.bukkit.event.player.PlayerInteractEvent;
 import org.bukkit.inventory.Inventory;
+import org.bukkit.inventory.ItemFlag;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.meta.ItemMeta;
 import org.bukkit.persistence.PersistentDataType;
 
+import java.util.ArrayList;
+import java.util.List;
+
+import com.google.common.collect.ImmutableMultimap;
 import com.whymertech.worldresetondeath.GameManager;
-import com.whymertech.worldresetondeath.Plugin;
+import com.whymertech.worldresetondeath.Lore;
+import com.whymertech.worldresetondeath.challenges.Feat;
+import com.whymertech.worldresetondeath.challenges.Unlocks;
+import com.whymertech.worldresetondeath.roles.GenericRole;
+import com.whymertech.worldresetondeath.roles.Role;
 
 public class LobbyItemListener implements Listener {
 
-    GameManager gameManager;
-    Plugin plugin;
-    public LobbyItemListener() {
+    private final GameManager gameManager;
+    private final Unlocks unlocks;
 
+    public LobbyItemListener(GameManager gameManager, Unlocks unlocks) {
+        this.gameManager = gameManager;
+        this.unlocks = unlocks;
     }
 
-    public LobbyItemListener(Plugin plugin) {
-        this.plugin = plugin;
-    }
+    private record MenuRole(Material icon, ChatColor color, String name) {}
+
+    /** What the menu shows, in order. */
+    private static final List<MenuRole> MENU_ROLES = List.of(
+        new MenuRole(Material.WOODEN_SWORD, ChatColor.RED, "Rogue"),
+        new MenuRole(Material.DIAMOND_PICKAXE, ChatColor.GREEN, "Miner"),
+        new MenuRole(Material.IRON_CHESTPLATE, ChatColor.BLUE, "Adventurer"),
+        new MenuRole(Material.DIAMOND_HOE, ChatColor.GOLD, "Farmer"),
+        new MenuRole(Material.BOW, ChatColor.RED, "Archer"),
+        new MenuRole(Material.TRIDENT, ChatColor.GREEN, "Drowned"),
+        new MenuRole(Material.ANVIL, ChatColor.BLUE, "Blacksmith"),
+        new MenuRole(Material.ENCHANTING_TABLE, ChatColor.GOLD, "Enchanter"),
+        new MenuRole(Material.ELYTRA, ChatColor.RED, "The Hat"),
+        new MenuRole(Material.ZOMBIE_HEAD, ChatColor.GREEN, "Undead"),
+        new MenuRole(Material.FISHING_ROD, ChatColor.BLUE, "Fisherman"),
+        new MenuRole(Material.IRON_SWORD, ChatColor.GOLD, "Barbarian"),
+        new MenuRole(Material.BREWING_STAND, ChatColor.RED, "Mad Scientist"),
+        new MenuRole(Material.BLAZE_ROD, ChatColor.GREEN, "Blood Medic"),
+        new MenuRole(Material.FEATHER, ChatColor.BLUE, "Scout"),
+        new MenuRole(Material.DIAMOND_AXE, ChatColor.GOLD, "Trail Blazer"),
+        new MenuRole(Material.EGG, ChatColor.RED, "Trapper"),
+        new MenuRole(Material.PUMPKIN_PIE, ChatColor.GREEN, "Glutton"),
+        new MenuRole(Material.BRICKS, ChatColor.BLUE, "Builder"));
+    private static final MenuRole RANDOM = new MenuRole(Material.NETHER_STAR, ChatColor.LIGHT_PURPLE, "Random");
+
+    private static final int RANDOM_SLOT = 49;
+
+    private static final String SELECTOR_TITLE = ChatColor.DARK_PURPLE + "Select Your Role";
+    private static final String INFO_TITLE = ChatColor.DARK_PURPLE + "Role Info";
 
     @EventHandler
     public void onInventoryClick(InventoryClickEvent event) {
-        if (event.getView().getTitle().equals(ChatColor.DARK_PURPLE + "Select Your Role")) {
-            handleRoleSelection(event);
-        } else if (event.getView().getTitle().equals(ChatColor.DARK_PURPLE + "Role Info")) {
-            handleRoleInfo(event);
+        String title = event.getView().getTitle();
+        if (title.equals(SELECTOR_TITLE) || title.equals(INFO_TITLE)) {
+            handleMenuClick(event);
         }
     }
 
@@ -61,47 +97,69 @@ public class LobbyItemListener implements Listener {
     }
 
     public void openRoleSelectorMenu(Player player) {
-        Inventory menu = Bukkit.createInventory(null, 54, ChatColor.DARK_PURPLE + "Select Your Role");
-
-        // Add different colored wool to the menu
-        menu.setItem(10, createMenuItem(Material.WOODEN_SWORD, ChatColor.RED + "Rogue"));
-        menu.setItem(12, createMenuItem(Material.DIAMOND_PICKAXE, ChatColor.GREEN + "Miner"));
-        menu.setItem(14, createMenuItem(Material.IRON_CHESTPLATE, ChatColor.BLUE + "Adventurer"));
-        menu.setItem(16, createMenuItem(Material.DIAMOND_HOE, ChatColor.GOLD + "Farmer"));
-        menu.setItem(19, createMenuItem(Material.BOW, ChatColor.RED + "Archer"));
-        menu.setItem(21, createMenuItem(Material.TRIDENT, ChatColor.GREEN + "Drowned"));
-        menu.setItem(23, createMenuItem(Material.ANVIL, ChatColor.BLUE + "Blacksmith"));
-        menu.setItem(25, createMenuItem(Material.ENCHANTING_TABLE, ChatColor.GOLD + "Enchanter"));
-        menu.setItem(28, createMenuItem(Material.ELYTRA, ChatColor.RED + "The Hat"));
-        menu.setItem(30, createMenuItem(Material.ZOMBIE_HEAD, ChatColor.GREEN + "Undead"));
-        menu.setItem(32, createMenuItem(Material.FISHING_ROD, ChatColor.BLUE + "Fisherman"));
-
-        menu.setItem(45, createMenuItem(Material.LECTERN, ChatColor.WHITE + "Role Info"));
-
-        // Open the menu
-        player.openInventory(menu);
+        openMenu(player, SELECTOR_TITLE, createMenuItem(Material.LECTERN, ChatColor.WHITE + "Role Info"));
     }
 
     public void openRoleInfoMenu(Player player) {
-        Inventory menu = Bukkit.createInventory(null, 54, ChatColor.DARK_PURPLE + "Role Info");
+        openMenu(player, INFO_TITLE, createMenuItem(Material.ENDER_PEARL, ChatColor.WHITE + "Role Selector"));
+    }
 
-        // Add different colored wool to the menu
-        menu.setItem(10, createMenuItem(Material.WOODEN_SWORD, ChatColor.RED + "Rogue"));
-        menu.setItem(12, createMenuItem(Material.DIAMOND_PICKAXE, ChatColor.GREEN + "Miner"));
-        menu.setItem(14, createMenuItem(Material.IRON_CHESTPLATE, ChatColor.BLUE + "Adventurer"));
-        menu.setItem(16, createMenuItem(Material.DIAMOND_HOE, ChatColor.GOLD + "Farmer"));
-        menu.setItem(19, createMenuItem(Material.BOW, ChatColor.RED + "Archer"));
-        menu.setItem(21, createMenuItem(Material.TRIDENT, ChatColor.GREEN + "Drowned"));
-        menu.setItem(23, createMenuItem(Material.ANVIL, ChatColor.BLUE + "Blacksmith"));
-        menu.setItem(25, createMenuItem(Material.ENCHANTING_TABLE, ChatColor.GOLD + "Enchanter"));
-        menu.setItem(28, createMenuItem(Material.ELYTRA, ChatColor.RED + "The Hat"));
-        menu.setItem(30, createMenuItem(Material.ZOMBIE_HEAD, ChatColor.GREEN + "Undead"));
-        menu.setItem(32, createMenuItem(Material.FISHING_ROD, ChatColor.BLUE + "Fisherman"));
-
-        menu.setItem(45, createMenuItem(Material.ENDER_PEARL, ChatColor.WHITE + "Role Selector"));
-
-        // Open the menu
+    private void openMenu(Player player, String title, ItemStack switchButton) {
+        Inventory menu = Bukkit.createInventory(null, 54, title);
+        for (int i = 0; i < MENU_ROLES.size(); i++) {
+            menu.setItem(slotOf(i), createRoleItem(player, MENU_ROLES.get(i)));
+        }
+        menu.setItem(45, switchButton);
+        if (title.equals(SELECTOR_TITLE)) {
+            menu.setItem(RANDOM_SLOT, createRandomItem());
+        }
         player.openInventory(menu);
+    }
+
+    /** Rows of 7, with a border. */
+    private static int slotOf(int index) {
+        return 10 + index / 7 * 9 + index % 7;
+    }
+
+    /** The role that was clicked, or null if it was something else. */
+    private static MenuRole roleAt(int slot) {
+        if (slot == RANDOM_SLOT) return RANDOM;
+        for (int i = 0; i < MENU_ROLES.size(); i++) {
+            if (slotOf(i) == slot) return MENU_ROLES.get(i);
+        }
+        return null;
+    }
+
+    private ItemStack createRandomItem() {
+        ItemStack item = createMenuItem(RANDOM.icon(), RANDOM.color() + RANDOM.name());
+        if (gameManager.areUnlocksEnabled()) {
+            item.editMeta(meta -> meta.setLore(Lore.wrap(ChatColor.GRAY, "", "You can get any role, even a locked one. Survive 3 nights with it and it's yours to keep.")));
+        }
+        return item;
+    }
+
+    /** A role's icon, which explains the role when the player points at it. */
+    private ItemStack createRoleItem(Player player, MenuRole menuRole) {
+        Role role = gameManager.getRoleFromName(player, menuRole.name());
+        List<String> lore = new ArrayList<>();
+        Feat locked = unlocks.lockedBy(player, role.name());
+        if (locked != null) {
+            lore.addAll(unlocks.isReady(player.getUniqueId(), locked)
+                ? Lore.wrap(ChatColor.YELLOW, "", "Locked. Use /challenge " + locked.role() + " during a run and win the fight.")
+                : Lore.wrap(ChatColor.GRAY, "", "Locked. " + locked.description() + " (" + unlocks.getProgress(player.getUniqueId(), locked) + "/" + locked.goal() + "), then win a fight."));
+        }
+        role.pros().forEach(pro -> lore.addAll(Lore.wrap(ChatColor.GREEN, "+ ", pro)));
+        role.cons().forEach(con -> lore.addAll(Lore.wrap(ChatColor.RED, "- ", con)));
+
+        ItemStack item = locked != null ? createMenuItem(Material.GRAY_STAINED_GLASS_PANE, ChatColor.DARK_GRAY + menuRole.name())
+            : createMenuItem(menuRole.icon(), menuRole.color() + menuRole.name());
+        item.editMeta(meta -> {
+            meta.setLore(lore);
+            // The icon's own damage and armor numbers have nothing to do with the role
+            meta.setAttributeModifiers(ImmutableMultimap.of());
+            meta.addItemFlags(ItemFlag.HIDE_ATTRIBUTES);
+        });
+        return item;
     }
 
     private ItemStack createMenuItem(Material material, String name) {
@@ -114,129 +172,32 @@ public class LobbyItemListener implements Listener {
         return item;
     }
 
-    private void handleRoleSelection(InventoryClickEvent event) {
+    private void handleMenuClick(InventoryClickEvent event) {
         event.setCancelled(true); // Prevent taking the item
+        if (!event.getView().getTopInventory().equals(event.getClickedInventory())) return;
 
         Player player = (Player) event.getWhoClicked();
         ItemStack clickedItem = event.getCurrentItem();
+        if (clickedItem == null) return;
+        MenuRole clicked = roleAt(event.getSlot());
 
-        if (clickedItem == null || clickedItem.getType() == Material.AIR) return;
-
-        // Handle the click on different wool types
         switch (clickedItem.getType()) {
-            case WOODEN_SWORD:
-                player.performCommand("role rogue");
-                player.performCommand("join");
-                break;
-            case DIAMOND_PICKAXE:
-                player.performCommand("role miner");
-                player.performCommand("join");
-                break;
-            case IRON_CHESTPLATE:
-                player.performCommand("role adventurer");
-                player.performCommand("join");
-                break;
-            case DIAMOND_HOE:
-                player.performCommand("role farmer");
-                player.performCommand("join");
-                break;
-            case BOW:
-                player.performCommand("role archer");
-                player.performCommand("join");
-                break;
-            case TRIDENT:
-                player.performCommand("role drowned");
-                player.performCommand("join");
-                break;
-            case ANVIL:
-                player.performCommand("role blacksmith");
-                player.performCommand("join");
-                break;
-            case ENCHANTING_TABLE:
-                player.performCommand("role enchanter");
-                player.performCommand("join");
-                break;
-            case ELYTRA:
-                player.performCommand("role thehat");
-                player.performCommand("join");
-                break;
-            case ZOMBIE_HEAD:
-                player.performCommand("role undead");
-                player.performCommand("join");
-                break;
-            case FISHING_ROD:
-                player.performCommand("role fisherman");
-                player.performCommand("join");
-                break;
-            case LECTERN:
-                openRoleInfoMenu(player);
-                return;
-            default:
-                break;
+            case AIR -> {}
+            case LECTERN -> openRoleInfoMenu(player);
+            case ENDER_PEARL -> openRoleSelectorMenu(player);
+            default -> {
+                if (event.getView().getTitle().equals(INFO_TITLE)) {
+                    // Only reading about it, so this doesn't pick the role
+                    if (clicked != null) GenericRole.describe(gameManager.getRoleFromName(player, clicked.name()), player, "");
+                    return;
+                }
+                if (clicked != null) {
+                    player.performCommand("role " + clicked.name()); // Explains how to get it if it's locked
+                    if (clicked != RANDOM && unlocks.lockedBy(player, clicked.name()) != null) return;
+                    player.performCommand("join");
+                }
+                player.closeInventory(); // Close the menu after selection
+            }
         }
-        player.closeInventory(); // Close the menu after selection
-    }
-
-    private void handleRoleInfo(InventoryClickEvent event) {
-        event.setCancelled(true); // Prevent taking the item
-
-        Player player = (Player) event.getWhoClicked();
-        ItemStack clickedItem = event.getCurrentItem();
-
-        if (clickedItem == null || clickedItem.getType() == Material.AIR) return;
-
-        // Handle the click on different wool types
-        switch (clickedItem.getType()) {
-            case WOODEN_SWORD:
-                player.performCommand("role rogue");
-                player.performCommand("join");
-                break;
-            case DIAMOND_PICKAXE:
-                player.performCommand("role miner");
-                player.performCommand("join");
-                break;
-            case IRON_CHESTPLATE:
-                player.performCommand("role adventurer");
-                player.performCommand("join");
-                break;
-            case DIAMOND_HOE:
-                player.performCommand("role farmer");
-                player.performCommand("join");
-                break;
-            case BOW:
-                player.performCommand("role archer");
-                player.performCommand("join");
-                break;
-            case TRIDENT:
-                player.performCommand("role drowned");
-                player.performCommand("join");
-                break;
-            case ANVIL:
-                player.performCommand("role blacksmith");
-                player.performCommand("join");
-                break;
-            case ENCHANTING_TABLE:
-                player.performCommand("role enchanter");
-                player.performCommand("join");
-                break;
-            case ELYTRA:
-                player.performCommand("role thehat");
-                player.performCommand("join");
-                break;
-            case ZOMBIE_HEAD:
-                player.performCommand("role undead");
-                player.performCommand("join");
-                break;
-            case FISHING_ROD:
-                player.performCommand("role fisherman");
-                player.performCommand("join");
-                break;
-            case ENDER_PEARL:
-                openRoleSelectorMenu(player);
-                return;
-            default:
-                break;
-        }
-        player.closeInventory(); // Close the menu after selection
     }
 }

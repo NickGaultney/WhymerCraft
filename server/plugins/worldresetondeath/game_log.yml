@@ -1,0 +1,423 @@
+current_game:
+  objective: minecraft:elytra
+  number: 22
+  chest: AQAAABsAAADGH4sIAAAAAAAA/22MwWpCMRBFb/v6SkxdibqU+BvuBIsbpSBScCVjHDXqy0jeqP18o4ir7i6He44FCnyNSOmXUx0kAu2OwXtYo1uFyD7RRgfXFFQ5LlcihwKll3NUAG8W1kt1kshRa4ve/8bSS8xbGyhPtOV8fKhFomtG/KeJzB2hP9+xk9WevYYLu4qUU6CjC/XAfU8W89nQ4EOzkN8w+KSz7iShOaaK3ZRijieLUoMe2Tz6aP28ctNn7i7fAEi4gpP3AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=
+games:
+  game_1:
+    number: 1
+    mobMultiplier: 1.25
+    objective: minecraft:elytra
+    seed: '9082291833108107663'
+    revive: false
+    players:
+      217c325e-a6ea-486d-9dea-12286b4e339d:
+        name: EzraShort
+        role: Rogue
+        joined: true
+      2260a2a4-0614-4431-8d3b-753ead749720:
+        name: CaptainWhymer
+        role: Miner
+        joined: true
+    deadPlayers:
+    - 2260a2a4-0614-4431-8d3b-753ead749720
+    ended: 2027-01-01 00:08
+    result: Lost when EzraShort died
+  game_2:
+    number: 2
+    seed: '2482490754905255652'
+    worldType: NORMAL
+    started: 2027-01-01 00:08
+    mobMultiplier: 1.0
+    objective: minecraft:heavy_core
+    revive: false
+    players:
+      2260a2a4-0614-4431-8d3b-753ead749720:
+        name: CaptainWhymer
+        role: Miner
+        joined: true
+    ended: 2027-01-01 00:08
+    result: Lost when CaptainWhymer died
+  game_3:
+    number: 3
+    seed: '-1581936529537575630'
+    worldType: NORMAL
+    started: 2027-01-01 00:08
+    mobMultiplier: 1.25
+    objective: minecraft:elytra
+    revive: false
+    players:
+      2260a2a4-0614-4431-8d3b-753ead749720:
+        name: CaptainWhymer
+        role: Miner
+        joined: true
+      217c325e-a6ea-486d-9dea-12286b4e339d:
+        name: EzraShort
+        role: Fisherman
+        joined: true
+    deadPlayers:
+    - 2260a2a4-0614-4431-8d3b-753ead749720
+    ended: 2027-01-01 00:22
+    result: Lost when EzraShort died
+  game_4:
+    number: 4
+    seed: '3178467082'
+    worldType: NORMAL
+    started: 2027-01-01 00:22
+    mobMultiplier: 1.0
+    objective: minecraft:heavy_core
+    revive: false
+    players:
+      217c325e-a6ea-486d-9dea-12286b4e339d:
+        name: EzraShort
+        role: Fisherman
+        joined: true
+      2260a2a4-0614-4431-8d3b-753ead749720:
+        name: CaptainWhymer
+        role: Miner
+        joined: true
+    entered: true
+    ended: 2027-01-01 00:28
+    result: Lost when EzraShort died
+  game_5:
+    number: 5
+    seed: '-1581936529537575630'
+    worldType: NORMAL
+    started: 2027-01-01 00:28
+    mobMultiplier: 1.0
+    objective: minecraft:heavy_core
+    revive: false
+    players:
+      2260a2a4-0614-4431-8d3b-753ead749720:
+        name: CaptainWhymer
+        role: Miner
+        joined: true
+      217c325e-a6ea-486d-9dea-12286b4e339d:
+        name: EzraShort
+        role: Fisherman
+        joined: true
+    entered: true
+    ended: 2027-01-01 02:00
+    result: Lost when CaptainWhymer died
+  game_6:
+    number: 6
+    seed: '-2800885312725471241'
+    worldType: NORMAL
+    started: 2027-01-01 02:00
+    mobMultiplier: 1.0
+    objective: minecraft:heavy_core
+    revive: false
+    players:
+      2260a2a4-0614-4431-8d3b-753ead749720:
+        name: CaptainWhymer
+        role: Enchanter
+        joined: true
+    entered: true
+    ended: 2027-01-01 02:06
+    result: Abandoned
+  game_7:
+    number: 7
+    seed: '-1581936529537575630'
+    worldType: NORMAL
+    started: 2027-01-01 02:06
+    mobMultiplier: 1.0
+    objective: minecraft:heavy_core
+    revive: false
+    players:
+      217c325e-a6ea-486d-9dea-12286b4e339d:
+        name: EzraShort
+        role: Archer
+        joined: true
+      2260a2a4-0614-4431-8d3b-753ead749720:
+        name: CaptainWhymer
+        role: Undead
+        joined: true
+    entered: true
+    ended: 2027-01-01 02:07
+    result: Abandoned
+  game_8:
+    number: 8
+    seed: '1870652620'
+    worldType: NORMAL
+    started: 2027-01-01 02:07
+    mobMultiplier: 1.0
+    objective: minecraft:heavy_core
+    revive: false
+    players:
+      2260a2a4-0614-4431-8d3b-753ead749720:
+        name: CaptainWhymer
+        role: Undead
+        joined: true
+    entered: true
+    ended: 2027-01-01 02:07
+    result: Abandoned
+  game_9:
+    number: 9
+    seed: '11297487'
+    worldType: NORMAL
+    started: 2027-01-01 02:07
+    mobMultiplier: 1.0
+    objective: minecraft:recovery_compass
+    revive: false
+    players:
+      217c325e-a6ea-486d-9dea-12286b4e339d:
+        name: EzraShort
+        role: Archer
+        joined: true
+      2260a2a4-0614-4431-8d3b-753ead749720:
+        name: CaptainWhymer
+        role: Enchanter
+        joined: true
+    entered: true
+    ended: 2027-01-01 02:08
+    result: Lost when EzraShort died
+  game_10:
+    number: 10
+    seed: '9103104192154171990'
+    worldType: AMPLIFIED
+    started: 2027-01-01 02:08
+    mobMultiplier: 1.0
+    objective: minecraft:dragon_breath
+    revive: false
+    players:
+      217c325e-a6ea-486d-9dea-12286b4e339d:
+        name: EzraShort
+        role: BlackSmith
+        joined: true
+      2260a2a4-0614-4431-8d3b-753ead749720:
+        name: CaptainWhymer
+        role: Enchanter
+        joined: true
+    entered: true
+    deadPlayers: []
+    ended: 2027-01-01 02:17
+    result: Lost when EzraShort died
+  game_11:
+    number: 11
+    seed: '1870652620'
+    worldType: NORMAL
+    started: 2027-01-01 02:17
+    mobMultiplier: 1.0
+    objective: minecraft:elytra
+    revive: false
+    players:
+      2260a2a4-0614-4431-8d3b-753ead749720:
+        name: CaptainWhymer
+        role: Enchanter
+        joined: true
+      217c325e-a6ea-486d-9dea-12286b4e339d:
+        name: EzraShort
+        role: TheHat
+        joined: true
+    entered: true
+    ended: 2027-01-01 02:22
+    result: Lost when CaptainWhymer died
+  game_12:
+    number: 12
+    seed: '12996268'
+    worldType: NORMAL
+    started: 2027-01-01 02:22
+    mobMultiplier: 1.0
+    objective: minecraft:totem_of_undying
+    revive: false
+    players:
+      217c325e-a6ea-486d-9dea-12286b4e339d:
+        name: EzraShort
+        role: TheHat
+        joined: true
+    entered: true
+    ended: 2027-01-01 02:27
+    result: Lost when EzraShort died
+  game_13:
+    number: 13
+    seed: '-1581936529537575630'
+    worldType: NORMAL
+    started: 2027-01-01 02:27
+    mobMultiplier: 1.0
+    objective: minecraft:nether_star
+    revive: false
+    players:
+      217c325e-a6ea-486d-9dea-12286b4e339d:
+        name: EzraShort
+        role: Drowned
+        joined: true
+      2260a2a4-0614-4431-8d3b-753ead749720:
+        name: CaptainWhymer
+        role: Rogue
+        joined: true
+    entered: true
+    ended: 2027-01-01 02:32
+    result: Lost when EzraShort died
+  game_14:
+    number: 14
+    seed: '-6206306261539670935'
+    worldType: NORMAL
+    started: 2027-01-01 02:32
+    mobMultiplier: 1.0
+    objective: minecraft:nether_star
+    revive: false
+    players:
+      217c325e-a6ea-486d-9dea-12286b4e339d:
+        name: EzraShort
+        role: Archer
+        joined: true
+      2260a2a4-0614-4431-8d3b-753ead749720:
+        name: CaptainWhymer
+        role: Rogue
+        joined: true
+    entered: true
+    ended: 2027-01-01 02:34
+    result: Lost when EzraShort died
+  game_15:
+    number: 15
+    seed: '255574'
+    worldType: NORMAL
+    started: 2027-01-01 02:34
+    mobMultiplier: 1.0
+    objective: minecraft:recovery_compass
+    revive: false
+    players:
+      217c325e-a6ea-486d-9dea-12286b4e339d:
+        name: EzraShort
+        role: Rogue
+        joined: true
+      2260a2a4-0614-4431-8d3b-753ead749720:
+        name: CaptainWhymer
+        role: Rogue
+        joined: true
+    entered: true
+    ended: 2027-01-01 02:34
+    result: Lost when CaptainWhymer died
+  game_16:
+    number: 16
+    seed: '9103104192154171990'
+    worldType: AMPLIFIED
+    started: 2027-01-01 02:34
+    mobMultiplier: 1.0
+    objective: minecraft:heavy_core
+    revive: false
+    players:
+      2260a2a4-0614-4431-8d3b-753ead749720:
+        name: CaptainWhymer
+        role: Rogue
+        joined: true
+      217c325e-a6ea-486d-9dea-12286b4e339d:
+        name: EzraShort
+        role: Undead
+        joined: true
+    entered: true
+    ended: 2027-01-01 02:34
+    result: Lost when EzraShort died
+  game_17:
+    number: 17
+    seed: '11297487'
+    worldType: NORMAL
+    started: 2027-01-01 02:34
+    mobMultiplier: 1.0
+    objective: minecraft:nether_star
+    revive: false
+    players:
+      217c325e-a6ea-486d-9dea-12286b4e339d:
+        name: EzraShort
+        role: Archer
+        joined: true
+      2260a2a4-0614-4431-8d3b-753ead749720:
+        name: CaptainWhymer
+        role: Rogue
+        joined: true
+    entered: true
+    ended: 2027-01-01 02:40
+    result: Lost when CaptainWhymer died
+  game_18:
+    number: 18
+    seed: '-6206306261539670935'
+    worldType: NORMAL
+    started: 2027-01-01 02:40
+    mobMultiplier: 1.0
+    objective: minecraft:dragon_egg
+    revive: false
+    players:
+      2260a2a4-0614-4431-8d3b-753ead749720:
+        name: CaptainWhymer
+        role: Rogue
+        joined: true
+      217c325e-a6ea-486d-9dea-12286b4e339d:
+        name: EzraShort
+        role: Rogue
+        joined: true
+    entered: true
+    ended: 2027-01-01 02:40
+    result: Lost when CaptainWhymer died
+  game_19:
+    number: 19
+    seed: '1669984371247603308'
+    worldType: NORMAL
+    started: 2027-01-01 02:40
+    mobMultiplier: 1.0
+    objective: minecraft:nether_star
+    revive: false
+    players:
+      217c325e-a6ea-486d-9dea-12286b4e339d:
+        name: EzraShort
+        role: Rogue
+        joined: true
+      2260a2a4-0614-4431-8d3b-753ead749720:
+        name: CaptainWhymer
+        role: Rogue
+        joined: true
+    entered: true
+    ended: 2027-01-01 02:40
+    result: Lost when CaptainWhymer died
+  game_20:
+    number: 20
+    seed: '-2800885312725471241'
+    worldType: NORMAL
+    started: 2027-01-01 02:40
+    mobMultiplier: 1.0
+    objective: minecraft:dragon_breath
+    revive: false
+    players:
+      217c325e-a6ea-486d-9dea-12286b4e339d:
+        name: EzraShort
+        role: Rogue
+        joined: true
+      2260a2a4-0614-4431-8d3b-753ead749720:
+        name: CaptainWhymer
+        role: Rogue
+        joined: true
+    entered: true
+    ended: 2027-01-01 02:42
+    result: Lost when CaptainWhymer died
+  game_21:
+    number: 21
+    seed: '-6206306261539670935'
+    worldType: NORMAL
+    started: 2027-01-01 02:42
+    mobMultiplier: 1.0
+    objective: minecraft:recovery_compass
+    revive: false
+    players:
+      217c325e-a6ea-486d-9dea-12286b4e339d:
+        name: EzraShort
+        role: Adventurer
+        joined: true
+    entered: true
+    ended: 2027-01-01 02:42
+    result: Lost when EzraShort died
+  game_22:
+    number: 22
+    seed: '9103104192154171990'
+    worldType: AMPLIFIED
+    started: 2027-01-01 02:42
+    mobMultiplier: 1.0
+    objective: minecraft:elytra
+    revive: false
+    players:
+      2260a2a4-0614-4431-8d3b-753ead749720:
+        name: CaptainWhymer
+        role: Archer
+        joined: true
+    entered: true
+revive: false
+augmentsPerDay: 3
+augments: true
+stages: true

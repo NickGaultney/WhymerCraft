@@ -1,5 +1,6 @@
 package com.whymertech.worldresetondeath.roles;
 
+import java.util.List;
 import org.bukkit.Material;
 import org.bukkit.World;
 import org.bukkit.entity.Enemy;
@@ -19,6 +20,7 @@ import org.bukkit.event.player.PlayerItemConsumeEvent;
 import org.bukkit.event.player.PlayerMoveEvent;
 
 import com.whymertech.worldresetondeath.GameManager;
+import com.whymertech.worldresetondeath.challenges.Arenas;
 
 import org.bukkit.Bukkit;
 import org.bukkit.Location;
@@ -78,7 +80,7 @@ public class UndeadRole extends GenericRole implements Listener {
             Role playerRole = gameManager.getRole(player);
 
             if (playerRole != null && playerRole instanceof UndeadRole) {
-                if (event.getEntity().hasMetadata("attackUndead")) return;
+                if (event.getEntity().hasMetadata("attackUndead") || Arenas.isArenaMob(event.getEntity())) return;
 
                 if (event.getEntity() instanceof Enemy) {
                     event.setCancelled(true);
@@ -169,5 +171,19 @@ public class UndeadRole extends GenericRole implements Listener {
     @Override
     public Material favoriteFood() {
         return Material.NETHER_WART;
+    }
+
+    @Override
+    public List<String> pros() {
+        return List.of(
+            "Hostile mobs ignore you until you attack something",
+            "Rotten flesh is a good meal, with no hunger effect");
+    }
+
+    @Override
+    public List<String> cons() {
+        return List.of(
+            "Burns in daylight",
+            "Any other food makes you hungrier");
     }
 }

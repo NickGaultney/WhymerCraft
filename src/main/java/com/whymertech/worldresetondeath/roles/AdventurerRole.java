@@ -1,9 +1,24 @@
 package com.whymertech.worldresetondeath.roles;
 
+import java.util.List;
+
+import io.papermc.paper.datacomponent.DataComponentTypes;
+import io.papermc.paper.datacomponent.item.FoodProperties;
 import org.bukkit.Material;
 import org.bukkit.World;
+import org.bukkit.attribute.Attribute;
+import org.bukkit.attribute.AttributeModifier.Operation;
 import org.bukkit.enchantments.Enchantment;
 import org.bukkit.entity.Player;
+import org.bukkit.entity.Projectile;
+import org.bukkit.event.EventHandler;
+import org.bukkit.event.EventPriority;
+import org.bukkit.event.Listener;
+import org.bukkit.event.entity.EntityDamageByEntityEvent;
+import org.bukkit.event.entity.EntityDamageEvent.DamageCause;
+import org.bukkit.event.entity.EntityExhaustionEvent;
+import org.bukkit.event.entity.EntityRegainHealthEvent;
+import org.bukkit.event.entity.FoodLevelChangeEvent;
 import org.bukkit.inventory.ItemStack;
 
 import com.whymertech.worldresetondeath.GameManager;
@@ -11,10 +26,17 @@ import com.whymertech.worldresetondeath.GameManager;
 import org.bukkit.Bukkit;
 import org.bukkit.Location;
 
-public class AdventurerRole extends GenericRole {
+/** Has no special trick, and instead does everything about 1.5 times as well as a normal player. */
+public class AdventurerRole extends GenericRole implements Listener {
 
-    public double health = 24.0;
+    private static final double BETTER = 1.5;
+
+    public double health = 20.0 * BETTER;
     public int speedLevel = 1;
+
+    public AdventurerRole(GameManager gameManager) {
+        super(gameManager);
+    }
 
     public AdventurerRole(Player player) {
         super(player);
@@ -36,6 +58,52 @@ public class AdventurerRole extends GenericRole {
         giveItems();
         super.setMaxHealth(health);
         addEffects();
+        everySecond();
+    }
+
+    @Override
+    public void everySecond() {
+        setRoleBonus(player, Attribute.BLOCK_BREAK_SPEED, BETTER - 1, Operation.MULTIPLY_SCALAR_1);
+        setRoleBonus(player, Attribute.SAFE_FALL_DISTANCE, BETTER - 1, Operation.MULTIPLY_SCALAR_1);
+        setRoleBonus(player, Attribute.OXYGEN_BONUS, BETTER - 1, Operation.ADD_NUMBER);
+    }
+
+    private boolean isAdventurer(Object entity) {
+        return entity instanceof Player player && gameManager.getRole(player) instanceof AdventurerRole;
+    }
+
+    @EventHandler(ignoreCancelled = true)
+    public void onDealDamage(EntityDamageByEntityEvent event) {
+        DamageCause cause = event.getCause();
+        if (cause != DamageCause.ENTITY_ATTACK && cause != DamageCause.ENTITY_SWEEP_ATTACK && cause != DamageCause.PROJECTILE) return;
+
+        Object attacker = event.getDamager() instanceof Projectile projectile ? projectile.getShooter() : event.getDamager();
+        if (isAdventurer(attacker)) event.setDamage(event.getDamage() * BETTER);
+    }
+
+    /** Only the healing that comes from not being hungry. */
+    @EventHandler(ignoreCancelled = true)
+    public void onHeal(EntityRegainHealthEvent event) {
+        if (event.getRegainReason() == EntityRegainHealthEvent.RegainReason.SATIATED && isAdventurer(event.getEntity())) {
+            event.setAmount(event.getAmount() * BETTER);
+        }
+    }
+
+    @EventHandler(ignoreCancelled = true)
+    public void onExhaustion(EntityExhaustionEvent event) {
+        if (isAdventurer(event.getEntity())) event.setExhaustion((float) (event.getExhaustion() / BETTER));
+    }
+
+    /** The game adds the food's own saturation right after this, and limits the total to the hunger bar. */
+    @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
+    public void onEat(FoodLevelChangeEvent event) {
+        if (event.getItem() == null || !isAdventurer(event.getEntity())) return;
+
+        FoodProperties food = event.getItem().getData(DataComponentTypes.FOOD);
+        if (food != null) {
+            Player eater = (Player) event.getEntity();
+            eater.setSaturation((float) (eater.getSaturation() + food.saturation() * (BETTER - 1)));
+        }
     }
 
     @Override
@@ -83,5 +151,17 @@ public class AdventurerRole extends GenericRole {
 
     public void addEffects() {
         super.addSpeedEffect(speedLevel);
+    }
+
+    @Override
+    public List<String> pros() {
+        return List.of(
+            "Does nearly everything about 1.5x as well as a normal player",
+            "15 hearts, and heals 1.5x as much when not hungry",
+            "1.5x damage with any weapon, and mines 1.5x as fast",
+            "Gets hungry slower, and gets 1.5x the saturation from food",
+            "Holds their breath longer, and can fall a bit further safely",
+            "Fast, and can double jump",
+            "Starts with a diamond sword, shield, bow and arrows");
     }
 }

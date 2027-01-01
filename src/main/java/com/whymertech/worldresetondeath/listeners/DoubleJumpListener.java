@@ -13,11 +13,15 @@ import org.bukkit.event.player.PlayerMoveEvent;
 import org.bukkit.GameMode;
 import org.bukkit.entity.Player;
 
+import java.util.HashSet;
+import java.util.Set;
+import java.util.UUID;
+
 public class DoubleJumpListener implements Listener {
 
     private GameManager gameManager;
     private Plugin plugin;
-    private boolean delay = false;
+    private final Set<UUID> delayed = new HashSet<>();
 
     public DoubleJumpListener(Plugin plugin, GameManager gameManager) {
         this.gameManager = gameManager;
@@ -34,16 +38,16 @@ public class DoubleJumpListener implements Listener {
                 if (player.getVelocity().getY() < -0.08) {
                     player.setAllowFlight(false);
                     //player.sendMessage("Flight disabled");
-                    delay = true;
+                    delayed.add(player.getUniqueId());
                 } else {
-                    if (!delay) {
+                    if (!delayed.contains(player.getUniqueId())) {
                         player.setAllowFlight(true);
                         //player.sendMessage("Flight enabled");
                     } else {
                         new BukkitRunnable() {
                             @Override
                             public void run() {
-                                delay = false;
+                                delayed.remove(player.getUniqueId());
                             }
                         }.runTaskLater(plugin, 1L); // Delay to give time for jump event to be fully processed
                     }
