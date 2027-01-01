@@ -8,6 +8,7 @@ import org.bukkit.entity.Player;
 
 import com.whymertech.worldresetondeath.GameManager;
 import com.whymertech.worldresetondeath.Plugin;
+import com.whymertech.worldresetondeath.roles.GenericRole;
 
 public class JoinCommand implements CommandExecutor {
     private Plugin plugin;
@@ -38,6 +39,7 @@ public class JoinCommand implements CommandExecutor {
                                 sender.sendMessage("Brace yourself.");
                                 plugin.getLogger().info(sender.getName() + " executed /join command");
                                 gameManager.addPlayer(player);
+                                GenericRole.describe(gameManager.getRole(player), player);
                                 gameManager.getObjectiveManager().showObjective(player);
                             } else {
                                 player.sendMessage("You must select a role first.");

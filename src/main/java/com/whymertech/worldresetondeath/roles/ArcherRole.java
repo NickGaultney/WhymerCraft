@@ -1,5 +1,6 @@
 package com.whymertech.worldresetondeath.roles;
 
+import java.util.List;
 import org.bukkit.Bukkit;
 import org.bukkit.Location;
 import org.bukkit.Material;
@@ -110,5 +111,20 @@ public class ArcherRole extends GenericRole implements Listener{
             event.setDamage(event.getDamage() * gameManager.mobMultiplier);
 
         }
+    }
+
+    @Override
+    public List<String> pros() {
+        return List.of(
+            "Infinity bow with Power 5 and Flame",
+            "Very fast, and can double jump",
+            "Much less fall damage while wearing your boots",
+            "Your arrows get stronger along with the mobs");
+    }
+
+    @Override
+    public List<String> cons() {
+        return List.of(
+            "8 hearts");
     }
 }

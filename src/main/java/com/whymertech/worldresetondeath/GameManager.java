@@ -16,6 +16,7 @@ import com.whymertech.worldresetondeath.roles.DrownedRole;
 import com.whymertech.worldresetondeath.roles.EnchanterRole;
 import com.whymertech.worldresetondeath.roles.FarmerRole;
 import com.whymertech.worldresetondeath.roles.FisherManRole;
+import com.whymertech.worldresetondeath.roles.GenericRole;
 import com.whymertech.worldresetondeath.roles.MinerRole;
 import com.whymertech.worldresetondeath.roles.Role;
 import com.whymertech.worldresetondeath.roles.RogueRole;
@@ -298,6 +299,7 @@ public class GameManager {
 
         player.setInvulnerable(true);
         removeAllPotionEffects(player);
+        GenericRole.removeAbilities(player); // Their role is already forgotten if the run just ended
 
         Iterator<Advancement> advancements = Bukkit.getServer().advancementIterator();
         while (advancements.hasNext()) {

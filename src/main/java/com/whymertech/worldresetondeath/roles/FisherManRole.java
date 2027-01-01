@@ -1,5 +1,10 @@
 package com.whymertech.worldresetondeath.roles;
 
+import org.bukkit.event.vehicle.VehicleUpdateEvent;
+import org.bukkit.plugin.Plugin;
+import org.bukkit.entity.Boat;
+import org.bukkit.GameMode;
+import java.util.Set;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.JoinConfiguration;
 import net.kyori.adventure.text.format.NamedTextColor;
@@ -25,7 +30,9 @@ import org.bukkit.Bukkit;
 import org.bukkit.Location;
 
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.UUID;
 import java.util.Map;
 import java.util.concurrent.ThreadLocalRandom;
 
@@ -63,6 +70,21 @@ public class FisherManRole extends GenericRole implements Listener {
         new Drop(1, Material.COW_SPAWN_EGG, 1),
         new Drop(1, Material.ANCIENT_DEBRIS, 16)
     );
+
+    private static final String FAR_FROM_WATER = "far_from_water";
+    private static final double FAR_FROM_WATER_SLOWDOWN = -0.15;
+    private static final int WATER_RADIUS = 8;
+    private static final Set<Material> WATER = Set.of(Material.WATER, Material.BUBBLE_COLUMN, Material.KELP,
+        Material.KELP_PLANT, Material.SEAGRASS, Material.TALL_SEAGRASS);
+
+    /** In blocks per tick. Boats normally reach 0.4. */
+    private static final double TOP_ROWING_SPEED = 0.75;
+    private static final double FIRST_ROWING_SPEED = 0.3;
+    private static final double ROWING_ACCELERATION = 0.05;
+    private static final double GLIDE_FRICTION = 0.9;
+
+    /** How fast each boat rowed by a Fisherman is being pushed right now. */
+    private final Map<UUID, Double> boatSpeeds = new HashMap<>();
 
     public double health = 20.0;
     public int speedLevel = 1;
@@ -129,7 +151,6 @@ public class FisherManRole extends GenericRole implements Listener {
         giveBasePickaxe();
         giveBaseShovel();
         super.player.getInventory().addItem(fishingRod, boat);
-        super.player.sendMessage(Component.text("Use /fishing to see your drop rates.", NamedTextColor.AQUA));
     }
 
     /** Picks what a catch gives, or null to keep the normal loot. */
@@ -241,5 +262,86 @@ public class FisherManRole extends GenericRole implements Listener {
             default:
                 return false;
         }
+    }
+
+    @Override
+    public boolean canEat(Material food) {
+        return isFish(food);
+    }
+
+    /** Starts checking once a second whether each Fisherman is near water. */
+    public void startWaterChecks(Plugin plugin) {
+        Bukkit.getScheduler().runTaskTimer(plugin, () -> {
+            for (Player player : Bukkit.getOnlinePlayers()) {
+                if (!(gameManager.getRole(player) instanceof FisherManRole)) continue;
+                if (player.getGameMode() != GameMode.SURVIVAL || !GameManager.isGameWorld(player.getWorld())) continue;
+
+                setSpeedBonus(player, FAR_FROM_WATER, isNearWater(player.getLocation()) ? 0 : FAR_FROM_WATER_SLOWDOWN);
+            }
+        }, 20, 20);
+    }
+
+    /**
+     * Pushes the boat of a Fisherman who is rowing forward. It has to happen in this event, and on every tick: the
+     * server clears the boat's speed earlier in each tick, and would tell the player's game to stop the boat.
+     */
+    @EventHandler
+    public void onBoatUpdate(VehicleUpdateEvent event) {
+        if (!(event.getVehicle() instanceof Boat boat)) return;
+
+        double speed = nextSpeed(boat, boatSpeeds.getOrDefault(boat.getUniqueId(), 0.0));
+        if (speed < 0.1) {
+            boatSpeeds.remove(boat.getUniqueId());
+            return;
+        }
+        boatSpeeds.put(boat.getUniqueId(), speed);
+
+        Location heading = boat.getLocation();
+        heading.setPitch(0);
+        boat.setVelocity(heading.getDirection().multiply(speed));
+    }
+
+    /** Speeds up while rowing forward, glides after letting go, and is 0 if this boat shouldn't be pushed. */
+    private double nextSpeed(Boat boat, double speed) {
+        if (boat.getPassengers().isEmpty() || !(boat.getPassengers().getFirst() instanceof Player player)) return 0;
+        if (!(gameManager.getRole(player) instanceof FisherManRole)) return 0;
+        if (boat.getStatus() != Boat.Status.IN_WATER || player.getCurrentInput().isBackward()) return 0;
+
+        if (player.getCurrentInput().isForward()) {
+            return Math.min(TOP_ROWING_SPEED, Math.max(speed, FIRST_ROWING_SPEED) + ROWING_ACCELERATION);
+        }
+        return speed * GLIDE_FRICTION;
+    }
+
+    private static boolean isNearWater(Location location) {
+        World world = location.getWorld();
+        int centerX = location.getBlockX();
+        int centerY = location.getBlockY();
+        int centerZ = location.getBlockZ();
+
+        for (int x = centerX - WATER_RADIUS; x <= centerX + WATER_RADIUS; x++) {
+            for (int z = centerZ - WATER_RADIUS; z <= centerZ + WATER_RADIUS; z++) {
+                if (!world.isChunkLoaded(x >> 4, z >> 4)) continue;
+                for (int y = centerY - 4; y <= centerY + 2; y++) {
+                    if (WATER.contains(world.getBlockAt(x, y, z).getType())) return true;
+                }
+            }
+        }
+        return false;
+    }
+
+    @Override
+    public List<String> pros() {
+        return List.of(
+            "Can fish up rare items: use /fishing to see the odds",
+            "Fish are extra filling",
+            "Rows boats much faster");
+    }
+
+    @Override
+    public List<String> cons() {
+        return List.of(
+            "Can only eat fish",
+            "Slower when there's no water within 8 blocks");
     }
 }

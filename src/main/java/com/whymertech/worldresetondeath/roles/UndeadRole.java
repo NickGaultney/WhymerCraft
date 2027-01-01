@@ -1,5 +1,6 @@
 package com.whymertech.worldresetondeath.roles;
 
+import java.util.List;
 import org.bukkit.Material;
 import org.bukkit.World;
 import org.bukkit.entity.Enemy;
@@ -169,5 +170,19 @@ public class UndeadRole extends GenericRole implements Listener {
     @Override
     public Material favoriteFood() {
         return Material.NETHER_WART;
+    }
+
+    @Override
+    public List<String> pros() {
+        return List.of(
+            "Hostile mobs ignore you until you attack something",
+            "Rotten flesh is a good meal, with no hunger effect");
+    }
+
+    @Override
+    public List<String> cons() {
+        return List.of(
+            "Burns in daylight",
+            "Any other food makes you hungrier");
     }
 }

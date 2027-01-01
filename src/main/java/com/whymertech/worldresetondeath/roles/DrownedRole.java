@@ -1,5 +1,6 @@
 package com.whymertech.worldresetondeath.roles;
 
+import java.util.List;
 import org.bukkit.Material;
 import org.bukkit.World;
 import org.bukkit.enchantments.Enchantment;
@@ -111,5 +112,13 @@ public class DrownedRole extends GenericRole {
         addBreathingEffect();
         addDolphinsGraceEffect();
         addNightVision();
+    }
+
+    @Override
+    public List<String> pros() {
+        return List.of(
+            "Breathes underwater and swims fast",
+            "Permanent night vision",
+            "Starts with a trident that returns to you");
     }
 }

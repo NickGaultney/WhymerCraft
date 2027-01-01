@@ -1,5 +1,6 @@
 package com.whymertech.worldresetondeath.roles;
 
+import java.util.List;
 import org.bukkit.Material;
 import org.bukkit.World;
 import org.bukkit.enchantments.Enchantment;
@@ -83,5 +84,13 @@ public class AdventurerRole extends GenericRole {
 
     public void addEffects() {
         super.addSpeedEffect(speedLevel);
+    }
+
+    @Override
+    public List<String> pros() {
+        return List.of(
+            "12 hearts",
+            "Fast, and can double jump",
+            "Starts with a diamond sword, shield, bow and arrows");
     }
 }

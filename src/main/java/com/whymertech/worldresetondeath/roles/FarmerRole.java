@@ -1,5 +1,7 @@
 package com.whymertech.worldresetondeath.roles;
 
+import java.util.List;
+import org.bukkit.event.player.PlayerMoveEvent;
 import org.bukkit.Material;
 import org.bukkit.NamespacedKey;
 import org.bukkit.World;
@@ -21,6 +23,8 @@ import org.bukkit.Bukkit;
 import org.bukkit.Location;
 
 public class FarmerRole extends GenericRole implements Listener {
+
+    private static final String TILLED_SOIL = "tilled_soil";
 
     public FarmerRole(Player player) {
         super(player);
@@ -48,7 +52,6 @@ public class FarmerRole extends GenericRole implements Listener {
 
     @Override
     public void resetPlayer() {
-        
     }
 
     @Override
@@ -203,5 +206,24 @@ public class FarmerRole extends GenericRole implements Listener {
             default:
                 return false;
         }
+    }
+
+    @EventHandler
+    public void onPlayerMove(PlayerMoveEvent event) {
+        Player player = event.getPlayer();
+        // Jumping keeps whatever speed the player had on the ground
+        if (!player.isOnGround() || !(gameManager.getRole(player) instanceof FarmerRole)) return;
+
+        // Tilled soil is slightly lower than a full block, so look just below the player's feet
+        boolean onTilledSoil = event.getTo().clone().subtract(0, 0.1, 0).getBlock().getType() == Material.FARMLAND;
+        setSpeedBonus(player, TILLED_SOIL, onTilledSoil ? 1 : 0);
+    }
+
+    @Override
+    public List<String> pros() {
+        return List.of(
+            "Starts with nearly every crop, plus a hoe that hits hard",
+            "Double speed on tilled soil",
+            "Right-click players with their favorite food to make both your potion effects last longer");
     }
 }

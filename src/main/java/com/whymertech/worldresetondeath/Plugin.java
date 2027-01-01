@@ -74,10 +74,13 @@ public class Plugin extends JavaPlugin implements Listener
         getServer().getPluginManager().registerEvents(new LobbyItemListener(), this);
         getServer().getPluginManager().registerEvents(new MobDamageListener(gameManager), this);
         getServer().getPluginManager().registerEvents(new CraftingListener(this), this);
+        getServer().getPluginManager().registerEvents(new FoodListener(gameManager), this);
 
         getServer().getPluginManager().registerEvents(objectiveManager, this);
         getServer().getPluginManager().registerEvents(new UndeadRole(gameManager), this);      
-        getServer().getPluginManager().registerEvents(new FisherManRole(gameManager), this); 
+        FisherManRole fisherman = new FisherManRole(gameManager);
+        getServer().getPluginManager().registerEvents(fisherman, this);
+        fisherman.startWaterChecks(this);
         getServer().getPluginManager().registerEvents(new FarmerRole(gameManager), this);
         getServer().getPluginManager().registerEvents(new MinerRole(gameManager), this);
         getServer().getPluginManager().registerEvents(new BlackSmithRole(gameManager), this);

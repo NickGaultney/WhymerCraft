@@ -1,5 +1,11 @@
 package com.whymertech.worldresetondeath.roles;
 
+import java.util.List;
+import org.bukkit.event.world.GenericGameEvent;
+import org.bukkit.event.entity.EntityDamageEvent;
+import org.bukkit.event.EventPriority;
+import org.bukkit.Sound;
+import org.bukkit.GameEvent;
 import org.bukkit.Bukkit;
 import org.bukkit.Location;
 import org.bukkit.Material;
@@ -116,6 +122,7 @@ public class RogueRole extends GenericRole implements Listener {
 
     public void addEffects() {
         super.addSpeedEffect(speedLevel);
+        player.setSilent(true); // Nobody hears their footsteps
     }
 
     @Override
@@ -134,5 +141,38 @@ public class RogueRole extends GenericRole implements Listener {
                 event.setDamage(event.getDamage() * gameManager.mobMultiplier);
             }
         }
+    }
+
+    /** Keeps sculk sensors and wardens from noticing their footsteps. */
+    @EventHandler
+    public void onStep(GenericGameEvent event) {
+        if (event.getEvent() != GameEvent.STEP && event.getEvent() != GameEvent.HIT_GROUND) return;
+        if (event.getEntity() instanceof Player player && gameManager.getRole(player) instanceof RogueRole) {
+            event.setCancelled(true);
+        }
+    }
+
+    /** Being silent would also hide the sound of getting hurt, so play that one separately. */
+    @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
+    public void onHurt(EntityDamageEvent event) {
+        if (event.getFinalDamage() > 0 && event.getEntity() instanceof Player player && gameManager.getRole(player) instanceof RogueRole) {
+            player.getWorld().playSound(player.getLocation(), Sound.ENTITY_PLAYER_HURT, 1.0f, 1.0f);
+        }
+    }
+
+    @Override
+    public List<String> pros() {
+        return List.of(
+            "A dagger that hits extremely hard, but swings slowly",
+            "Very fast, and can double jump",
+            "Silent footsteps, which sculk sensors and wardens can't hear",
+            "Much less fall damage while wearing your boots",
+            "Your hits get stronger along with the mobs");
+    }
+
+    @Override
+    public List<String> cons() {
+        return List.of(
+            "7 hearts");
     }
 }

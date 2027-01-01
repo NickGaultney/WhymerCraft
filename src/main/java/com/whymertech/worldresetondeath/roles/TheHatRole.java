@@ -1,5 +1,6 @@
 package com.whymertech.worldresetondeath.roles;
 
+import java.util.List;
 import org.bukkit.Material;
 import org.bukkit.World;
 import org.bukkit.block.structure.Mirror;
@@ -145,4 +146,16 @@ public class TheHatRole extends GenericRole implements Listener {
         }
     }
 
+    @Override
+    public List<String> pros() {
+        return List.of(
+            "Flies, with an elytra and endless rockets",
+            "They're in a chest on a second island near your first one");
+    }
+
+    @Override
+    public List<String> cons() {
+        return List.of(
+            "Starts on a sky island with no gear");
+    }
 }

@@ -1,5 +1,11 @@
 package com.whymertech.worldresetondeath.roles;
 
+import org.bukkit.inventory.EquipmentSlotGroup;
+import org.bukkit.NamespacedKey;
+import net.kyori.adventure.text.format.TextDecoration;
+import net.kyori.adventure.text.format.NamedTextColor;
+import net.kyori.adventure.text.Component;
+import java.util.List;
 import org.bukkit.Location;
 import org.bukkit.Material;
 import org.bukkit.attribute.Attribute;
@@ -172,5 +178,57 @@ public class GenericRole implements Role {
 
     public void addEffects() {
         
+    }
+
+    @Override
+    public List<String> pros() {
+        return List.of();
+    }
+
+    @Override
+    public List<String> cons() {
+        return List.of();
+    }
+
+    /** Tells the player what their role does. */
+    public static void describe(Role role, Player player) {
+        player.sendMessage(Component.text("Your role: " + role.name(), NamedTextColor.GOLD, TextDecoration.BOLD));
+        role.pros().forEach(pro -> player.sendMessage(Component.text(" + " + pro, NamedTextColor.GREEN)));
+        role.cons().forEach(con -> player.sendMessage(Component.text(" - " + con, NamedTextColor.RED)));
+    }
+
+    /** Undoes everything roles change that isn't an item, a potion effect or max health. */
+    public static void removeAbilities(Player player) {
+        player.setSilent(false);
+
+        AttributeInstance speed = player.getAttribute(Attribute.MOVEMENT_SPEED);
+        for (AttributeModifier modifier : speed.getModifiers()) {
+            if (modifier.getKey().getNamespace().equals("worldresetondeath")) {
+                speed.removeModifier(modifier);
+            }
+        }
+    }
+
+    /**
+     * Makes a player faster or slower on top of their other effects.
+     *
+     * @param name  what the change is for, so that each one is only applied once
+     * @param bonus 1 for double speed, negative to slow down, 0 to remove the change
+     */
+    protected static void setSpeedBonus(Player player, String name, double bonus) {
+        AttributeInstance speed = player.getAttribute(Attribute.MOVEMENT_SPEED);
+        if (speed == null) return;
+
+        NamespacedKey key = new NamespacedKey("worldresetondeath", name);
+        AttributeModifier current = speed.getModifier(key);
+        if ((current == null ? 0 : current.getAmount()) == bonus) return;
+
+        if (current != null) {
+            speed.removeModifier(key);
+        }
+        if (bonus != 0) {
+            // Transient, so it's never saved with the player
+            speed.addTransientModifier(new AttributeModifier(key, bonus, AttributeModifier.Operation.MULTIPLY_SCALAR_1, EquipmentSlotGroup.ANY));
+        }
     }
 }
