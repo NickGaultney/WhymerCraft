@@ -240,6 +240,16 @@ public class GameManager {
         return gameLog.getBoolean("revive", true);
     }
 
+    /** Whether mobs get more dangerous as a run goes on. */
+    public boolean isScalingEnabled() {
+        return gameLog.getBoolean("scaling", true);
+    }
+
+    public void setScalingEnabled(boolean enabled) {
+        gameLog.set("scaling", enabled);
+        saveGameLog();
+    }
+
     /** How many players have entered the current run, including any who are offline now. */
     public int countJoinedPlayers() {
         var players = gameLog.getConfigurationSection(gamePath("players"));

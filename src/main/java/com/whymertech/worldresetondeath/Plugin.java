@@ -14,6 +14,7 @@ import com.whymertech.worldresetondeath.commands.NextSeedCommand;
 import com.whymertech.worldresetondeath.commands.ResetPlayerCommand;
 import com.whymertech.worldresetondeath.commands.ReviveCommand;
 import com.whymertech.worldresetondeath.commands.RoleCommand;
+import com.whymertech.worldresetondeath.commands.ScalingCommand;
 import com.whymertech.worldresetondeath.commands.SpawnCommand;
 import com.whymertech.worldresetondeath.commands.AddSeedCommand;
 import com.whymertech.worldresetondeath.commands.GiveLobbyItemCommand;
@@ -88,6 +89,10 @@ public class Plugin extends JavaPlugin implements Listener
         getServer().getPluginManager().registerEvents(new RogueRole(gameManager), this);
         getServer().getPluginManager().registerEvents(new TheHatRole(gameManager), this);
 
+        DifficultyScaler scaler = new DifficultyScaler(gameManager);
+        getServer().getPluginManager().registerEvents(scaler, this);
+        scaler.start(this);
+
         getCommand("kys").setExecutor(new KysCommand(this, gameManager)); // Registering the kys command
         getCommand("join").setExecutor(new JoinCommand(this, gameManager)); // Registering the join command
         getCommand("lobby").setExecutor(new LobbyCommand(this, gameManager)); // Registering the lobby command
@@ -98,6 +103,7 @@ public class Plugin extends JavaPlugin implements Listener
         getCommand("nextseed").setExecutor(new NextSeedCommand(seedManager));
         getCommand("nextseed").setTabCompleter(new NextSeedCommand(seedManager));
         getCommand("revive").setExecutor(new ReviveCommand(gameManager));
+        getCommand("scaling").setExecutor(new ScalingCommand(gameManager, scaler));
         getCommand("fishing").setExecutor(new FishingCommand());
         getCommand("spawn").setExecutor(new SpawnCommand(this, gameManager));
         getCommand("games").setExecutor(new GamesCommand(gameManager));
