@@ -517,6 +517,28 @@ public class GameManager {
         }
     }
 
+    /** The names of everyone who's dead in this run. */
+    public List<String> getDeadPlayerNames() {
+        return deadPlayers.stream().map(uuid -> gameLog.getString(playerPath(uuid, "name"), uuid.toString())).toList();
+    }
+
+    /** The dead player with this name, even if they're offline, or null if nobody with that name is dead. */
+    public UUID getDeadPlayer(String name) {
+        return deadPlayers.stream().filter(uuid -> name.equalsIgnoreCase(gameLog.getString(playerPath(uuid, "name")))).findFirst().orElse(null);
+    }
+
+    /** Remembers which zombie belongs to the latest death, because one from before may still be around. */
+    public void setZombie(UUID player, UUID zombie) {
+        gameLog.set(playerPath(player, "zombie"), zombie.toString());
+        saveGameLog();
+    }
+
+    /** Whether curing or killing this zombie still matters to this player. */
+    public boolean isTheirZombie(UUID player, UUID zombie) {
+        String current = gameLog.getString(playerPath(player, "zombie"));
+        return isDead(player) && (current == null || current.equals(zombie.toString()));
+    }
+
     public void reviveEveryone() {
         for (UUID uuid : List.copyOf(deadPlayers)) {
             revivePlayer(uuid, getGameSpawnLocation());
