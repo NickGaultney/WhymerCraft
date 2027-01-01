@@ -1,5 +1,7 @@
 package com.whymertech.worldresetondeath.roles;
 
+import java.util.concurrent.ThreadLocalRandom;
+import org.bukkit.event.player.PlayerExpChangeEvent;
 import java.util.List;
 
 import io.papermc.paper.datacomponent.DataComponentTypes;
@@ -26,13 +28,13 @@ import com.whymertech.worldresetondeath.GameManager;
 import org.bukkit.Bukkit;
 import org.bukkit.Location;
 
-/** Has no special trick, and instead does everything about 1.5 times as well as a normal player. */
+/** Has no special trick, and instead does everything about 1.25 times as well as a normal player. */
 public class AdventurerRole extends GenericRole implements Listener {
 
-    private static final double BETTER = 1.5;
+    private static final double BETTER = 1.25;
 
     public double health = 20.0 * BETTER;
-    public int speedLevel = 1;
+    public int speedLevel = 0;
 
     public AdventurerRole(GameManager gameManager) {
         super(gameManager);
@@ -117,7 +119,7 @@ public class AdventurerRole extends GenericRole implements Listener {
     }
 
     public void giveItems() {
-        ItemStack sword = new ItemStack(Material.DIAMOND_SWORD);
+        ItemStack sword = new ItemStack(Material.IRON_SWORD);
         ItemStack shield = new ItemStack(Material.SHIELD);
         ItemStack bow = new ItemStack(Material.BOW);
         ItemStack arrows = new ItemStack(Material.ARROW, 64);
@@ -139,9 +141,12 @@ public class AdventurerRole extends GenericRole implements Listener {
         super.player.getInventory().addItem(sword, shield, bow, arrows);
     }
 
-    @Override
-    public boolean canDoubleJump() {
-        return true;
+    /** Odd amounts are rounded up or down at random, because most of it comes one point at a time. */
+    @EventHandler
+    public void onExperience(PlayerExpChangeEvent event) {
+        if (event.getAmount() > 0 && isAdventurer(event.getPlayer())) {
+            event.setAmount((event.getAmount() + ThreadLocalRandom.current().nextInt(2)) / 2);
+        }
     }
 
     @Override
@@ -155,18 +160,24 @@ public class AdventurerRole extends GenericRole implements Listener {
 
     @Override
     public List<String> summary() {
-        return List.of("+ 1.5x better at everything", "+ 15 hearts", "+ Fast, with a double jump");
+        return List.of("+ 1.25x better at everything", "+ 12.5 hearts", "+ A bit faster", "- Half the experience");
     }
 
     @Override
     public List<String> pros() {
         return List.of(
-            "Does nearly everything about 1.5x as well as a normal player",
-            "15 hearts, and heals 1.5x as much when not hungry",
-            "1.5x damage with any weapon, and mines 1.5x as fast",
-            "Gets hungry slower, and gets 1.5x the saturation from food",
+            "Does nearly everything about 1.25x as well as a normal player",
+            "12.5 hearts, and heals 1.25x as much when not hungry",
+            "1.25x damage with any weapon, and mines 1.25x as fast",
+            "Gets hungry slower, and gets 1.25x the saturation from food",
             "Holds their breath longer, and can fall a bit further safely",
-            "Fast, and can double jump",
-            "Starts with a diamond sword, shield, bow and arrows");
+            "A bit faster than normal",
+            "Starts with an iron sword, shield, bow and arrows");
+    }
+
+    @Override
+    public List<String> cons() {
+        return List.of(
+            "Gets half as much experience");
     }
 }

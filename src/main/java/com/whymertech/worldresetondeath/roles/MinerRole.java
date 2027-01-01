@@ -1,5 +1,7 @@
 package com.whymertech.worldresetondeath.roles;
 
+import net.kyori.adventure.text.format.NamedTextColor;
+import net.kyori.adventure.text.Component;
 import com.destroystokyo.paper.event.player.PlayerStartSpectatingEntityEvent;
 import org.bukkit.plugin.Plugin;
 import org.bukkit.persistence.PersistentDataType;
@@ -64,7 +66,7 @@ public class MinerRole extends GenericRole implements Listener {
         Map.entry(Material.RAW_IRON, food(5, buff(PotionEffectType.RESISTANCE, 15, 1, 2))),
         Map.entry(Material.RAW_GOLD, food(6, buff(PotionEffectType.REGENERATION, 10, 1, 2))),
         Map.entry(Material.EMERALD, food(10, buff(PotionEffectType.ABSORPTION, 120, 2, 4))),
-        Map.entry(Material.DIAMOND, food(12, buff(PotionEffectType.STRENGTH, 60, 1, 3), buff(PotionEffectType.RESISTANCE, 60, 1, 3)))
+        Map.entry(Material.DIAMOND, food(12, buff(PotionEffectType.STRENGTH, 60, 1, 3), buff(PotionEffectType.RESISTANCE, 60, 1, 2)))
     );
     private static final int PICKAXE_EFFICIENCY = 4;
     private static final int ORES_PER_LEVEL = 3;
@@ -74,6 +76,7 @@ public class MinerRole extends GenericRole implements Listener {
 
     private static final int XRAY_TICKS = 300;
     private static final int RECAST_DELAY = 15;
+    private static final int XRAY_RECHARGE = 60 * 20;
     private static final int DESPAWN_DISTANCE = 128;
     /** Big enough that fast flying doesn't leave it behind. */
     private static final float CLICK_BOX_SIZE = 12;
@@ -257,7 +260,14 @@ public class MinerRole extends GenericRole implements Listener {
 
     private void startXray(Player player) {
         if (!gameManager.playerHasJoined(player) || player.getGameMode() != GameMode.SURVIVAL) return;
-        if (Bukkit.getCurrentTick() - lastXrayEnds.getOrDefault(player.getUniqueId(), -RECAST_DELAY) < RECAST_DELAY) return;
+        int sinceLast = Bukkit.getCurrentTick() - lastXrayEnds.getOrDefault(player.getUniqueId(), -XRAY_RECHARGE);
+        if (sinceLast < XRAY_RECHARGE) {
+            if (sinceLast >= RECAST_DELAY) { // They may still be holding the button from when they ended it
+                int seconds = (XRAY_RECHARGE - sinceLast + 19) / 20;
+                player.sendActionBar(Component.text("You can fly through walls again in " + seconds + (seconds == 1 ? " second" : " seconds"), NamedTextColor.YELLOW));
+            }
+            return;
+        }
 
         Plugin plugin = Bukkit.getPluginManager().getPlugin("worldresetondeath");
         Interaction clickBox = player.getWorld().spawn(clickBoxLocation(player), Interaction.class, box -> {
@@ -446,7 +456,7 @@ public class MinerRole extends GenericRole implements Listener {
         return List.of(
             "Efficiency 4, Fortune 3 pickaxe that hits hard",
             "Permanent night vision",
-            "Right-click the air with a diamond pickaxe to fly through walls for 15 seconds, and again to stop early",
+            "Right-click the air with a diamond pickaxe to fly through walls for 15 seconds, and again to stop early. It takes a minute to recharge",
             "Better ores fill more hunger, and most give a buff. When you're full, you can still eat them for the buff, and much faster",
             "Keep eating the same ore to make its buff last longer, up to 10 minutes. Every 3 also make most buffs stronger",
             "  Copper goes up to Haste 7, which makes your pickaxe as fast as Efficiency 7",

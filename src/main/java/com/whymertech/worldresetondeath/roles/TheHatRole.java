@@ -1,5 +1,8 @@
 package com.whymertech.worldresetondeath.roles;
 
+import org.bukkit.event.entity.EntityDamageEvent.DamageCause;
+import org.bukkit.event.entity.EntityDamageEvent;
+import org.bukkit.event.EventPriority;
 import java.util.List;
 import org.bukkit.Material;
 import org.bukkit.World;
@@ -33,7 +36,8 @@ import static com.whymertech.worldresetondeath.Utils.randInt;
 
 public class TheHatRole extends GenericRole implements Listener {
 
-    public double health = 20.0;
+    public double health = 16.0;
+    private static final int GROUNDED_TICKS = 100;
     public Location spawn;
     private static final double xOffset = 1.5;
     private static final double yOffset = 4;
@@ -59,6 +63,7 @@ public class TheHatRole extends GenericRole implements Listener {
 
     @Override
     public void preparePlayer() {
+        super.setMaxHealth(health);
         File skyblockFile = new File(plugin.getDataFolder(), "skyblock.nbt");
         World world = Bukkit.getWorld(GameManager.WORLD_NAME);
         Plugin plugin = (Plugin) Bukkit.getPluginManager().getPlugin("worldresetondeath");
@@ -167,21 +172,38 @@ public class TheHatRole extends GenericRole implements Listener {
         }
     }
 
+    @EventHandler(ignoreCancelled = true)
+    public void onFlyIntoWall(EntityDamageEvent event) {
+        if (event.getCause() == DamageCause.FLY_INTO_WALL && event.getEntity() instanceof Player player && gameManager.getRole(player) instanceof TheHatRole) {
+            event.setCancelled(true);
+        }
+    }
+
+    @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
+    public void onHurt(EntityDamageEvent event) {
+        if (event.getFinalDamage() > 0 && event.getEntity() instanceof Player player && gameManager.getRole(player) instanceof TheHatRole) {
+            player.setCooldown(Material.FIREWORK_ROCKET, GROUNDED_TICKS);
+        }
+    }
+
     @Override
     public List<String> summary() {
-        return List.of("+ Elytra, endless rockets", "- Sky island with no gear");
+        return List.of("+ Elytra, endless rockets", "+ Can fly into walls", "- 8 hearts", "- No rockets when just hurt", "- Sky island with no gear");
     }
 
     @Override
     public List<String> pros() {
         return List.of(
             "Flies, with an elytra and endless rockets",
-            "They're in a chest on a second island near your first one");
+            "They're in a chest on a second island near your first one",
+            "Flying into a wall doesn't hurt");
     }
 
     @Override
     public List<String> cons() {
         return List.of(
+            "8 hearts",
+            "Rockets don't work for 5 seconds after you get hurt",
             "Starts on a sky island with no gear");
     }
 }

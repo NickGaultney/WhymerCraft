@@ -58,7 +58,7 @@ public class AugmentsCommand implements CommandExecutor {
 
     private void sendToday(CommandSender receiver) {
         if (!gameManager.isWorldReady()) return;
-        if (gameManager.isActive(Handicap.CALM)) receiver.sendMessage(Handicap.CALM.title() + ": " + Handicap.CALM.description());
+        if (gameManager.isActive(Handicap.CALM)) receiver.sendMessage(gameManager.describe(Handicap.CALM));
         for (Augment augment : augments.getCurrent()) {
             receiver.sendMessage("Today: " + augment.title() + ". " + augments.describe(augment));
         }

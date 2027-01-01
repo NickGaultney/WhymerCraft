@@ -26,7 +26,7 @@ public class ScalingCommand implements CommandExecutor {
             sender.sendMessage("Difficulty scaling is " + (gameManager.isScalingEnabled() ? "on." : "off."));
             if (gameManager.isWorldReady()) {
                 sender.sendMessage("Nights passed: " + gameManager.nightsPassed() + ". " + scaler.describe());
-                if (gameManager.isActive(Handicap.CALM)) sender.sendMessage(Handicap.CALM.title() + ": " + Handicap.CALM.description());
+                if (gameManager.isActive(Handicap.CALM)) sender.sendMessage(gameManager.describe(Handicap.CALM));
             }
             return true;
         }
@@ -40,7 +40,7 @@ public class ScalingCommand implements CommandExecutor {
 
         gameManager.setScalingEnabled(enabled);
         Bukkit.broadcastMessage(enabled
-            ? "Difficulty scaling is now on. Mobs get more dangerous every 2 nights, and ambush you every few minutes."
+            ? "Difficulty scaling is now on. Mobs get more dangerous every 2 nights, and ambush you from dark places every few minutes, starting on day 2."
             : "Difficulty scaling is now off.");
         scaler.update();
         return true;

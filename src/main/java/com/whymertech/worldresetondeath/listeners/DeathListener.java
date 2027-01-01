@@ -37,6 +37,7 @@ import java.io.IOException;
 import java.util.HashSet;
 import java.util.Set;
 import java.util.UUID;
+import java.util.stream.Collectors;
 
 public class DeathListener implements Listener {
 
@@ -72,7 +73,9 @@ public class DeathListener implements Listener {
         if (!gameManager.isWorldReady()) return;
         boolean respawning = gameManager.isActive(Handicap.RESPAWN);
         if (wasRespawning && !respawning && lastGame == gameManager.getGameNumber()) {
-            Bukkit.broadcast(Component.text("Nobody respawns from now on. If you die, you're dead.", NamedTextColor.RED));
+            String others = Bukkit.getOnlinePlayers().stream().filter(gameManager::alwaysRespawns).map(Player::getName).collect(Collectors.joining(", "));
+            Bukkit.broadcast(Component.text((others.isEmpty() ? "Nobody respawns" : "Only " + others + " can still respawn")
+                + " from now on. If you die, you're dead.", NamedTextColor.RED));
         }
         wasRespawning = respawning;
         lastGame = gameManager.getGameNumber();
@@ -142,7 +145,7 @@ public class DeathListener implements Listener {
             return;
         }
 
-        if (gameManager.isActive(Handicap.RESPAWN)) {
+        if (gameManager.wouldRespawn(player)) {
             if (event.deathMessage() != null) Bukkit.broadcast(event.deathMessage());
             player.closeInventory();
             player.setGameMode(GameMode.SPECTATOR); // Nothing can hurt them until they're back

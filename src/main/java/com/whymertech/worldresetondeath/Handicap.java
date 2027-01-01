@@ -1,12 +1,13 @@
 package com.whymertech.worldresetondeath;
 
-/** Something that makes the first {@link #NIGHTS} nights of a run easier. They're chosen before the run starts. */
+/** Something that makes the first few nights of a run easier. They're chosen before the run starts. */
 public enum Handicap {
 
-    CALM("Calm start", "There are no augments or extra difficulty for the first 2 nights."),
-    RESPAWN("Respawning", "Anyone who dies in the first 2 nights respawns with their items.");
+    CALM("Calm start", "There are no augments or extra difficulty for the %s."),
+    RESPAWN("Respawning", "Anyone who dies in the %s respawns with their items.");
 
-    public static final int NIGHTS = 2;
+    public static final int DEFAULT_NIGHTS = 2;
+    public static final int MOST_NIGHTS = 100;
 
     private final String title;
     private final String description;
@@ -20,8 +21,8 @@ public enum Handicap {
         return title;
     }
 
-    public String description() {
-        return description;
+    public String description(int nights) {
+        return String.format(description, nights == 1 ? "first night" : "first " + nights + " nights");
     }
 
     /** What it's called in commands and in the game log. */

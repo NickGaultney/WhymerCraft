@@ -1,5 +1,12 @@
 package com.whymertech.worldresetondeath.roles;
 
+import org.bukkit.inventory.EquipmentSlotGroup;
+import org.bukkit.inventory.EquipmentSlot;
+import org.bukkit.attribute.AttributeModifier;
+import org.bukkit.attribute.Attribute;
+import org.bukkit.NamespacedKey;
+import org.bukkit.Keyed;
+import com.whymertech.worldresetondeath.recipes.BlackSmithRecipes;
 import java.util.List;
 import org.bukkit.Material;
 import org.bukkit.World;
@@ -25,6 +32,8 @@ import org.bukkit.Bukkit;
 import org.bukkit.Location;
 
 public class BlackSmithRole extends GenericRole implements Listener{
+
+    private static final double MACE_BONUS = 8;
 
     public double health = 30.0;
     private HashMap<Material, Material> upgradeableMaterials = new HashMap<>();
@@ -96,6 +105,13 @@ public class BlackSmithRole extends GenericRole implements Listener{
         ItemStack mace = new ItemStack(Material.MACE);
         ItemStack smithing = new ItemStack(Material.SMITHING_TABLE);
 
+        // The normal damage and speed have to be added again, because the extra damage would replace them
+        mace.editMeta(meta -> {
+            Material.MACE.getDefaultAttributeModifiers(EquipmentSlot.HAND).forEach(meta::addAttributeModifier);
+            meta.addAttributeModifier(Attribute.ATTACK_DAMAGE, new AttributeModifier(new NamespacedKey("worldresetondeath", "heavy_mace"),
+                MACE_BONUS, AttributeModifier.Operation.ADD_NUMBER, EquipmentSlotGroup.MAINHAND));
+        });
+
         super.enchantItem(Enchantment.FIRE_PROTECTION, 5, helmet);
         super.enchantItem(Enchantment.UNBREAKING, 255, helmet);
 
@@ -144,15 +160,15 @@ public class BlackSmithRole extends GenericRole implements Listener{
     public void onPrepareSmithing(PrepareSmithingEvent event) {
         // Check if a player is interacting with the Smithing Table
         if (!(event.getView().getPlayer() instanceof Player player)) return;
-        Role playerRole = gameManager.getRole(player);
+        if (!(gameManager.getRole(player) instanceof BlackSmithRole)) {
+            // Only they can do without a template
+            if (event.getInventory().getRecipe() instanceof Keyed recipe && BlackSmithRecipes.needsBlacksmith(recipe.getKey())) event.setResult(null);
+            return;
+        }
 
-        if (playerRole == null || !(playerRole instanceof BlackSmithRole)) return;
-
-        
+        // If using a smithing template, proceed with vanilla functionality
         ItemStack template = event.getInventory().getItem(0);
-        // If using a smithing template, proceed with vanilla functionality 
-        if (template != null) return;
-
+        if (template != null && !template.isEmpty()) return;
 
         // Get the input items from the Smithing Table slots
         ItemStack baseItem = event.getInventory().getItem(1);
@@ -165,7 +181,6 @@ public class BlackSmithRole extends GenericRole implements Listener{
             // Create the upgraded item (e.g., Diamond Armor)
             ItemStack upgradedItem = getUpgradedItem(baseItem);
 
-            event.getInventory().setItem(0, new ItemStack(Material.NETHERITE_UPGRADE_SMITHING_TEMPLATE));
             // Set the result of the Smithing Table to the upgraded item
             event.setResult(upgradedItem);
         }
@@ -248,7 +263,7 @@ public class BlackSmithRole extends GenericRole implements Listener{
     @Override
     public List<String> pros() {
         return List.of(
-            "15 hearts, and starts with a mace and 3 anvils",
+            "15 hearts, and starts with a mace that does 8 more damage and 3 anvils",
             "Anvils cost no levels",
             "Turns iron gear into diamond at a smithing table, with one diamond and no template");
     }

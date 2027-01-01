@@ -41,9 +41,9 @@ public class ArcherShots implements Listener {
      * @param cooldown in ticks, before the bow can be drawn again
      */
     public enum Mode {
-        SINGLE("Single Shot", 0.4, 3),
-        VOLLEY("Volley", 1, 50),
-        SPREAD("Spread Shot", 0.7, 40),
+        SINGLE("Single Shot", 0.25, 3),
+        VOLLEY("Volley", 1, 100),
+        SPREAD("Spread Shot", 0.7, 100),
         CROSSBOW("Crossbow Shot", 2.7, 100); // Its arrow also flies 1.5x faster, which makes it hit 4x harder in total
 
         private final String title;
@@ -62,6 +62,8 @@ public class ArcherShots implements Listener {
     private static final int VOLLEY_INTERVAL = 3;
     private static final int SPREAD_ARROWS = 7;
     private static final double SPREAD_ANGLE = 6; // Between two arrows, in degrees
+    private static final double LONG_SHOT_DISTANCE = 25;
+    private static final double LONG_SHOT_DAMAGE = 1.25;
     private static final double CROSSBOW_SPEED = 1.5;
     private static final double CROSSBOW_KNOCKBACK = 1.2;
 
@@ -206,7 +208,10 @@ public class ArcherShots implements Listener {
         Mode mode = modeOf(arrow);
         if (mode == null) return;
 
-        event.setDamage(event.getDamage() * mode.damage);
+        Location from = arrow.getOrigin();
+        Location to = event.getEntity().getLocation();
+        boolean isLongShot = from != null && from.getWorld() == to.getWorld() && from.distance(to) > LONG_SHOT_DISTANCE;
+        event.setDamage(event.getDamage() * mode.damage * (isLongShot ? LONG_SHOT_DAMAGE : 1));
         if (mode == Mode.CROSSBOW && event.getEntity() instanceof LivingEntity target) {
             Vector direction = arrow.getVelocity();
             // After the hit, because the normal knockback would replace it

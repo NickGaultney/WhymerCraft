@@ -19,7 +19,7 @@ import com.whymertech.worldresetondeath.challenges.Arenas;
 
 public class ArcherRole extends GenericRole implements Listener{
     public double health = 16.0;
-    public int speedLevel = 2;
+    public int speedLevel = 0;
 
     public ArcherRole(GameManager gameManager) {
         super(gameManager);
@@ -82,8 +82,8 @@ public class ArcherRole extends GenericRole implements Listener{
     }
 
     @Override
-    public boolean canDoubleJump() {
-        return true;
+    public double meleeDamage() {
+        return 0.5;
     }
 
     @Override
@@ -118,7 +118,7 @@ public class ArcherRole extends GenericRole implements Listener{
 
     @Override
     public List<String> summary() {
-        return List.of("+ A bow with 4 ways to shoot", "+ Fast, with a double jump", "- 8 hearts");
+        return List.of("+ A bow with 4 ways to shoot", "+ Long shots hit harder", "+ A bit faster", "- 8 hearts", "- Weak in melee");
     }
 
     @Override
@@ -126,10 +126,11 @@ public class ArcherRole extends GenericRole implements Listener{
         return List.of(
             "Infinity bow with Power 5 and Flame",
             "Press your swap hands key (F) with the bow to change how it shoots:",
-            "  Single Shot: very fast with no need to draw fully, but 40% damage",
+            "  Single Shot: very fast with no need to draw fully, but 25% damage",
             "  Volley: 5 arrows in a row. Spread Shot: 7 arrows at once",
             "  Crossbow Shot: hits 4x harder than normal with big knockback, but takes 5 seconds to reload",
-            "Very fast, and can double jump",
+            "Long Shot: arrows do 25% more damage to anything over 25 blocks from where you shot them",
+            "A bit faster than normal",
             "Much less fall damage while wearing your boots",
             "Your arrows get stronger along with the mobs");
     }
@@ -137,6 +138,8 @@ public class ArcherRole extends GenericRole implements Listener{
     @Override
     public List<String> cons() {
         return List.of(
-            "8 hearts");
+            "8 hearts",
+            "Hits 50% weaker in melee",
+            "Volley and Spread Shot take 5 seconds to reload");
     }
 }

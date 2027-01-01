@@ -1,5 +1,7 @@
 package com.whymertech.worldresetondeath.roles;
 
+import org.bukkit.entity.Enemy;
+import org.bukkit.event.entity.EntityDeathEvent;
 import java.util.Comparator;
 import java.util.List;
 
@@ -25,6 +27,7 @@ public class BloodMedicRole extends GenericRole implements Listener {
     private static final String HEALING_ROD = "healing_rod";
     private static final String HEALING_ARMOR = "healing_armor";
     private static final double HEALS = 6;
+    private static final double KILL_HEALS = 2;
     private static final double COSTS = 4;
     private static final int COOLDOWN = 20;
 
@@ -101,6 +104,13 @@ public class BloodMedicRole extends GenericRole implements Listener {
         tell(patient, medic.getName() + " healed you", NamedTextColor.GREEN);
     }
 
+    @EventHandler(ignoreCancelled = true)
+    public void onKill(EntityDeathEvent event) {
+        Player killer = event.getEntity().getKiller();
+        if (killer == null || !(event.getEntity() instanceof Enemy) || !(gameManager.getRole(killer) instanceof BloodMedicRole) || killer.isDead()) return;
+        heal(killer, KILL_HEALS);
+    }
+
     private static boolean wearsHealingArmor(Player player) {
         for (ItemStack armor : player.getInventory().getArmorContents()) {
             if (!isRoleItem(armor, HEALING_ARMOR)) return false;
@@ -119,13 +129,14 @@ public class BloodMedicRole extends GenericRole implements Listener {
 
     @Override
     public List<String> summary() {
-        return List.of("+ Heals anyone, anywhere", "+ Enchanted armor", "- Each heal costs 2 hearts");
+        return List.of("+ Heals anyone, anywhere", "+ Kills give you 1 heart", "+ Enchanted armor", "- Each heal costs 2 hearts");
     }
 
     @Override
     public List<String> pros() {
         return List.of(
             "Right-click your healing rod to give 3 hearts to whoever is hurt the most, no matter how far away",
+            "Killing a monster gives you 1 heart",
             "Starts with a full set of enchanted healing armor");
     }
 

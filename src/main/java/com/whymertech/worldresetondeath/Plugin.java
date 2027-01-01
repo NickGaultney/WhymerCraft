@@ -1,5 +1,10 @@
 package com.whymertech.worldresetondeath;
 
+import com.whymertech.worldresetondeath.listeners.HandicapListener;
+import com.whymertech.worldresetondeath.roles.EnchanterRole;
+import com.whymertech.worldresetondeath.roles.DrownedRole;
+import com.whymertech.worldresetondeath.roles.TrapperAllies;
+import com.whymertech.worldresetondeath.listeners.MeleeDamageListener;
 import com.whymertech.worldresetondeath.listeners.*;
 import com.whymertech.worldresetondeath.recipes.BlackSmithRecipes;
 import com.whymertech.worldresetondeath.roles.AdventurerRole;
@@ -110,6 +115,8 @@ public class Plugin extends JavaPlugin implements Listener
         LobbyItemListener roleMenu = new LobbyItemListener(gameManager, unlocks);
         getServer().getPluginManager().registerEvents(roleMenu, this);
         getServer().getPluginManager().registerEvents(new MobDamageListener(gameManager), this);
+        getServer().getPluginManager().registerEvents(new HandicapListener(gameManager), this);
+        getServer().getPluginManager().registerEvents(new MeleeDamageListener(gameManager), this);
         getServer().getPluginManager().registerEvents(new CraftingListener(this), this);
         getServer().getPluginManager().registerEvents(new FoodListener(gameManager), this);
 
@@ -138,6 +145,12 @@ public class Plugin extends JavaPlugin implements Listener
         getServer().getPluginManager().registerEvents(new ScoutRole(gameManager), this);
         getServer().getPluginManager().registerEvents(new TrailBlazerRole(gameManager), this);
         getServer().getPluginManager().registerEvents(new TrapperRole(gameManager), this);
+        TrapperRole.addRecipe(this);
+        TrapperAllies allies = new TrapperAllies(gameManager);
+        getServer().getPluginManager().registerEvents(allies, this);
+        allies.start(this);
+        getServer().getPluginManager().registerEvents(new DrownedRole(gameManager), this);
+        getServer().getPluginManager().registerEvents(new EnchanterRole(gameManager), this);
         getServer().getPluginManager().registerEvents(new GluttonRole(gameManager), this);
         getServer().getPluginManager().registerEvents(new BuilderRole(gameManager), this);
         getServer().getPluginManager().registerEvents(new HomeTurf(gameManager), this);
@@ -149,7 +162,10 @@ public class Plugin extends JavaPlugin implements Listener
         DifficultyScaler scaler = new DifficultyScaler(gameManager, augments);
         getServer().getPluginManager().registerEvents(scaler, this);
         scaler.start(this);
-        new Ambushes(gameManager, scaler, augments).start(this);
+        new Ambushes(gameManager, augments).start(this);
+        LightView lightView = new LightView(gameManager);
+        lightView.start(this);
+        getCommand("light").setExecutor(lightView);
 
         Stages stages = new Stages(gameManager, augments);
         objectiveManager.setStages(stages);
