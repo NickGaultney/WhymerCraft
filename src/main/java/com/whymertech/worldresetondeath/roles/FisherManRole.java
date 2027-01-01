@@ -644,7 +644,7 @@ public class FisherManRole extends GenericRole implements Listener {
 
     @Override
     public List<String> summary() {
-        return List.of("+ Fishes up rare items", "+ Yanks players and mobs", "- Can only eat fish", "- Slow away from water");
+        return List.of("+ Rare catches: see /fishing", "+ Yanks players and mobs", "- Can only eat fish", "- Slow away from water");
     }
 
     @Override
