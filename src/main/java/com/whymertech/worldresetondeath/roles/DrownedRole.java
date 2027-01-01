@@ -115,6 +115,11 @@ public class DrownedRole extends GenericRole {
     }
 
     @Override
+    public List<String> summary() {
+        return List.of("+ Breathes underwater", "+ Sees in the dark", "+ Trident that returns");
+    }
+
+    @Override
     public List<String> pros() {
         return List.of(
             "Breathes underwater and swims fast",

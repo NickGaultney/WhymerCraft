@@ -14,7 +14,10 @@ commands:
     usage: /lobby
   role:
     description: Choose your role
-    usage: /role
+    usage: /role [role]
+  roleinfo:
+    description: Read everything about a role
+    usage: /roleinfo [role]
   addseed:
     description: Add seeds to the selection pool
     usage: /addseed <seed> <name>

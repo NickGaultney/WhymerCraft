@@ -79,6 +79,11 @@ public class BuilderRole extends GenericRole implements Listener {
     }
 
     @Override
+    public List<String> summary() {
+        return List.of("+ A wand that builds for you", "+ Blueprints to build again", "+ Safer near your builds", "- 8 hearts, weak in melee");
+    }
+
+    @Override
     public List<String> pros() {
         return List.of(
             "A wand that builds walls, rooms and more out of your own blocks",

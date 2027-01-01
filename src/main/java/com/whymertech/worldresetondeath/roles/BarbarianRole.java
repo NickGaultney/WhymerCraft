@@ -85,6 +85,11 @@ public class BarbarianRole extends GenericRole implements Listener {
     }
 
     @Override
+    public List<String> summary() {
+        return List.of("+ Hits harder when hurt", "+ Sword heals you", "- Weak at full health");
+    }
+
+    @Override
     public List<String> pros() {
         return List.of(
             "Hits harder the more health and hunger you're missing, up to 3x",

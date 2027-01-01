@@ -28,7 +28,10 @@ public interface Role {
         return false;
     }
 
-    /** What's good and bad about the role, for the description players get when they enter a run. */
+    /** The role in a few lines of at most 28 characters, because longer ones don't fit on small screens. They start with + or -. */
+    List<String> summary();
+
+    /** Everything that's good and bad about the role, for the book that explains it. */
     List<String> pros();
     List<String> cons();
 }

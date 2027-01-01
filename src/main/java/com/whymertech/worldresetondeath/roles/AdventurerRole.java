@@ -154,6 +154,11 @@ public class AdventurerRole extends GenericRole implements Listener {
     }
 
     @Override
+    public List<String> summary() {
+        return List.of("+ 1.5x better at everything", "+ 15 hearts", "+ Fast, with a double jump");
+    }
+
+    @Override
     public List<String> pros() {
         return List.of(
             "Does nearly everything about 1.5x as well as a normal player",

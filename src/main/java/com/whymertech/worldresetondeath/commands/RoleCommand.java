@@ -10,16 +10,19 @@ import org.bukkit.entity.Player;
 import com.whymertech.worldresetondeath.GameManager;
 import com.whymertech.worldresetondeath.challenges.Feat;
 import com.whymertech.worldresetondeath.challenges.Unlocks;
+import com.whymertech.worldresetondeath.listeners.LobbyItemListener;
 import com.whymertech.worldresetondeath.roles.Role;
 
 public class RoleCommand implements CommandExecutor {
 
     private final GameManager gameManager;
     private final Unlocks unlocks;
+    private final LobbyItemListener menu;
 
-    public RoleCommand(GameManager gameManager, Unlocks unlocks) {
+    public RoleCommand(GameManager gameManager, Unlocks unlocks, LobbyItemListener menu) {
         this.gameManager = gameManager;
         this.unlocks = unlocks;
+        this.menu = menu;
     }
 
     @Override
@@ -31,11 +34,6 @@ public class RoleCommand implements CommandExecutor {
 
         Player player = (Player) sender;
 
-        if (args.length < 1) {
-            player.sendMessage("Usage: /role <roleName>");
-            return true;
-        }
-
         String roleName = String.join("", args); // Some names have a space in them
         Role role;
 
@@ -43,9 +41,13 @@ public class RoleCommand implements CommandExecutor {
             player.sendMessage("You can't change your role in the middle of a run.");
             return true;
         }
+        if (roleName.isEmpty()) {
+            menu.openRoleSelectorMenu(player);
+            return true;
+        }
 
-        boolean random = roleName.equalsIgnoreCase("random");
-        if (random && gameManager.areUnlocksEnabled()) roleName = unlocks.roll(player);
+        boolean noRepeats = roleName.equalsIgnoreCase("randomNoRepeats");
+        if (noRepeats || roleName.equalsIgnoreCase("random")) roleName = unlocks.pickRandom(player, noRepeats);
 
         role = gameManager.getRoleFromName(player, roleName);
         if (role == null) {
@@ -53,7 +55,7 @@ public class RoleCommand implements CommandExecutor {
             return true;
         }
 
-        Feat locked = random ? null : unlocks.lockedBy(player, role.name());
+        Feat locked = unlocks.lockedBy(player, role.name());
         if (locked != null) {
             player.sendMessage(Component.text(locked.role() + " is locked. ", NamedTextColor.RED).append(Component.text(unlocks.isReady(player.getUniqueId(), locked)
                 ? "You've earned a fight for it, so use /challenge " + locked.role() + " during a run." : locked.description() + " to earn a fight for it.", NamedTextColor.GRAY)));

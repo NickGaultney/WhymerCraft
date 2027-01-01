@@ -203,6 +203,11 @@ public class MadScientistRole extends GenericRole implements Listener {
     }
 
     @Override
+    public List<String> summary() {
+        return List.of("+ Brews anywhere", "+ Needs no nether wart", "- No sprint without a potion");
+    }
+
+    @Override
     public List<String> pros() {
         return List.of(
             "Right-click your portable brewing stand to brew anywhere, with no blaze powder",

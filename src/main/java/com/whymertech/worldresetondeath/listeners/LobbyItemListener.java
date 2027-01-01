@@ -24,7 +24,6 @@ import com.whymertech.worldresetondeath.GameManager;
 import com.whymertech.worldresetondeath.Lore;
 import com.whymertech.worldresetondeath.challenges.Feat;
 import com.whymertech.worldresetondeath.challenges.Unlocks;
-import com.whymertech.worldresetondeath.roles.GenericRole;
 import com.whymertech.worldresetondeath.roles.Role;
 
 public class LobbyItemListener implements Listener {
@@ -61,8 +60,10 @@ public class LobbyItemListener implements Listener {
         new MenuRole(Material.PUMPKIN_PIE, ChatColor.GREEN, "Glutton"),
         new MenuRole(Material.BRICKS, ChatColor.BLUE, "Builder"));
     private static final MenuRole RANDOM = new MenuRole(Material.NETHER_STAR, ChatColor.LIGHT_PURPLE, "Random");
+    private static final MenuRole RANDOM_NO_REPEATS = new MenuRole(Material.END_CRYSTAL, ChatColor.LIGHT_PURPLE, "Random No Repeats");
 
     private static final int RANDOM_SLOT = 49;
+    private static final int RANDOM_NO_REPEATS_SLOT = 50;
 
     private static final String SELECTOR_TITLE = ChatColor.DARK_PURPLE + "Select Your Role";
     private static final String INFO_TITLE = ChatColor.DARK_PURPLE + "Role Info";
@@ -111,7 +112,8 @@ public class LobbyItemListener implements Listener {
         }
         menu.setItem(45, switchButton);
         if (title.equals(SELECTOR_TITLE)) {
-            menu.setItem(RANDOM_SLOT, createRandomItem());
+            menu.setItem(RANDOM_SLOT, createRandomItem(RANDOM, "Any of your unlocked roles"));
+            menu.setItem(RANDOM_NO_REPEATS_SLOT, createRandomItem(RANDOM_NO_REPEATS, "Any of your unlocked roles that nobody else has"));
         }
         player.openInventory(menu);
     }
@@ -124,17 +126,16 @@ public class LobbyItemListener implements Listener {
     /** The role that was clicked, or null if it was something else. */
     private static MenuRole roleAt(int slot) {
         if (slot == RANDOM_SLOT) return RANDOM;
+        if (slot == RANDOM_NO_REPEATS_SLOT) return RANDOM_NO_REPEATS;
         for (int i = 0; i < MENU_ROLES.size(); i++) {
             if (slotOf(i) == slot) return MENU_ROLES.get(i);
         }
         return null;
     }
 
-    private ItemStack createRandomItem() {
-        ItemStack item = createMenuItem(RANDOM.icon(), RANDOM.color() + RANDOM.name());
-        if (gameManager.areUnlocksEnabled()) {
-            item.editMeta(meta -> meta.setLore(Lore.wrap(ChatColor.GRAY, "", "You can get any role, even a locked one. Survive 3 nights with it and it's yours to keep.")));
-        }
+    private ItemStack createRandomItem(MenuRole random, String description) {
+        ItemStack item = createMenuItem(random.icon(), random.color() + random.name());
+        item.editMeta(meta -> meta.setLore(Lore.wrap(ChatColor.GRAY, "", description)));
         return item;
     }
 
@@ -148,8 +149,8 @@ public class LobbyItemListener implements Listener {
                 ? Lore.wrap(ChatColor.YELLOW, "", "Locked. Use /challenge " + locked.role() + " during a run and win the fight.")
                 : Lore.wrap(ChatColor.GRAY, "", "Locked. " + locked.description() + " (" + unlocks.getProgress(player.getUniqueId(), locked) + "/" + locked.goal() + "), then win a fight."));
         }
-        role.pros().forEach(pro -> lore.addAll(Lore.wrap(ChatColor.GREEN, "+ ", pro)));
-        role.cons().forEach(con -> lore.addAll(Lore.wrap(ChatColor.RED, "- ", con)));
+        role.summary().forEach(line -> lore.add((line.startsWith("-") ? ChatColor.RED : ChatColor.GREEN) + line));
+        lore.add(ChatColor.DARK_GRAY + "Right-click for details");
 
         ItemStack item = locked != null ? createMenuItem(Material.GRAY_STAINED_GLASS_PANE, ChatColor.DARK_GRAY + menuRole.name())
             : createMenuItem(menuRole.icon(), menuRole.color() + menuRole.name());
@@ -186,14 +187,17 @@ public class LobbyItemListener implements Listener {
             case LECTERN -> openRoleInfoMenu(player);
             case ENDER_PEARL -> openRoleSelectorMenu(player);
             default -> {
-                if (event.getView().getTitle().equals(INFO_TITLE)) {
+                if (event.getView().getTitle().equals(INFO_TITLE) || event.isRightClick()) {
                     // Only reading about it, so this doesn't pick the role
-                    if (clicked != null) GenericRole.describe(gameManager.getRoleFromName(player, clicked.name()), player, "");
+                    if (clicked != null && clicked != RANDOM && clicked != RANDOM_NO_REPEATS) {
+                        player.closeInventory();
+                        player.performCommand("roleinfo " + clicked.name());
+                    }
                     return;
                 }
                 if (clicked != null) {
                     player.performCommand("role " + clicked.name()); // Explains how to get it if it's locked
-                    if (clicked != RANDOM && unlocks.lockedBy(player, clicked.name()) != null) return;
+                    if (clicked != RANDOM && clicked != RANDOM_NO_REPEATS && unlocks.lockedBy(player, clicked.name()) != null) return;
                     player.performCommand("join");
                 }
                 player.closeInventory(); // Close the menu after selection

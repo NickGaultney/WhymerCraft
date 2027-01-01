@@ -252,6 +252,11 @@ public class RogueRole extends GenericRole implements Listener {
     }
 
     @Override
+    public List<String> summary() {
+        return List.of("+ Vanishes when crouching", "+ Very strong dagger", "+ Fast, with a double jump", "- 7 hearts");
+    }
+
+    @Override
     public List<String> pros() {
         return List.of(
             "A dagger that hits extremely hard, but swings slowly",

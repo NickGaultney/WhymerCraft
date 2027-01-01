@@ -168,6 +168,11 @@ public class TheHatRole extends GenericRole implements Listener {
     }
 
     @Override
+    public List<String> summary() {
+        return List.of("+ Elytra, endless rockets", "- Sky island with no gear");
+    }
+
+    @Override
     public List<String> pros() {
         return List.of(
             "Flies, with an elytra and endless rockets",

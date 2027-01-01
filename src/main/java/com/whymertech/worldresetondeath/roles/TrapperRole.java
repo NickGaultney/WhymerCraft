@@ -107,6 +107,11 @@ public class TrapperRole extends GenericRole implements Listener {
     }
 
     @Override
+    public List<String> summary() {
+        return List.of("+ Catches mobs in eggs", "+ Lets them out anywhere");
+    }
+
+    @Override
     public List<String> pros() {
         return List.of(
             "Starts with 10 traps. Throw one at any mob except a boss to catch it in an egg",

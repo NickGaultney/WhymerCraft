@@ -82,6 +82,11 @@ public class EnchanterRole extends GenericRole {
     }
 
     @Override
+    public List<String> summary() {
+        return List.of("+ Enchants without levels", "+ Starts with a full setup", "- Weak in melee");
+    }
+
+    @Override
     public List<String> pros() {
         return List.of(
             "Enchanting costs no levels",

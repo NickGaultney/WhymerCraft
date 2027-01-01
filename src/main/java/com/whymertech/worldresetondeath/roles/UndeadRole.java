@@ -174,6 +174,11 @@ public class UndeadRole extends GenericRole implements Listener {
     }
 
     @Override
+    public List<String> summary() {
+        return List.of("+ Mobs leave you alone", "+ Eats rotten flesh", "- Burns in daylight", "- Other food is bad for you");
+    }
+
+    @Override
     public List<String> pros() {
         return List.of(
             "Hostile mobs ignore you until you attack something",
