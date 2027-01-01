@@ -13,6 +13,7 @@ import org.bukkit.Bukkit;
 import org.bukkit.Location;
 import org.bukkit.Material;
 import org.bukkit.block.Block;
+import org.bukkit.block.BlockFace;
 import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.Listener;
@@ -49,6 +50,11 @@ public class ObjectiveManager implements Listener {
         this.globalInventory = Bukkit.createInventory(null, 27, "Objective Chest");
     }
 
+    /** The chest that every ender chest opens. */
+    public Inventory getGlobalInventory() {
+        return globalInventory;
+    }
+
     public void setStages(Stages stages) {
         this.stages = stages;
     }
@@ -81,8 +87,11 @@ public class ObjectiveManager implements Listener {
     }
 
     public void createSpecialEnderChest(Location location) {
-        // Set the block at the location to an Ender Chest
         Block block = location.getBlock();
+        // In a world that was played in before, players may have built something there
+        while (block.getType() != Material.ENDER_CHEST && !block.isReplaceable() && !block.isEmpty() && block.getY() < block.getWorld().getMaxHeight() - 1) {
+            block = block.getRelative(BlockFace.UP);
+        }
         block.setType(Material.ENDER_CHEST);
     }
 

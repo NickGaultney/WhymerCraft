@@ -35,6 +35,8 @@ import org.bukkit.scheduler.BukkitRunnable;
 import org.bukkit.attribute.Attribute;
 
 import com.whymertech.worldresetondeath.GameManager;
+import com.whymertech.worldresetondeath.Utils;
+import com.whymertech.worldresetondeath.worlds.WorldKeeper;
 import org.bukkit.Bukkit;
 import org.bukkit.GameMode;
 import org.bukkit.Location;
@@ -112,6 +114,8 @@ public class MinerRole extends GenericRole implements Listener {
 
         if (world != null) {
             Location randomLocation = getRandomLocationWithinRadius(world, 25, 100);
+            // Worlds stay from one run to the next, so there may be a base already
+            for (int tries = 0; tries < 50 && isBuiltUp(randomLocation); tries++) randomLocation = getRandomLocationWithinRadius(world, 25, 100);
             clearArea(randomLocation, 1);
             return randomLocation;
         }
@@ -137,6 +141,16 @@ public class MinerRole extends GenericRole implements Listener {
         return "Miner";
     }
 
+    private static boolean isBuiltUp(Location location) {
+        WorldKeeper worlds = Utils.plugin.getGameManager().getWorlds();
+        for (int x = location.getBlockX() - 2 >> 4; x <= location.getBlockX() + 2 >> 4; x++) {
+            for (int z = location.getBlockZ() - 2 >> 4; z <= location.getBlockZ() + 2 >> 4; z++) {
+                if (worlds.isBuiltUp(x, z)) return true;
+            }
+        }
+        return false;
+    }
+
     public void clearArea(Location location, int radius) {
         World world = location.getWorld();
         int centerX = location.getBlockX();
@@ -147,6 +161,7 @@ public class MinerRole extends GenericRole implements Listener {
             for (int y = centerY; y <= centerY + 2; y++) { // Clear two blocks above the center Y
                 for (int z = centerZ - radius; z <= centerZ + radius; z++) {
                     Block block = world.getBlockAt(x, y, z);
+                    if (!block.isEmpty()) Utils.plugin.getGameManager().getWorlds().markRemoved(block);
                     block.setType(Material.AIR); // Set the block to air
                 }
             }

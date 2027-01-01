@@ -65,7 +65,7 @@ public class TrapperRole extends GenericRole implements Listener {
         player.getInventory().addItem(createTraps(TRAPS));
     }
 
-    static boolean isPlayerZombie(Entity entity) {
+    public static boolean isPlayerZombie(Entity entity) {
         return entity.getPersistentDataContainer().has(PLAYER_ZOMBIE);
     }
 

@@ -14,7 +14,7 @@ import org.bukkit.entity.Player;
 
 import com.whymertech.worldresetondeath.Plugin;
 
-/** Everyone's blueprints. They're kept outside the world, because that's deleted after every run. */
+/** Everyone's blueprints. They're kept outside the world, because every seed has another one. */
 public class SavedBuilds {
 
     public static final int SLOTS = 9;

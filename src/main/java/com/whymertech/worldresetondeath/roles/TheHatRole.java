@@ -6,7 +6,6 @@ import org.bukkit.event.EventPriority;
 import java.util.List;
 import org.bukkit.Material;
 import org.bukkit.World;
-import org.bukkit.block.BlockState;
 import org.bukkit.block.Chest;
 import org.bukkit.block.structure.Mirror;
 import org.bukkit.block.structure.StructureRotation;
@@ -64,6 +63,10 @@ public class TheHatRole extends GenericRole implements Listener {
     @Override
     public void preparePlayer() {
         super.setMaxHealth(health);
+        SkyIslands islands = new SkyIslands(Plugin.getPlugin(Plugin.class).getGameManager().getWorlds());
+        spawn = islands.reuse(Bukkit.getWorld(GameManager.WORLD_NAME));
+        if (spawn != null) return;
+
         File skyblockFile = new File(plugin.getDataFolder(), "skyblock.nbt");
         World world = Bukkit.getWorld(GameManager.WORLD_NAME);
         Plugin plugin = (Plugin) Bukkit.getPluginManager().getPlugin("worldresetondeath");
@@ -95,6 +98,7 @@ public class TheHatRole extends GenericRole implements Listener {
             skyblock.place(island, false, r, Mirror.NONE, 0, 1, new Random());
             replaceTools(island, Math.max(skyblock.getSize().getBlockX(), skyblock.getSize().getBlockZ()));
             spawn = new Location(world, island.getBlockX() + x, island.getBlockY() + yOffset, island.getBlockZ() + z);
+            islands.remember(island, Math.max(skyblock.getSize().getBlockX(), skyblock.getSize().getBlockZ()), spawn);
             plugin.getLogger().info("Skyblock has been placed");
         } catch (IOException e) {
             giveItems();
@@ -105,17 +109,12 @@ public class TheHatRole extends GenericRole implements Listener {
 
     /** The tools in the island's chest have Efficiency, which other roles don't get. Servers keep their own copy of the island, so it can't just be changed there. */
     private static void replaceTools(Location island, int size) {
-        for (int x = island.getBlockX() - size >> 4; x <= island.getBlockX() + size >> 4; x++) {
-            for (int z = island.getBlockZ() - size >> 4; z <= island.getBlockZ() + size >> 4; z++) {
-                for (BlockState state : island.getWorld().getChunkAt(x, z).getTileEntities(block -> block.getType() == Material.CHEST, false)) {
-                    if (!(state instanceof Chest chest)) continue;
-                    Inventory inventory = chest.getBlockInventory();
-                    for (int slot = 0; slot < inventory.getSize(); slot++) {
-                        ItemStack item = inventory.getItem(slot);
-                        if (item == null || item.getEnchantmentLevel(Enchantment.UNBREAKING) != 255 || !item.containsEnchantment(Enchantment.EFFICIENCY)) continue; // Not one of ours
-                        inventory.setItem(slot, createBaseTool(item.getType()));
-                    }
-                }
+        for (Chest chest : SkyIslands.findChests(island, size)) {
+            Inventory inventory = chest.getBlockInventory();
+            for (int slot = 0; slot < inventory.getSize(); slot++) {
+                ItemStack item = inventory.getItem(slot);
+                if (item == null || item.getEnchantmentLevel(Enchantment.UNBREAKING) != 255 || !item.containsEnchantment(Enchantment.EFFICIENCY)) continue; // Not one of ours
+                inventory.setItem(slot, createBaseTool(item.getType()));
             }
         }
     }

@@ -1,5 +1,6 @@
 package com.whymertech.worldresetondeath;
 
+import java.util.function.Consumer;
 import java.util.stream.IntStream;
 
 import net.kyori.adventure.text.Component;
@@ -18,6 +19,8 @@ import org.bukkit.inventory.meta.PotionMeta;
 import org.bukkit.potion.PotionEffectType;
 import org.bukkit.potion.PotionType;
 import org.bukkit.util.BoundingBox;
+
+import com.whymertech.worldresetondeath.worlds.WorldKeeper;
 
 /**
  * The house at the start of a run, if that handicap is on. In the back is a reviver: a closed cell where the zombies of
@@ -41,6 +44,9 @@ public record HomeBase(Block center) {
     private static final int DEEPEST_FOUNDATION = 12;
     /** Space above the roof that's cleared of trees. */
     private static final int HEADROOM = 3;
+    /** How far to move at a time if there's already something at spawn, and how often. */
+    private static final int MOVE = 24;
+    private static final int TRIES = 32;
 
     // ---------------------------------------------------------------- The places in it
 
@@ -57,6 +63,15 @@ public record HomeBase(Block center) {
 
     private Block dispenser() {
         return at(1, 1, -3);
+    }
+
+    /** One half of the big one. */
+    public Block chest() {
+        return at(3, 1, -3);
+    }
+
+    public Block enderChest() {
+        return at(-2, 1, -3);
     }
 
     public Location zombieSpot() {
@@ -97,9 +112,14 @@ public record HomeBase(Block center) {
 
     // ---------------------------------------------------------------- Building it
 
-    /** Builds one around the world's spawn, and moves the ender chest inside. */
-    public static HomeBase build(World world) {
+    /** Builds one around the world's spawn, and moves the ender chest inside. It goes next to anything players have built there. */
+    public static HomeBase build(World world, WorldKeeper worlds) {
         Block spawn = world.getSpawnLocation().getBlock();
+        for (int step = 1; isBuiltUp(spawn, worlds) && step <= TRIES; step++) {
+            int distance = (step + 7) / 8 * MOVE;
+            double angle = step * Math.PI / 4;
+            spawn = world.getSpawnLocation().getBlock().getRelative((int) Math.round(Math.cos(angle)) * distance, 0, (int) Math.round(Math.sin(angle)) * distance);
+        }
         if (spawn.getType() == Material.ENDER_CHEST) spawn.setType(Material.AIR, false);
 
         HomeBase base = new HomeBase(world.getBlockAt(spawn.getX(), findFloor(spawn), spawn.getZ()));
@@ -107,7 +127,34 @@ public record HomeBase(Block center) {
         base.buildHouse();
         base.furnish();
         base.buildReviver();
+        base.forEachBlock(block -> {
+            if (!block.isEmpty() && !block.isLiquid()) worlds.markBuilt(block);
+        });
         return base;
+    }
+
+    private static boolean isBuiltUp(Block spawn, WorldKeeper worlds) {
+        for (int x = spawn.getX() - WIDTH - 1 >> 4; x <= spawn.getX() + WIDTH + 1 >> 4; x++) {
+            for (int z = spawn.getZ() - DEPTH - 1 >> 4; z <= spawn.getZ() + DEPTH + PORCH >> 4; z++) {
+                if (worlds.isBuiltUp(x, z)) return true;
+            }
+        }
+        return false;
+    }
+
+    private void forEachBlock(Consumer<Block> action) {
+        for (int x = -WIDTH - 1; x <= WIDTH + 1; x++) {
+            for (int y = 0; y <= RIDGE + 1; y++) {
+                for (int z = -DEPTH - 1; z <= DEPTH + PORCH; z++) action.accept(at(x, y, z));
+            }
+        }
+    }
+
+    /** In a world that was played in before, something may have happened to it. The rest of the house stays how it is. */
+    public void repairReviver() {
+        boolean works = dispenser().getType() == Material.DISPENSER && plate().getType() == Material.STONE_PRESSURE_PLATE && at(0, 2, -3).isEmpty()
+            && at(0, 1, -2).getType() == Material.OAK_TRAPDOOR && at(0, 2, -2).getType() == Material.GLASS;
+        if (!works) buildReviver();
     }
 
     /** Usually level with the ground. On a slope, half of it is higher and half is lower. */

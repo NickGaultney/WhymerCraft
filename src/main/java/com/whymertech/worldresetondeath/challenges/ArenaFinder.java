@@ -24,6 +24,7 @@ import org.bukkit.loot.Lootable;
 import org.bukkit.util.BoundingBox;
 
 import com.whymertech.worldresetondeath.GameManager;
+import com.whymertech.worldresetondeath.worlds.WorldKeeper;
 
 /**
  * Looks for a place to put an arena: fairly flat ground with a way in, well away from anything players have built, from
@@ -49,12 +50,12 @@ class ArenaFinder {
     private static final List<BlockFace> SIDES = List.of(BlockFace.NORTH, BlockFace.EAST, BlockFace.SOUTH, BlockFace.WEST);
 
     private final GameManager gameManager;
-    private final BuiltChunks builtChunks;
+    private final WorldKeeper worlds;
     private final Predicate<Location> isNearArena;
 
-    ArenaFinder(GameManager gameManager, BuiltChunks builtChunks, Predicate<Location> isNearArena) {
+    ArenaFinder(GameManager gameManager, WorldKeeper worlds, Predicate<Location> isNearArena) {
         this.gameManager = gameManager;
-        this.builtChunks = builtChunks;
+        this.worlds = worlds;
         this.isNearArena = isNearArena;
     }
 
@@ -106,7 +107,7 @@ class ArenaFinder {
 
         for (int x = firstChunk(spot.getBlockX(), MARGIN_CHUNKS); x <= lastChunk(spot.getBlockX(), MARGIN_CHUNKS); x++) {
             for (int z = firstChunk(spot.getBlockZ(), MARGIN_CHUNKS); z <= lastChunk(spot.getBlockZ(), MARGIN_CHUNKS); z++) {
-                if (builtChunks.isBuiltUp(x, z)) return false;
+                if (worlds.isBuiltUp(x, z)) return false;
             }
         }
         String biome = world.vanillaBiomeProvider().getBiome(world, spot.getBlockX(), world.getSeaLevel(), spot.getBlockZ()).getKey().getKey();
@@ -169,7 +170,7 @@ class ArenaFinder {
     }
 
     private boolean isFree(Site site, List<Chunk> around) {
-        if (around.stream().anyMatch(ArenaFinder::hasHomeIn)) return false; // From before BuiltChunks kept track
+        if (around.stream().anyMatch(ArenaFinder::hasHomeIn)) return false; // From before this was recorded
 
         Block center = site.center();
         for (Player player : center.getWorld().getPlayers()) {

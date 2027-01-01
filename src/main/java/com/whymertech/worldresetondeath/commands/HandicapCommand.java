@@ -22,6 +22,8 @@ import com.whymertech.worldresetondeath.PlayerHandicap;
 public class HandicapCommand implements TabExecutor {
 
     private static final String BASE = "base";
+    private static final String RESOURCES = "resources";
+    private static final int DEFAULT_RESOURCES = 25;
 
     private final GameManager gameManager;
 
@@ -41,6 +43,7 @@ public class HandicapCommand implements TabExecutor {
         }
 
         if (args[0].equalsIgnoreCase(BASE)) return args.length == 2 && setHomeBase(sender, args[1]);
+        if (args[0].equalsIgnoreCase(RESOURCES)) return args.length == 2 && setResources(args[1]);
         Handicap handicap = Arrays.stream(Handicap.values()).filter(each -> each.key().equalsIgnoreCase(args[0])).findFirst().orElse(null);
         if (handicap != null) return args.length == 2 && setNights(handicap, args[1]); // Shows the usage message if it's false
 
@@ -70,6 +73,7 @@ public class HandicapCommand implements TabExecutor {
                 + (now + later > 0 ? " " + handicap.description(now > 0 ? now : later) : ""));
         }
         sender.sendMessage("Home base (" + BASE + "): " + describeBase(gameManager.getHomeBasePotions()) + " in this run, " + describeBase(gameManager.getHomeBasePotionsForNewRuns()) + " for new runs.");
+        sender.sendMessage("Saved resources (" + RESOURCES + "): " + (gameManager.getSavedResources() == 0 ? "off" : gameManager.getSavedResources() + "% of what everyone mined goes to the next run") + ".");
         var players = gameManager.getPlayerHandicaps().values();
         sender.sendMessage("Players with a handicap: " + (players.isEmpty() ? "none" : ""));
         players.forEach(player -> sender.sendMessage("- " + player.name() + ": " + player.describe()));
@@ -98,6 +102,14 @@ public class HandicapCommand implements TabExecutor {
         Bukkit.broadcastMessage("Handicap: Home base is now " + describeBase(off ? HomeBase.OFF : potions) + (appliesNow ? "." : ", starting with the next run.")
             + (off ? "" : " There's a house at spawn that can revive dead players, if its dispenser has splash potions of weakness."));
         if (!off && !gameManager.isReviveEnabledForNewRuns()) sender.sendMessage("Reviving is off for new runs, so the reviver won't be of any use. Use /revive on to change that.");
+        return true;
+    }
+
+    private boolean setResources(String value) {
+        int percent = value.equalsIgnoreCase("off") ? 0 : value.equalsIgnoreCase("on") ? DEFAULT_RESOURCES : parse(value.replace("%", ""), 100);
+        if (percent < 0) return false;
+        gameManager.setSavedResources(percent);
+        Bukkit.broadcastMessage("Handicap: Saved resources " + (percent == 0 ? "are now off." : "are now " + percent + "%. When a run ends, that much of everyone's ores, metals, gems, coal and redstone is in a chest at the next start."));
         return true;
     }
 
@@ -157,11 +169,12 @@ public class HandicapCommand implements TabExecutor {
     public List<String> onTabComplete(CommandSender sender, Command command, String label, String[] args) {
         if (!sender.isOp() || args.length == 0) return List.of();
         boolean isBase = args[0].equalsIgnoreCase(BASE);
-        boolean isPlayer = !isBase && Arrays.stream(Handicap.values()).noneMatch(handicap -> handicap.key().equalsIgnoreCase(args[0]));
+        boolean isResources = args[0].equalsIgnoreCase(RESOURCES);
+        boolean isPlayer = !isBase && !isResources && Arrays.stream(Handicap.values()).noneMatch(handicap -> handicap.key().equalsIgnoreCase(args[0]));
         Stream<String> options = switch (args.length) {
-            case 1 -> Stream.of(Arrays.stream(Handicap.values()).map(Handicap::key), Stream.of(BASE), Bukkit.getOnlinePlayers().stream().map(Player::getName),
+            case 1 -> Stream.of(Arrays.stream(Handicap.values()).map(Handicap::key), Stream.of(BASE, RESOURCES), Bukkit.getOnlinePlayers().stream().map(Player::getName),
                 gameManager.getPlayerHandicaps().values().stream().map(PlayerHandicap::name)).flatMap(names -> names).distinct();
-            case 2 -> isBase ? Stream.of("on", "off", "1", "3", "5", "10") : isPlayer ? Stream.of("respawn", "damage") : Stream.of("1", "2", "3", "4", "5", "off");
+            case 2 -> isResources ? Stream.of("25", "50", "75", "100", "off") : isBase ? Stream.of("on", "off", "1", "3", "5", "10") : isPlayer ? Stream.of("respawn", "damage") : Stream.of("1", "2", "3", "4", "5", "off");
             case 3 -> !isPlayer ? Stream.empty() : args[1].equalsIgnoreCase("damage") ? Stream.of("25", "50", "75", "off") : Stream.of("on", "off");
             default -> Stream.empty();
         };

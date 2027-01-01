@@ -394,13 +394,16 @@ public class BuildingWand implements Listener {
             Block other = BuildBlocks.otherHalf(block, data);
             if (other != null) {
                 if (other.getType() != block.getType()) continue;
+                gameManager.getWorlds().markRemoved(other);
                 other.setType(Material.AIR, false);
             } else if (block.getState(false) instanceof TileState) {
                 // Drops itself along with whatever is in it by now
+                gameManager.getWorlds().markRemoved(block);
                 block.breakNaturally(carefulTool());
                 removed++;
                 continue;
             }
+            gameManager.getWorlds().markRemoved(block);
             block.setType(Material.AIR);
             Supplies.give(player, BuildBlocks.itemFor(data.getMaterial()), BuildBlocks.cost(data), placed.lent());
             removed++;

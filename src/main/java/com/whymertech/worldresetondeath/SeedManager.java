@@ -16,6 +16,9 @@ public class SeedManager {
     /** A seed and the kind of world to generate from it. */
     public record SeedChoice(long seed, WorldType worldType) {}
 
+    /** Which world comes next if nobody chooses one. */
+    public enum Mode { SAME, RANDOM, POOL }
+
     private final File seedFile;
     private final Plugin plugin;
 
@@ -27,8 +30,10 @@ public class SeedManager {
     /**
      * Returns the seed for a new run: the one chosen with /nextseed if there is one,
      * otherwise whatever the current mode gives.
+     *
+     * @param last the world of the run that just ended, or null if there isn't one
      */
-    public SeedChoice takeNextSeed() {
+    public SeedChoice takeNextSeed(SeedChoice last) {
         YamlConfiguration config = YamlConfiguration.loadConfiguration(seedFile);
         Long selected = parseSeed(config.getString("next.seed", ""));
 
@@ -38,10 +43,11 @@ public class SeedManager {
             save(config);
             return choice;
         }
-        if (isAlwaysRandom()) {
-            return new SeedChoice(ThreadLocalRandom.current().nextLong(), WorldType.NORMAL);
-        }
-        return pickSeed();
+        return switch (getMode()) {
+            case SAME -> last != null ? last : pickSeed();
+            case RANDOM -> new SeedChoice(ThreadLocalRandom.current().nextLong(), WorldType.NORMAL);
+            case POOL -> pickSeed();
+        };
     }
 
     /** Uses this seed for the next run only. */
@@ -52,16 +58,26 @@ public class SeedManager {
         save(config);
     }
 
-    /** Switches between a fully random seed every run and picking from the pool. Drops any selected seed. */
-    public void setAlwaysRandom(boolean alwaysRandom) {
+    /** Chooses which world comes after each run. Drops any selected seed. */
+    public void setMode(Mode mode) {
         YamlConfiguration config = YamlConfiguration.loadConfiguration(seedFile);
         config.set("next", null);
-        config.set("mode", alwaysRandom ? "random" : "pool");
+        config.set("after-each-run", mode.name().toLowerCase(Locale.ROOT));
         save(config);
     }
 
-    private boolean isAlwaysRandom() {
-        return "random".equalsIgnoreCase(YamlConfiguration.loadConfiguration(seedFile).getString("mode", "pool"));
+    /** There used to be a setting called "mode", from when a world was gone after each run. It doesn't count anymore. */
+    private Mode getMode() {
+        String saved = YamlConfiguration.loadConfiguration(seedFile).getString("after-each-run", "");
+        for (Mode mode : Mode.values()) {
+            if (mode.name().equalsIgnoreCase(saved)) return mode;
+        }
+        return Mode.SAME;
+    }
+
+    /** What this seed is called in the pool, or null if it isn't in there. */
+    public String getName(SeedChoice choice) {
+        return YamlConfiguration.loadConfiguration(seedFile).getString("seeds." + choice.seed() + ".name");
     }
 
     /** Describes where the next run's seed will come from. */
@@ -74,7 +90,10 @@ public class SeedManager {
 
         ConfigurationSection pool = config.getConfigurationSection("seeds");
         int poolSize = pool == null ? 0 : pool.getKeys(false).size();
-        if (isAlwaysRandom() || poolSize == 0) {
+        if (getMode() == Mode.SAME) {
+            return "The next run will be in the same world as this one.";
+        }
+        if (getMode() == Mode.RANDOM || poolSize == 0) {
             return "The next run will use a random seed.";
         }
         return "The next run will use a seed from the pool, which has " + poolSize + ".";

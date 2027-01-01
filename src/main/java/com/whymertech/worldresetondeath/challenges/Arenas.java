@@ -68,6 +68,7 @@ import com.whymertech.worldresetondeath.Plugin;
 import com.whymertech.worldresetondeath.building.BuildingWand;
 import com.whymertech.worldresetondeath.building.LentItems;
 import com.whymertech.worldresetondeath.roles.TrapperRole;
+import com.whymertech.worldresetondeath.worlds.WorldKeeper;
 
 /**
  * Builds arenas, protects them, and puts the land back the way it was afterwards. They're saved, so a restart in
@@ -92,15 +93,16 @@ public class Arenas implements Listener {
     private final Set<UUID> searching = new HashSet<>();
     private int gameNumber;
 
-    public Arenas(Plugin plugin, GameManager gameManager, Unlocks unlocks, BuiltChunks builtChunks, BuildingWand wand) {
+    public Arenas(Plugin plugin, GameManager gameManager, Unlocks unlocks, WorldKeeper worlds, BuildingWand wand) {
         this.wand = wand;
         this.plugin = plugin;
         this.gameManager = gameManager;
         this.unlocks = unlocks;
-        this.finder = new ArenaFinder(gameManager, builtChunks, this::isNearArena);
+        this.finder = new ArenaFinder(gameManager, worlds, this::isNearArena);
         this.folder = new File(plugin.getDataFolder(), "arenas");
         this.listFile = new File(folder, "arenas.yml");
         this.gameNumber = gameManager.getGameNumber();
+        worlds.setArenaCheck(this::isInArena);
     }
 
     public void start() {
@@ -277,11 +279,9 @@ public class Arenas implements Listener {
 
     private void everySecond() {
         if (gameNumber != gameManager.getGameNumber()) {
-            // The world they were in is gone or about to be
+            // The run is over, but the land they're on stays. It's only unloaded a few seconds after this
             gameNumber = gameManager.getGameNumber();
-            arenas.forEach(Arena::shutDown);
-            arenas.forEach(arena -> landFile(arena.id).delete());
-            arenas.clear();
+            List.copyOf(arenas).forEach(this::remove);
             save();
         }
         if (!gameManager.isWorldReady()) return;

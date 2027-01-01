@@ -73,6 +73,7 @@ public class PlayerListener implements Listener {
     // Runs last, because other listeners still need the player's role when they log off
     @EventHandler(priority = EventPriority.MONITOR)
     public void onPlayerQuit(PlayerQuitEvent event) {
+        gameManager.rememberCarried(event.getPlayer());
         gameManager.forgetPlayer(event.getPlayer());
     }
 

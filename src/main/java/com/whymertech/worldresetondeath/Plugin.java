@@ -16,7 +16,6 @@ import com.whymertech.worldresetondeath.building.BuildingWand;
 import com.whymertech.worldresetondeath.building.HomeTurf;
 import com.whymertech.worldresetondeath.building.SavedBuilds;
 import com.whymertech.worldresetondeath.challenges.Arenas;
-import com.whymertech.worldresetondeath.challenges.BuiltChunks;
 import com.whymertech.worldresetondeath.challenges.FeatListener;
 import com.whymertech.worldresetondeath.challenges.Unlocks;
 import com.whymertech.worldresetondeath.commands.AugmentsCommand;
@@ -31,6 +30,8 @@ import com.whymertech.worldresetondeath.commands.KysCommand;
 import com.whymertech.worldresetondeath.commands.LobbyCommand;
 import com.whymertech.worldresetondeath.commands.StagesCommand;
 import com.whymertech.worldresetondeath.commands.NextSeedCommand;
+import com.whymertech.worldresetondeath.commands.WorldsCommand;
+import com.whymertech.worldresetondeath.commands.KeepCommand;
 import com.whymertech.worldresetondeath.commands.ObjectiveCommand;
 import com.whymertech.worldresetondeath.commands.ResetPlayerCommand;
 import com.whymertech.worldresetondeath.commands.ReviveCommand;
@@ -69,7 +70,6 @@ public class Plugin extends JavaPlugin implements Listener
     private SeedManager seedManager;
     private ObjectiveManager objectiveManager;
     private Unlocks unlocks;
-    private BuiltChunks builtChunks;
     private Arenas arenas;
     private BuildingWand wand;
     Utils utils = new Utils(this);
@@ -78,7 +78,7 @@ public class Plugin extends JavaPlugin implements Listener
     @Override
     public void onEnable() {
         if (getServer().getWorlds().get(0).getName().equals(GameManager.WORLD_NAME)) {
-            // The main world can't be unloaded, so it can't be the one that gets deleted and rebuilt
+            // The main world can't be unloaded, so it can't be one that's switched between runs
             getLogger().severe("Set level-name=" + GameManager.LOBBY_WORLD_NAME + " in server.properties. This plugin needs the main world to be the lobby.");
             getServer().getPluginManager().disablePlugin(this);
             return;
@@ -96,9 +96,7 @@ public class Plugin extends JavaPlugin implements Listener
         wand = new BuildingWand(this, gameManager, savedBuilds);
         unlocks = new Unlocks(this, gameManager);
         unlocks.start();
-        builtChunks = new BuiltChunks(this, gameManager);
-        builtChunks.start();
-        arenas = new Arenas(this, gameManager, unlocks, builtChunks, wand);
+        arenas = new Arenas(this, gameManager, unlocks, gameManager.getWorlds(), wand);
         arenas.start();
         new FeatListener(unlocks, arenas).start(this);
         wand.start(); // After the arenas, because those decide first about clicks on their altar
@@ -192,6 +190,10 @@ public class Plugin extends JavaPlugin implements Listener
 
         getCommand("addseed").setExecutor(new AddSeedCommand(seedManager));   // Registering the addseed command
         getCommand("nextseed").setExecutor(new NextSeedCommand(seedManager));
+        WorldsCommand worldsCommand = new WorldsCommand(this, gameManager);
+        getCommand("worlds").setExecutor(worldsCommand);
+        getCommand("worlds").setTabCompleter(worldsCommand);
+        getCommand("keep").setExecutor(new KeepCommand(gameManager));
         getCommand("nextseed").setTabCompleter(new NextSeedCommand(seedManager));
         getCommand("revive").setExecutor(new ReviveCommand(gameManager));
         getCommand("minerspawn").setExecutor(new MinerSpawnCommand(gameManager));
@@ -238,9 +240,13 @@ public class Plugin extends JavaPlugin implements Listener
             arenas.shutDown();
             wand.shutDown();
             unlocks.save();
-            builtChunks.save();
+            gameManager.getWorlds().shutDown();
         }
         getLogger().info("WorldResetOnDeath plugin has been disabled!");
+    }
+
+    public GameManager getGameManager() {
+        return gameManager;
     }
 
     public File getDeathLogFile() {
