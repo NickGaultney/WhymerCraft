@@ -164,27 +164,38 @@ public class GameManager {
             deadPlayers.add(UUID.fromString(uuid));
         }
 
-        String storedObjective = gameLog.getString("current_game.objective");
-        if (storedObjective != null) {
-            objectiveMaterial = objectiveManager.getMaterialFromString(storedObjective);
-        }
-        if (objectiveMaterial == null) {
-            objectiveMaterial = objectiveManager.selectRandomObjective();
-            gameLog.set("current_game.objective", objectiveMaterial.getKey().toString());
-            saveGameLog();
-        }
-        objectiveManager.loadChest(gameLog.getString("current_game.chest"));
-
         staged = gameLog.getBoolean(gamePath("staged"), false);
         for (String objective : gameLog.getStringList(gamePath("cleared"))) {
             clearedObjectives.add(Material.matchMaterial(objective));
         }
+        loadObjective();
         for (String curse : gameLog.getStringList(gamePath("curses"))) {
             curses.add(Curse.valueOf(curse));
         }
         if (!gameLog.contains("stages")) {
             setStagesEnabled(true); // Also covers a run from before this was added, if nobody has joined it
         }
+    }
+
+    private void loadObjective() {
+        String stored = gameLog.getString("current_game.objective");
+        objectiveMaterial = stored == null ? null : objectiveManager.getMaterialFromString(stored);
+        boolean isRetired = stored != null && objectiveMaterial == null;
+        if (objectiveMaterial == null) {
+            objectiveMaterial = isRetired ? replaceObjective(stored) : objectiveManager.selectRandomObjective();
+            gameLog.set("current_game.objective", objectiveMaterial.getKey().toString());
+            if (isRetired) gameLog.set(gamePath("objective"), objectiveMaterial.getKey().toString());
+            saveGameLog();
+        }
+        objectiveManager.loadChest(gameLog.getString("current_game.chest"));
+        if (isRetired) objectiveManager.replaceObjectiveBook();
+    }
+
+    /** For a run that started when there was an objective that doesn't exist anymore. */
+    private Material replaceObjective(String retired) {
+        if (retired.equals(Material.ELYTRA.getKey().toString()) && !clearedObjectives.contains(Material.DRAGON_EGG)) return Material.DRAGON_EGG;
+        Material next = staged ? Stages.nextObjective(clearedObjectives) : null;
+        return next != null ? next : objectiveManager.selectRandomObjective();
     }
 
     private String gamePath(String path) {
