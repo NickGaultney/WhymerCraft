@@ -96,13 +96,13 @@ public class DifficultyScaler implements Listener {
         world.setSpawnLimit(SpawnCategory.MONSTER, -1); // Back to the server's own limit
 
         double multiplier = 1 + level * SPAWNS_PER_LEVEL;
-        if (augments.getCurrent() == Augment.EXTRA_SPAWNS) multiplier *= 2;
+        if (augments.has(Augment.EXTRA_SPAWNS)) multiplier *= 2;
         if (multiplier != 1) {
             world.setSpawnLimit(SpawnCategory.MONSTER, (int) Math.round(world.getSpawnLimit(SpawnCategory.MONSTER) * multiplier));
         }
     }
 
     private void setSpeed(LivingEntity mob) {
-        Augments.setModifier(mob, Attribute.MOVEMENT_SPEED, "difficulty_speed", level * SPEED_PER_LEVEL, AttributeModifier.Operation.MULTIPLY_SCALAR_1);
+        AugmentEffects.setModifier(mob, Attribute.MOVEMENT_SPEED, "difficulty_speed", level * SPEED_PER_LEVEL, AttributeModifier.Operation.MULTIPLY_SCALAR_1);
     }
 }

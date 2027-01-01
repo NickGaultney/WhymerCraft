@@ -36,6 +36,7 @@ public class Ambushes {
     private static final int MIN_SECONDS = 180;
     private static final int MAX_SECONDS = 360;
     private static final int RETRY_SECONDS = 30;
+    private static final int RELENTLESS_SECONDS = 30; // For Augment.RELENTLESS
 
     private static final int SMALLEST = 2;
     private static final int LEVELS_PER_EXTRA_MOB = 2;
@@ -58,12 +59,15 @@ public class Ambushes {
 
     private final GameManager gameManager;
     private final DifficultyScaler scaler;
+    private final Augments augments;
     private final Map<UUID, Integer> secondsLeft = new HashMap<>();
     private int gameNumber = -1;
+    private int relentlessSeconds = 0;
 
-    public Ambushes(GameManager gameManager, DifficultyScaler scaler) {
+    public Ambushes(GameManager gameManager, DifficultyScaler scaler, Augments augments) {
         this.gameManager = gameManager;
         this.scaler = scaler;
+        this.augments = augments;
     }
 
     public void start(Plugin plugin) {
@@ -71,7 +75,9 @@ public class Ambushes {
     }
 
     public void everySecond() {
-        if (!gameManager.isWorldReady() || !gameManager.isScalingEnabled()) return;
+        if (!gameManager.isWorldReady()) return;
+        relentlessSeconds = augments.has(Augment.RELENTLESS) ? relentlessSeconds + 1 : 0;
+        boolean relentless = relentlessSeconds > 0 && relentlessSeconds % RELENTLESS_SECONDS == 0;
         if (gameNumber != gameManager.getGameNumber()) {
             gameNumber = gameManager.getGameNumber();
             secondsLeft.clear();
@@ -81,6 +87,9 @@ public class Ambushes {
         for (Player player : Bukkit.getWorld(GameManager.WORLD_NAME).getPlayers()) {
             if (player.getGameMode() != GameMode.SURVIVAL || player.isDead()) continue;
             if (gameManager.getRole(player) instanceof UndeadRole) continue; // Mobs leave them alone
+
+            if (relentless) sendMobs(player, 1);
+            if (!gameManager.isScalingEnabled()) continue;
 
             int left = secondsLeft.computeIfAbsent(player.getUniqueId(), uuid -> nextDelay()) - 1;
             if (left <= 0) {
@@ -94,15 +103,21 @@ public class Ambushes {
         return ThreadLocalRandom.current().nextInt(MIN_SECONDS, MAX_SECONDS + 1);
     }
 
+    /** Returns false if there's nowhere to spawn the mobs. */
+    public boolean ambush(Player player) {
+        if (!sendMobs(player, SMALLEST + scaler.getLevel() / LEVELS_PER_EXTRA_MOB)) return false;
+        player.playSound(player.getLocation(), Sound.AMBIENT_CAVE, 1.0f, 1.0f);
+        return true;
+    }
+
     /**
      * Spawns mobs that can get to this player and sends them after them.
      *
      * @return false if there's nowhere to spawn them, for example because the player has walled themselves in
      */
-    public boolean ambush(Player player) {
+    private boolean sendMobs(Player player, int size) {
         World world = player.getWorld();
         Block feet = player.getLocation().getBlock();
-        int size = SMALLEST + scaler.getLevel() / LEVELS_PER_EXTRA_MOB;
 
         boolean boating = player.getVehicle() != null && player.getVehicle().isInWater();
         boolean swimming = !boating && (player.isInWater() || isWater(feet));
@@ -110,7 +125,8 @@ public class Ambushes {
         List<EntityType> types;
 
         if (!spots.isEmpty()) {
-            types = feet.getLightFromSky() == 0 ? CAVE_MOBS : world.isDayTime() ? DAY_MOBS : NIGHT_MOBS;
+            List<EntityType> onlyKinds = augments.onlyKinds();
+            types = !onlyKinds.isEmpty() ? onlyKinds : feet.getLightFromSky() == 0 ? CAVE_MOBS : world.isDayTime() ? DAY_MOBS : NIGHT_MOBS;
         } else {
             // Swimming, in a boat, or on something small that's surrounded by water
             Block water = findWater(feet);
@@ -129,7 +145,6 @@ public class Ambushes {
                 mob.setTarget(player);
             }
         }
-        player.playSound(player.getLocation(), Sound.AMBIENT_CAVE, 1.0f, 1.0f);
         return true;
     }
 

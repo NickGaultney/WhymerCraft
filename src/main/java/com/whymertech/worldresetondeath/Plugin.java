@@ -91,13 +91,12 @@ public class Plugin extends JavaPlugin implements Listener
         getServer().getPluginManager().registerEvents(new TheHatRole(gameManager), this);
 
         Augments augments = new Augments(gameManager);
-        getServer().getPluginManager().registerEvents(augments, this);
         augments.start(this);
 
         DifficultyScaler scaler = new DifficultyScaler(gameManager, augments);
         getServer().getPluginManager().registerEvents(scaler, this);
         scaler.start(this);
-        new Ambushes(gameManager, scaler).start(this);
+        new Ambushes(gameManager, scaler, augments).start(this);
 
         getCommand("kys").setExecutor(new KysCommand(this, gameManager)); // Registering the kys command
         getCommand("join").setExecutor(new JoinCommand(this, gameManager, augments)); // Registering the join command

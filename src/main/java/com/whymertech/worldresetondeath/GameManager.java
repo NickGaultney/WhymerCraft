@@ -251,14 +251,20 @@ public class GameManager {
         saveGameLog();
     }
 
-    /** Whether mobs get a different augment every day. */
-    public boolean isAugmentsEnabled() {
-        return gameLog.getBoolean("augments", true);
+    /** How many augments are active each day, or 0 if they're turned off. */
+    public int getAugmentsPerDay() {
+        return gameLog.getBoolean("augments", true) ? gameLog.getInt("augmentsPerDay", 1) : 0;
     }
 
+    /** Turns augments on or off, without forgetting how many there are each day. */
     public void setAugmentsEnabled(boolean enabled) {
         gameLog.set("augments", enabled);
         saveGameLog();
+    }
+
+    public void setAugmentsPerDay(int count) {
+        gameLog.set("augmentsPerDay", count);
+        setAugmentsEnabled(true);
     }
 
     /** How many players have entered the current run, including any who are offline now. */
@@ -446,6 +452,7 @@ public class GameManager {
         Bukkit.createWorld(new WorldCreator(WORLD_NAME));
         Bukkit.createWorld(new WorldCreator(NETHER_WORLD_NAME).environment(World.Environment.NETHER));
         Bukkit.createWorld(new WorldCreator(END_WORLD_NAME).environment(World.Environment.THE_END));
+        gameWorlds().forEach(GameManager::letOnePlayerSleep); // Runs from before this was added don't have it yet
     }
 
     /** Since Minecraft 26.1 every world is stored inside the main world's folder, under dimensions/. */
@@ -551,7 +558,13 @@ public class GameManager {
         world.setDifficulty(Difficulty.HARD);
         world.setGameRule(GameRules.IMMEDIATE_RESPAWN, true);
         world.setGameRule(GameRules.KEEP_INVENTORY, true);
+        letOnePlayerSleep(world);
         return world;
+    }
+
+    /** One player in bed is enough to skip the night. */
+    private static void letOnePlayerSleep(World world) {
+        world.setGameRule(GameRules.PLAYERS_SLEEPING_PERCENTAGE, 1);
     }
 
     // ---------------------------------------------------------------- Roles

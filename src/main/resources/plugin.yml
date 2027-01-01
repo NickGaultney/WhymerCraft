@@ -34,8 +34,8 @@ commands:
     description: Choose whether dead players can be revived
     usage: /revive [on | off]
   augments:
-    description: Choose whether mobs get a different augment every day
-    usage: /augments [on | off]
+    description: Choose how many augments there are each day
+    usage: /augments [on | off | 1 | 2 | 3]
   scaling:
     description: Choose whether mobs ambush players and get more dangerous every 2 nights
     usage: /scaling [on | off]

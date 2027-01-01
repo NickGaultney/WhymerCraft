@@ -1,5 +1,7 @@
 package com.whymertech.worldresetondeath.commands;
 
+import java.util.Locale;
+
 import org.bukkit.Bukkit;
 import org.bukkit.command.Command;
 import org.bukkit.command.CommandExecutor;
@@ -9,7 +11,7 @@ import com.whymertech.worldresetondeath.Augment;
 import com.whymertech.worldresetondeath.Augments;
 import com.whymertech.worldresetondeath.GameManager;
 
-/** Chooses whether mobs get a different augment every day. */
+/** Chooses how many augments there are each day, if any. */
 public class AugmentsCommand implements CommandExecutor {
 
     private final GameManager gameManager;
@@ -23,26 +25,39 @@ public class AugmentsCommand implements CommandExecutor {
     @Override
     public boolean onCommand(CommandSender sender, Command command, String label, String[] args) {
         if (args.length == 0) {
-            sender.sendMessage("Augments are " + (gameManager.isAugmentsEnabled() ? "on. " : "off.") + today());
+            int perDay = gameManager.getAugmentsPerDay();
+            sender.sendMessage("Augments are " + (perDay == 0 ? "off." : "on, with " + perDay + " each day."));
+            sendToday(sender);
             return true;
         }
         if (!sender.isOp()) {
             sender.sendMessage("You do not have permission to use this command.");
             return true;
         }
+        if (args.length > 1) return false; // Shows the usage message
 
-        boolean enabled = args[0].equalsIgnoreCase("on");
-        if (args.length > 1 || (!enabled && !args[0].equalsIgnoreCase("off"))) return false; // Shows the usage message
-
-        gameManager.setAugmentsEnabled(enabled);
+        switch (args[0].toLowerCase(Locale.ROOT)) {
+            case "on" -> gameManager.setAugmentsEnabled(true);
+            case "off" -> gameManager.setAugmentsEnabled(false);
+            case "1", "2", "3" -> gameManager.setAugmentsPerDay(Integer.parseInt(args[0]));
+            default -> {
+                return false;
+            }
+        }
         augments.update();
-        Bukkit.broadcastMessage("Augments are now " + (enabled ? "on. Mobs get a new one every morning. " : "off.") + today());
+
+        int perDay = gameManager.getAugmentsPerDay();
+        Bukkit.broadcastMessage(perDay == 0 ? "Augments are now off."
+            : "Augments are now on. There " + (perDay == 1 ? "is a new one" : "are " + perDay + " new ones") + " every morning.");
+        sendToday(Bukkit.getConsoleSender());
+        Bukkit.getOnlinePlayers().forEach(this::sendToday);
         return true;
     }
 
-    private String today() {
-        Augment current = augments.getCurrent();
-        if (!gameManager.isWorldReady() || current == null) return "";
-        return "Today's is " + current.title() + ": " + current.description();
+    private void sendToday(CommandSender receiver) {
+        if (!gameManager.isWorldReady()) return;
+        for (Augment augment : augments.getCurrent()) {
+            receiver.sendMessage("Today: " + augment.title() + ". " + augments.describe(augment));
+        }
     }
 }
