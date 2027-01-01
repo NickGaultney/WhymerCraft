@@ -6,6 +6,8 @@
 !.gitattributes
 !src/
 !pom.xml
+!README.md
+!CLAUDE.md
 !server/
 !server/**
 # Within src directory, track everything
