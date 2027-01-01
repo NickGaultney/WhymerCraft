@@ -39,8 +39,7 @@ public class Stages implements Listener {
     /** Clearing this many counts as a win. Players can keep going after that. */
     public static final int STAGES_TO_WIN = 3;
 
-    private static final List<Material> FIRST_OBJECTIVES = List.of(Material.DRAGON_BREATH, Material.ELYTRA);
-    /** No dragon egg, because nobody gets an elytra without killing the dragon first. */
+    private static final List<Material> FIRST_OBJECTIVES = List.of(Material.DRAGON_BREATH, Material.DRAGON_EGG);
     private static final List<Material> LATER_OBJECTIVES = List.of(Material.RECOVERY_COMPASS, Material.NETHER_STAR,
         Material.TOTEM_OF_UNDYING, Material.HEAVY_CORE);
 
@@ -87,7 +86,9 @@ public class Stages implements Listener {
     /** What a run needs next, or null if there's nothing left. */
     public static Material nextObjective(List<Material> cleared) {
         for (Material objective : FIRST_OBJECTIVES) {
-            if (!cleared.contains(objective)) return objective;
+            // The elytra used to be an objective, and nobody got one without killing the dragon
+            boolean beatDragon = objective == Material.DRAGON_EGG && cleared.contains(Material.ELYTRA);
+            if (!cleared.contains(objective) && !beatDragon) return objective;
         }
         List<Material> left = new ArrayList<>(LATER_OBJECTIVES);
         left.removeAll(cleared);

@@ -30,7 +30,6 @@ public class ObjectiveManager implements Listener {
 
     public static final List<Material> OBJECTIVES = List.of(
         Material.RECOVERY_COMPASS,
-        Material.ELYTRA,
         Material.DRAGON_BREATH,
         Material.NETHER_STAR,
         Material.TOTEM_OF_UNDYING,
