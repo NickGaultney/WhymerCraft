@@ -1,10 +1,15 @@
 package com.whymertech.worldresetondeath;
 
+import java.time.Duration;
 import java.util.Arrays;
 import java.util.Base64;
 import java.util.List;
 import java.util.Random;
 
+import net.kyori.adventure.text.Component;
+import net.kyori.adventure.text.format.NamedTextColor;
+import net.kyori.adventure.text.format.TextDecoration;
+import net.kyori.adventure.title.Title;
 import org.bukkit.Bukkit;
 import org.bukkit.Location;
 import org.bukkit.Material;
@@ -148,6 +153,19 @@ public class ObjectiveManager implements Listener {
             default:
                 return null;
         }
+    }
+
+    /** Shows a player what the run needs, in big text on screen and in chat. */
+    public void showObjective(Player player) {
+        // Waits a moment, so it isn't hidden by the loading screen
+        Bukkit.getScheduler().runTaskLater(plugin, () -> {
+            if (!player.isOnline() || !GameManager.isGameWorld(player.getWorld())) return;
+
+            Component item = Component.translatable(gameManager.getObjectiveMaterial().translationKey(), NamedTextColor.GOLD, TextDecoration.BOLD);
+            player.showTitle(Title.title(item, Component.text("Put it in an ender chest to win", NamedTextColor.YELLOW),
+                Title.Times.times(Duration.ofMillis(500), Duration.ofSeconds(5), Duration.ofSeconds(1))));
+            player.sendMessage(Component.text("To win: put this in an ender chest: ", NamedTextColor.YELLOW).append(item));
+        }, 30);
     }
 
     public void giveObjectiveBook() {

@@ -29,6 +29,7 @@ public class PlayerListener implements Listener {
             gameManager.resetPlayer(player);
         }
         player.sendMessage(welcomeMessage());
+        gameManager.getObjectiveManager().showObjective(player); // Only if they logged back into the run
     }
 
     private Component welcomeMessage() {

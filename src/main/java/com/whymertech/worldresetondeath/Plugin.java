@@ -5,6 +5,7 @@ import com.whymertech.worldresetondeath.recipes.BlackSmithRecipes;
 import com.whymertech.worldresetondeath.roles.*;
 import org.bukkit.plugin.java.JavaPlugin;
 
+import com.whymertech.worldresetondeath.commands.FishingCommand;
 import com.whymertech.worldresetondeath.commands.GamesCommand;
 import com.whymertech.worldresetondeath.commands.JoinCommand;
 import com.whymertech.worldresetondeath.commands.KysCommand;
@@ -13,6 +14,7 @@ import com.whymertech.worldresetondeath.commands.NextSeedCommand;
 import com.whymertech.worldresetondeath.commands.ResetPlayerCommand;
 import com.whymertech.worldresetondeath.commands.ReviveCommand;
 import com.whymertech.worldresetondeath.commands.RoleCommand;
+import com.whymertech.worldresetondeath.commands.SpawnCommand;
 import com.whymertech.worldresetondeath.commands.AddSeedCommand;
 import com.whymertech.worldresetondeath.commands.GiveLobbyItemCommand;
 import com.whymertech.worldresetondeath.tabCompleters.ResetPlayerTabCompleter;
@@ -93,6 +95,8 @@ public class Plugin extends JavaPlugin implements Listener
         getCommand("nextseed").setExecutor(new NextSeedCommand(seedManager));
         getCommand("nextseed").setTabCompleter(new NextSeedCommand(seedManager));
         getCommand("revive").setExecutor(new ReviveCommand(gameManager));
+        getCommand("fishing").setExecutor(new FishingCommand());
+        getCommand("spawn").setExecutor(new SpawnCommand(this, gameManager));
         getCommand("games").setExecutor(new GamesCommand(gameManager));
         getCommand("givelobbyitem").setExecutor(new GiveLobbyItemCommand());   // Registering the addseed command
         getCommand("resetplayer").setExecutor(new ResetPlayerCommand(this, gameManager));   // Registering the addseed command

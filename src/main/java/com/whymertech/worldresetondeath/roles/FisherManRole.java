@@ -1,5 +1,8 @@
 package com.whymertech.worldresetondeath.roles;
 
+import net.kyori.adventure.text.Component;
+import net.kyori.adventure.text.JoinConfiguration;
+import net.kyori.adventure.text.format.NamedTextColor;
 import org.bukkit.Material;
 import org.bukkit.NamespacedKey;
 import org.bukkit.World;
@@ -15,14 +18,51 @@ import org.bukkit.event.player.PlayerItemConsumeEvent;
 import org.bukkit.inventory.EquipmentSlotGroup;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.meta.ItemMeta;
-import org.joml.Random;
 
 import com.whymertech.worldresetondeath.GameManager;
 
 import org.bukkit.Bukkit;
 import org.bukkit.Location;
 
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
+import java.util.concurrent.ThreadLocalRandom;
+
 public class FisherManRole extends GenericRole implements Listener {
+
+    /**
+     * Something a Fisherman can catch instead of the normal loot.
+     *
+     * @param chance    how many catches out of 1000 give this
+     * @param maxAmount the stack size is random, from 1 up to this
+     */
+    private record Drop(int chance, Material material, int maxAmount, Map<Enchantment, Integer> enchantments) {
+        Drop(int chance, Material material, int maxAmount) {
+            this(chance, material, maxAmount, Map.of());
+        }
+    }
+
+    /** Both the fishing and the /fishing list use this, so they always match. */
+    private static final List<Drop> DROPS = List.of(
+        new Drop(10, Material.BLAZE_ROD, 8),
+        new Drop(10, Material.ENDER_PEARL, 8),
+        new Drop(5, Material.NETHER_WART, 8),
+        new Drop(5, Material.SPAWNER, 1),
+        new Drop(5, Material.SOUL_SAND, 16),
+        new Drop(5, Material.FERMENTED_SPIDER_EYE, 4),
+        new Drop(5, Material.GUNPOWDER, 32),
+        new Drop(1, Material.DIAMOND_BOOTS, 16, Map.of(Enchantment.FEATHER_FALLING, 255)),
+        new Drop(1, Material.DIAMOND_SWORD, 4, Map.of(Enchantment.SHARPNESS, 7, Enchantment.LOOTING, 5)),
+        new Drop(1, Material.BOW, 4, Map.of(Enchantment.INFINITY, 1, Enchantment.MENDING, 1, Enchantment.POWER, 7)),
+        new Drop(1, Material.DIAMOND_PICKAXE, 4, Map.of(Enchantment.EFFICIENCY, 7, Enchantment.FORTUNE, 5)),
+        new Drop(1, Material.ENCHANTED_BOOK, 32, Map.of(Enchantment.MENDING, 1)),
+        new Drop(1, Material.SKELETON_SPAWN_EGG, 1),
+        new Drop(1, Material.IRON_GOLEM_SPAWN_EGG, 1),
+        new Drop(1, Material.VILLAGER_SPAWN_EGG, 1),
+        new Drop(1, Material.COW_SPAWN_EGG, 1),
+        new Drop(1, Material.ANCIENT_DEBRIS, 16)
+    );
 
     public double health = 20.0;
     public int speedLevel = 1;
@@ -89,6 +129,60 @@ public class FisherManRole extends GenericRole implements Listener {
         giveBasePickaxe();
         giveBaseShovel();
         super.player.getInventory().addItem(fishingRod, boat);
+        super.player.sendMessage(Component.text("Use /fishing to see your drop rates.", NamedTextColor.AQUA));
+    }
+
+    /** Picks what a catch gives, or null to keep the normal loot. */
+    public ItemStack rollDrop() {
+        ThreadLocalRandom random = ThreadLocalRandom.current();
+        int roll = random.nextInt(1000);
+
+        for (Drop drop : DROPS) {
+            roll -= drop.chance();
+            if (roll >= 0) continue;
+
+            ItemStack item = new ItemStack(drop.material(), random.nextInt(drop.maxAmount()) + 1);
+            drop.enchantments().forEach((enchantment, level) -> {
+                if (drop.material() == Material.ENCHANTED_BOOK) {
+                    enchantBook(enchantment, level, item);
+                } else {
+                    enchantItem(enchantment, level, item);
+                }
+            });
+            return item;
+        }
+        return null;
+    }
+
+    /** The chance of every special catch, ready to show in chat. */
+    public static List<Component> describeDrops() {
+        List<Component> lines = new ArrayList<>();
+        lines.add(Component.text("Fisherman drop rates, per catch", NamedTextColor.YELLOW));
+
+        int normalLoot = 1000;
+        for (Drop drop : DROPS) {
+            normalLoot -= drop.chance();
+
+            Component line = percentage(drop.chance()).append(Component.translatable(drop.material().translationKey(), NamedTextColor.WHITE));
+            if (drop.maxAmount() > 1) {
+                line = line.append(Component.text(" x1-" + drop.maxAmount(), NamedTextColor.GRAY));
+            }
+            if (!drop.enchantments().isEmpty()) {
+                List<Component> enchantments = new ArrayList<>();
+                drop.enchantments().forEach((enchantment, level) ->
+                    enchantments.add(enchantment.description().append(Component.text(" " + level))));
+                line = line.append(Component.text(" (", NamedTextColor.GRAY)
+                    .append(Component.join(JoinConfiguration.commas(true), enchantments))
+                    .append(Component.text(")")));
+            }
+            lines.add(line);
+        }
+        lines.add(percentage(normalLoot).append(Component.text("Normal fishing loot", NamedTextColor.WHITE)));
+        return lines;
+    }
+
+    private static Component percentage(int outOfThousand) {
+        return Component.text(outOfThousand / 10 + "." + outOfThousand % 10 + "% ", NamedTextColor.AQUA);
     }
 
     @EventHandler
@@ -99,64 +193,9 @@ public class FisherManRole extends GenericRole implements Listener {
             Role playRole = super.gameManager.getRole(player);
             // Check if the player has the fisherman role
             if (playRole instanceof FisherManRole) {
-                Random random = new Random();
-                int chance = random.nextInt(1000); // 0 to 999
-
-                // Get the caught item
-                Item caught = (Item) event.getCaught();
-                ItemStack newItem;
-
-                Bukkit.getPluginManager().getPlugin("worldresetondeath").getLogger().info("Fishing chance: " + chance);
-                if (chance < 10) {
-                    newItem = new ItemStack(Material.BLAZE_ROD, random.nextInt(8) + 1);
-                } else if (chance < 15) {
-                    newItem = new ItemStack(Material.NETHER_WART, random.nextInt(8) + 1);
-                } else if (chance < 25) {
-                    newItem = new ItemStack(Material.ENDER_PEARL, random.nextInt(8) + 1);
-                } else if (chance < 30) {
-                    newItem = new ItemStack(Material.SPAWNER);
-                } else if (chance < 35) {
-                    newItem = new ItemStack(Material.SOUL_SAND, random.nextInt(16) + 1);
-                } else if (chance < 40) {
-                    newItem = new ItemStack(Material.FERMENTED_SPIDER_EYE, random.nextInt(4) + 1);
-                } else if (chance < 45) {
-                    newItem = new ItemStack(Material.GUNPOWDER, random.nextInt(32) + 1);
-                } else if (chance == 990) {
-                    newItem = new ItemStack(Material.DIAMOND_BOOTS, random.nextInt(16) + 1);
-                    super.enchantItem(Enchantment.FEATHER_FALLING, 255, newItem);
-                } else if (chance == 991) {
-                    newItem = new ItemStack(Material.DIAMOND_SWORD, random.nextInt(4) + 1);
-                    super.enchantItem(Enchantment.SHARPNESS, 7, newItem);
-                    super.enchantItem(Enchantment.LOOTING, 5, newItem);
-                } else if (chance == 992) {
-                    newItem = new ItemStack(Material.BOW, random.nextInt(4) + 1);
-                    super.enchantItem(Enchantment.INFINITY, 1, newItem);
-                    super.enchantItem(Enchantment.MENDING, 1, newItem);
-                    super.enchantItem(Enchantment.POWER, 7, newItem);
-                } else if (chance == 993) {
-                    newItem = new ItemStack(Material.DIAMOND_PICKAXE, random.nextInt(4) + 1);
-                    super.enchantItem(Enchantment.EFFICIENCY, 7, newItem);
-                    super.enchantItem(Enchantment.FORTUNE, 5, newItem);
-                } else if (chance == 994) {
-                    newItem = new ItemStack(Material.ENCHANTED_BOOK, random.nextInt(32) + 1);
-                    super.enchantBook(Enchantment.MENDING, 1, newItem);
-                } else if (chance == 995) {
-                    newItem = new ItemStack(Material.SKELETON_SPAWN_EGG);
-                } else if (chance == 996) {
-                    newItem = new ItemStack(Material.IRON_GOLEM_SPAWN_EGG);
-                } else if (chance == 997) {
-                    newItem = new ItemStack(Material.VILLAGER_SPAWN_EGG);
-                } else if (chance == 998) {
-                    newItem = new ItemStack(Material.COW_SPAWN_EGG);
-                } else if (chance == 999) {
-                    newItem = new ItemStack(Material.ANCIENT_DEBRIS, random.nextInt(16) + 1);
-                } else {
-                    return;
-                }
-
-                // Replace the original item with the new item
-                if (newItem != null) {
-                    caught.setItemStack(newItem);
+                ItemStack drop = rollDrop();
+                if (drop != null && event.getCaught() instanceof Item caught) {
+                    caught.setItemStack(drop);
                 }
             }
         }

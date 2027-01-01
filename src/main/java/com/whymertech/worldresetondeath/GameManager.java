@@ -251,6 +251,11 @@ public class GameManager {
     }
 
     public void addPlayer(Player player) {
+        if (!gameLog.getBoolean(gamePath("entered"), countJoinedPlayers() > 0)) {
+            // The clock has been running since the world was created, while everyone was in the lobby
+            Bukkit.getWorld(WORLD_NAME).setFullTime(0);
+        }
+        gameLog.set(gamePath("entered"), true);
         gameLog.set(playerPath(player.getUniqueId(), "name"), player.getName());
         gameLog.set(playerPath(player.getUniqueId(), "joined"), true);
         saveGameLog();

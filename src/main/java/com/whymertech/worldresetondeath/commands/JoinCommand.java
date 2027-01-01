@@ -32,11 +32,13 @@ public class JoinCommand implements CommandExecutor {
                             sender.sendMessage("Joining World...");
                             plugin.getLogger().info(sender.getName() + " executed /join command");
                             teleportPlayerToWorld(player);
+                            gameManager.getObjectiveManager().showObjective(player);
                         } else {
                             if (gameManager.getRole(player) != null) {
                                 sender.sendMessage("Brace yourself.");
                                 plugin.getLogger().info(sender.getName() + " executed /join command");
                                 gameManager.addPlayer(player);
+                                gameManager.getObjectiveManager().showObjective(player);
                             } else {
                                 player.sendMessage("You must select a role first.");
                             }
