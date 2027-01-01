@@ -109,6 +109,9 @@ public class Plugin extends JavaPlugin implements Listener
         DeathListener deathListener = new DeathListener(this, gameManager);
         deathListener.start();
         getServer().getPluginManager().registerEvents(deathListener, this);
+        NewRunOffer newRunOffer = new NewRunOffer(gameManager, deathListener);
+        newRunOffer.start(this);
+        getCommand("newrun").setExecutor(newRunOffer);
         getServer().getPluginManager().registerEvents(new PlayerListener(gameManager), this);
         getServer().getPluginManager().registerEvents(new DoubleJumpListener(this, gameManager), this);
         getServer().getPluginManager().registerEvents(new AnvilListener(gameManager), this);
@@ -164,6 +167,10 @@ public class Plugin extends JavaPlugin implements Listener
         SettingsMenu settings = new SettingsMenu(gameManager, augments, scaler);
         getServer().getPluginManager().registerEvents(settings, this);
         getCommand("settings").setExecutor(settings);
+        new PlayerStats(gameManager).start(this);
+        StatsMenu stats = new StatsMenu(gameManager);
+        getServer().getPluginManager().registerEvents(stats, this);
+        getCommand("stats").setExecutor(stats);
         LobbyItemListener roleMenu = new LobbyItemListener(gameManager, unlocks, settings);
         getServer().getPluginManager().registerEvents(roleMenu, this);
         new Ambushes(gameManager, augments).start(this);

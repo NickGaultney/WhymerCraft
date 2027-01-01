@@ -20,7 +20,7 @@ public class GiveLobbyItemCommand implements CommandExecutor {
             ItemStack lobbyItem = LobbyManager.createLobbyItem();
 
             // Give the item to the player
-            player.getInventory().addItem(lobbyItem);
+            player.getInventory().addItem(lobbyItem, LobbyManager.createStatsItem());
             player.sendMessage(ChatColor.GREEN + "You have been given the Lobby Item!");
 
             return true;

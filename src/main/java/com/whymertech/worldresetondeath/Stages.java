@@ -103,6 +103,7 @@ public class Stages implements Listener {
 
         Component item = Component.translatable(gameManager.getObjectiveMaterial().translationKey(), NamedTextColor.GOLD);
         gameManager.clearObjective();
+        PlayerStats.countObjective(player);
         int cleared = gameManager.getClearedObjectives().size();
         Material next = nextObjective(gameManager.getClearedObjectives());
 

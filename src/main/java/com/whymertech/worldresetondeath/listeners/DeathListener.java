@@ -1,5 +1,6 @@
 package com.whymertech.worldresetondeath.listeners;
 
+import com.whymertech.worldresetondeath.PlayerStats;
 import com.whymertech.worldresetondeath.HomeBase;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.format.NamedTextColor;
@@ -154,6 +155,7 @@ public class DeathListener implements Listener {
             return;
         }
 
+        PlayerStats.countDeath(player, event.getDamageSource());
         if (gameManager.wouldRespawn(player)) {
             if (event.deathMessage() != null) Bukkit.broadcast(event.deathMessage());
             player.closeInventory();
@@ -277,7 +279,8 @@ public class DeathListener implements Listener {
         }
     }
 
-    private void gameOver(UUID playerUuid, String playerName) {
+    /** Ends the run because this player died. */
+    public void gameOver(UUID playerUuid, String playerName) {
         logDeath(playerUuid, playerName);
         gameManager.resetGame("Lost when " + playerName + " died");
     }

@@ -58,6 +58,13 @@ Players open the menu with the eye of ender in the lobby. It has the roles, the 
 | `/nextseed <seed>`, `random` or `pool` | The seed of the next run |
 | `/kys` | Ends the run and starts a new one |
 
+Players can also use `/settings`, and these:
+
+| Command | What it does |
+|---|---|
+| `/stats [player]` | What someone has done in all runs together. The book in the lobby opens it too |
+| `/newrun` | Starts over, if you're dead and nobody else is online |
+
 Every command is in [plugin.yml](src/main/resources/plugin.yml).
 
 **The home base** starts with its potions in the ender chest. Someone has to put them in the dispenser before it can revive anyone. Each potion revives one player. The splash also weakens players within about 4 blocks.

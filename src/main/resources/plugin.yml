@@ -42,6 +42,12 @@ commands:
   settings:
     description: See the settings of this run. Anyone can change them until the first player joins, and their own handicaps at any time
     usage: /settings
+  newrun:
+    description: Start over when you're dead and nobody else is online
+    usage: /newrun
+  stats:
+    description: See what you or someone else has done in all runs together
+    usage: /stats [player]
   minerspawn:
     description: Show or choose where Miners start a run
     usage: /minerspawn [underground | spawn]

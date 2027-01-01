@@ -236,6 +236,32 @@ public class GameManager {
         return history;
     }
 
+    /** A run that someone took part in. The result is null while it's still going, and old runs may not have a role. */
+    public record PlayedRun(String role, String result) {
+        public boolean isWon() {
+            return result != null && result.startsWith("Won");
+        }
+
+        /** Whether the run ended because this player died. */
+        public boolean isEndedBy(Player player) {
+            return result != null && result.startsWith("Lost when " + player.getName() + " died");
+        }
+    }
+
+    public List<PlayedRun> getRunsOf(Player player) {
+        List<PlayedRun> runs = new ArrayList<>();
+        for (int number = 1; number <= gameNumber; number++) {
+            String run = "games.game_" + number + ".";
+            // Logs from before the 26.4.1 update used the name as the key
+            for (String key : List.of(player.getUniqueId().toString(), player.getName())) {
+                if (!gameLog.getBoolean(run + "players." + key + ".joined")) continue;
+                runs.add(new PlayedRun(gameLog.getString(run + "players." + key + ".role"), gameLog.getString(run + "result")));
+                break;
+            }
+        }
+        return runs;
+    }
+
     private void startNewGame(SeedManager.SeedChoice seed) {
         gameNumber++;
         mobMultiplier = 1.0;
@@ -593,7 +619,7 @@ public class GameManager {
         player.setRespawnLocation(null); // Forget beds from the previous world
 
         player.teleport(getLobbySpawnLocation());
-        player.getInventory().addItem(LobbyManager.createLobbyItem());
+        player.getInventory().addItem(LobbyManager.createLobbyItem(), LobbyManager.createStatsItem());
     }
 
     /** Drops cached objects that hold on to a player who has logged off. */
@@ -621,6 +647,7 @@ public class GameManager {
 
         Player player = Bukkit.getPlayer(uuid);
         if (player != null) {
+            PlayerStats.countRevival(player);
             returnToSurvival(player, location);
         }
     }
