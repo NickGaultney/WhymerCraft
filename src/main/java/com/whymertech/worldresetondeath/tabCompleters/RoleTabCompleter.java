@@ -10,7 +10,8 @@ import java.util.List;
 
 public class RoleTabCompleter implements TabCompleter {
 
-    private final List<String> roles = List.of("Drowned", "TheHat", "Adventurer", "Farmer", "Miner", "Rogue", "Archer", "Fisherman", "Blacksmith", "Enchanter", "Undead"); // Replace with your roles
+    private final List<String> roles = List.of("Drowned", "TheHat", "Adventurer", "Farmer", "Miner", "Rogue", "Archer", "Fisherman", "Blacksmith", "Enchanter", "Undead",
+        "Barbarian", "MadScientist", "BloodMedic", "Scout", "TrailBlazer", "Trapper", "Glutton");
 
     @Override
     public List<String> onTabComplete(CommandSender sender, Command command, String alias, String[] args) {

@@ -16,12 +16,19 @@ import org.bukkit.entity.Player;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.meta.EnchantmentStorageMeta;
 import org.bukkit.inventory.meta.ItemMeta;
+import org.bukkit.persistence.PersistentDataType;
 import org.bukkit.potion.PotionEffect;
 import org.bukkit.potion.PotionEffectType;
 
 import com.whymertech.worldresetondeath.GameManager;
+import com.whymertech.worldresetondeath.Plugin;
+import com.whymertech.worldresetondeath.listeners.CraftingListener;
 
 public class GenericRole implements Role {
+
+    private static final NamespacedKey ROLE_ITEM = new NamespacedKey("worldresetondeath", "role_item");
+    private static final NamespacedKey ROLE_BONUS = new NamespacedKey("worldresetondeath", "role_bonus");
+    private static final List<Attribute> ROLE_ATTRIBUTES = List.of(Attribute.WATER_MOVEMENT_EFFICIENCY, Attribute.FALL_DAMAGE_MULTIPLIER);
 
     public Player player;
     public GameManager gameManager;
@@ -207,6 +214,43 @@ public class GenericRole implements Role {
                 speed.removeModifier(modifier);
             }
         }
+        for (Attribute attribute : ROLE_ATTRIBUTES) {
+            setRoleBonus(player, attribute, 0, AttributeModifier.Operation.ADD_NUMBER);
+        }
+    }
+
+    /** Changes one of the ROLE_ATTRIBUTES, or puts it back to normal if the amount is 0. It's never saved with the player. */
+    protected static void setRoleBonus(Player player, Attribute attribute, double amount, AttributeModifier.Operation operation) {
+        AttributeInstance instance = player.getAttribute(attribute);
+        AttributeModifier current = instance.getModifier(ROLE_BONUS);
+        if ((current == null ? 0 : current.getAmount()) == amount) return;
+
+        instance.removeModifier(ROLE_BONUS);
+        if (amount != 0) {
+            instance.addTransientModifier(new AttributeModifier(ROLE_BONUS, amount, operation, EquipmentSlotGroup.ANY));
+        }
+    }
+
+    protected static double missingHealth(Player player) {
+        return player.getAttribute(Attribute.MAX_HEALTH).getValue() - player.getHealth();
+    }
+
+    protected static void heal(Player player, double amount) {
+        player.setHealth(player.getHealth() + Math.min(amount, missingHealth(player)));
+    }
+
+    /** Creates an item that does something special for a role. It can't be used in crafting. */
+    protected static ItemStack createRoleItem(Material material, String id, String name) {
+        ItemStack item = new ItemStack(material);
+        item.editMeta(meta -> {
+            meta.displayName(Component.text(name, NamedTextColor.GOLD).decoration(TextDecoration.ITALIC, false));
+            meta.getPersistentDataContainer().set(ROLE_ITEM, PersistentDataType.STRING, id);
+        });
+        return CraftingListener.setUncraftable(Plugin.getPlugin(Plugin.class), item);
+    }
+
+    protected static boolean isRoleItem(ItemStack item, String id) {
+        return item != null && id.equals(item.getPersistentDataContainer().get(ROLE_ITEM, PersistentDataType.STRING));
     }
 
     /**

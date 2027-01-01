@@ -117,6 +117,10 @@ public class ArcherRole extends GenericRole implements Listener{
     public List<String> pros() {
         return List.of(
             "Infinity bow with Power 5 and Flame",
+            "Press your swap hands key (F) with the bow to change how it shoots:",
+            "  Single Shot: very fast with no need to draw fully, but 40% damage",
+            "  Volley: 5 arrows in a row. Spread Shot: 7 arrows at once",
+            "  Crossbow Shot: hits 4x harder than normal with big knockback, but takes 5 seconds to reload",
             "Very fast, and can double jump",
             "Much less fall damage while wearing your boots",
             "Your arrows get stronger along with the mobs");

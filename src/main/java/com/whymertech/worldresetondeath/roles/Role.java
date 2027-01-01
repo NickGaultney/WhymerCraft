@@ -19,6 +19,15 @@ public interface Role {
         return true;
     }
 
+    /** Called every second while the player is in the run. */
+    default void everySecond() {
+    }
+
+    /** Whether two rows of the player's inventory are locked. */
+    default boolean hasHalfInventory() {
+        return false;
+    }
+
     /** What's good and bad about the role, for the description players get when they enter a run. */
     List<String> pros();
     List<String> cons();

@@ -22,6 +22,7 @@ import org.bukkit.entity.Projectile;
 import org.joml.Random;
 
 import com.whymertech.worldresetondeath.GameManager;
+import com.whymertech.worldresetondeath.roles.TrapperRole;
 
 public class MobDamageListener implements Listener {
 
@@ -55,7 +56,7 @@ public class MobDamageListener implements Listener {
 
     @EventHandler
     public void onCreatureSpawn(CreatureSpawnEvent event) {
-        if (gameManager.mobMultiplier == 1.0) return;
+        if (gameManager.mobMultiplier == 1.0 || event.getEntity().getPersistentDataContainer().has(TrapperRole.TRAPPED)) return;
 
         int deathCount = (int) (gameManager.mobMultiplier / 0.25) - 4;
 

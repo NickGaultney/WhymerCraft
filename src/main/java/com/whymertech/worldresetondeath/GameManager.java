@@ -22,6 +22,13 @@ import com.whymertech.worldresetondeath.roles.Role;
 import com.whymertech.worldresetondeath.roles.RogueRole;
 import com.whymertech.worldresetondeath.roles.TheHatRole;
 import com.whymertech.worldresetondeath.roles.UndeadRole;
+import com.whymertech.worldresetondeath.roles.BarbarianRole;
+import com.whymertech.worldresetondeath.roles.MadScientistRole;
+import com.whymertech.worldresetondeath.roles.BloodMedicRole;
+import com.whymertech.worldresetondeath.roles.ScoutRole;
+import com.whymertech.worldresetondeath.roles.TrailBlazerRole;
+import com.whymertech.worldresetondeath.roles.TrapperRole;
+import com.whymertech.worldresetondeath.roles.GluttonRole;
 
 import java.io.File;
 import java.io.IOException;
@@ -276,6 +283,18 @@ public class GameManager {
 
     public boolean playerHasJoined(Player player) {
         return gameLog.getBoolean(playerPath(player.getUniqueId(), "joined"), false);
+    }
+
+    /** Whether this player is alive and in the run right now. */
+    public boolean isPlaying(Player player) {
+        return player.getGameMode() == GameMode.SURVIVAL && !player.isDead() && isGameWorld(player.getWorld()) && playerHasJoined(player);
+    }
+
+    /** Everyone else who is alive and in the run. */
+    public List<Player> getTeammates(Player player) {
+        return Bukkit.getOnlinePlayers().stream()
+            .filter(other -> !other.equals(player) && isPlaying(other) && getRole(other) != null)
+            .map(Player.class::cast).toList();
     }
 
     public void addPlayer(Player player) {
@@ -597,7 +616,7 @@ public class GameManager {
 
     /** Returns null if there is no role with that name. */
     public Role getRoleFromName(Player player, String roleName) {
-        return switch (roleName.toLowerCase()) {
+        return switch (roleName.toLowerCase().replace(" ", "")) {
             case "adventurer" -> new AdventurerRole(player);
             case "miner" -> new MinerRole(player);
             case "farmer" -> new FarmerRole(player);
@@ -609,6 +628,13 @@ public class GameManager {
             case "enchanter" -> new EnchanterRole(player);
             case "thehat" -> new TheHatRole(player);
             case "undead" -> new UndeadRole(player);
+            case "barbarian" -> new BarbarianRole(player);
+            case "madscientist" -> new MadScientistRole(player);
+            case "bloodmedic" -> new BloodMedicRole(player);
+            case "scout" -> new ScoutRole(player);
+            case "trailblazer" -> new TrailBlazerRole(player);
+            case "trapper" -> new TrapperRole(player);
+            case "glutton" -> new GluttonRole(player);
             default -> null;
         };
     }

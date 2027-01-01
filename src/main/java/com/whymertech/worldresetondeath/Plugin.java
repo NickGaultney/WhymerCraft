@@ -23,6 +23,7 @@ import com.whymertech.worldresetondeath.commands.GiveLobbyItemCommand;
 import com.whymertech.worldresetondeath.tabCompleters.ResetPlayerTabCompleter;
 import com.whymertech.worldresetondeath.tabCompleters.RoleTabCompleter;
 
+import org.bukkit.entity.Player;
 import org.bukkit.event.Listener;
 
 
@@ -90,6 +91,16 @@ public class Plugin extends JavaPlugin implements Listener
         getServer().getPluginManager().registerEvents(new ArcherRole(gameManager), this);
         getServer().getPluginManager().registerEvents(new RogueRole(gameManager), this);
         getServer().getPluginManager().registerEvents(new TheHatRole(gameManager), this);
+        getServer().getPluginManager().registerEvents(new ArcherShots(gameManager), this);
+        getServer().getPluginManager().registerEvents(new HalfInventory(), this);
+        getServer().getPluginManager().registerEvents(new BarbarianRole(gameManager), this);
+        getServer().getPluginManager().registerEvents(new MadScientistRole(gameManager), this);
+        getServer().getPluginManager().registerEvents(new BloodMedicRole(gameManager), this);
+        getServer().getPluginManager().registerEvents(new ScoutRole(gameManager), this);
+        getServer().getPluginManager().registerEvents(new TrailBlazerRole(gameManager), this);
+        getServer().getPluginManager().registerEvents(new TrapperRole(gameManager), this);
+        getServer().getPluginManager().registerEvents(new GluttonRole(gameManager), this);
+        getServer().getScheduler().runTaskTimer(this, this::updateRoles, 20, 20);
 
         Augments augments = new Augments(gameManager);
         augments.start(this);
@@ -122,6 +133,15 @@ public class Plugin extends JavaPlugin implements Listener
         new BlackSmithRecipes(this);
 
         getLogger().info("WorldResetOnDeath plugin has been enabled!");
+    }
+
+    private void updateRoles() {
+        for (Player player : getServer().getOnlinePlayers()) {
+            Role role = gameManager.getRole(player);
+            if (role == null || !gameManager.isPlaying(player)) continue;
+            if (role.hasHalfInventory()) HalfInventory.lock(player);
+            role.everySecond();
+        }
     }
 
     @Override

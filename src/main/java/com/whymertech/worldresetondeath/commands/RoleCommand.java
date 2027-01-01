@@ -30,7 +30,7 @@ public class RoleCommand implements CommandExecutor {
             return true;
         }
 
-        String roleName = args[0];
+        String roleName = String.join("", args); // Some names have a space in them
         Role role;
 
         if (gameManager.playerHasJoined(player)) {
