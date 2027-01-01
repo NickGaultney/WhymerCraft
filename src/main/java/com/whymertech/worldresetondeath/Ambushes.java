@@ -46,9 +46,13 @@ public class Ambushes {
     private static final int PREFERRED_DISTANCE = 8;
     private static final int MIN_DISTANCE = 4;
 
-    private static final List<EntityType> CAVE_MOBS = List.of(EntityType.ZOMBIE, EntityType.SKELETON, EntityType.CAVE_SPIDER, EntityType.CREEPER);
+    /** No skeletons, because in a tunnel they shoot the other mobs in the back and start a fight. */
+    private static final List<EntityType> CAVE_MOBS = List.of(EntityType.ZOMBIE, EntityType.CAVE_SPIDER, EntityType.CREEPER);
     private static final List<EntityType> NIGHT_MOBS = List.of(EntityType.ZOMBIE, EntityType.SKELETON, EntityType.SPIDER, EntityType.CREEPER);
     private static final List<EntityType> DAY_MOBS = List.of(EntityType.HUSK, EntityType.SPIDER, EntityType.CREEPER); // They don't burn
+
+    private static final List<EntityType> SWIMMER_MOBS = List.of(EntityType.DROWNED, EntityType.DROWNED, EntityType.GUARDIAN);
+    private static final List<EntityType> BOAT_MOBS = List.of(EntityType.GUARDIAN);
 
     private static final List<BlockFace> SIDES = List.of(BlockFace.NORTH, BlockFace.EAST, BlockFace.SOUTH, BlockFace.WEST, BlockFace.UP, BlockFace.DOWN);
 
@@ -113,10 +117,9 @@ public class Ambushes {
             if (water == null) return false;
             spots = findSpots(water, Ambushes::isWater, block -> isWater(block.getRelative(BlockFace.UP)));
 
-            // By day, drowned ignore anyone who isn't in the water. Guardians don't, but they hit harder
-            boolean drowned = swimming || !world.isDayTime();
-            types = List.of(drowned ? EntityType.DROWNED : EntityType.GUARDIAN);
-            if (!drowned) size = (size + 1) / 2;
+            // Drowned only swim up to players who are in the water. Guardians also reach boats, but they hit harder
+            types = swimming ? SWIMMER_MOBS : BOAT_MOBS;
+            if (!swimming) size = (size + 1) / 2;
         }
         if (spots.isEmpty()) return false;
 
