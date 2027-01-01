@@ -12,6 +12,7 @@ import com.whymertech.worldresetondeath.commands.JoinCommand;
 import com.whymertech.worldresetondeath.commands.KysCommand;
 import com.whymertech.worldresetondeath.commands.LobbyCommand;
 import com.whymertech.worldresetondeath.commands.NextSeedCommand;
+import com.whymertech.worldresetondeath.commands.ObjectiveCommand;
 import com.whymertech.worldresetondeath.commands.ResetPlayerCommand;
 import com.whymertech.worldresetondeath.commands.ReviveCommand;
 import com.whymertech.worldresetondeath.commands.RoleCommand;
@@ -109,6 +110,7 @@ public class Plugin extends JavaPlugin implements Listener
         getCommand("nextseed").setTabCompleter(new NextSeedCommand(seedManager));
         getCommand("revive").setExecutor(new ReviveCommand(gameManager));
         getCommand("augments").setExecutor(new AugmentsCommand(gameManager, augments));
+        getCommand("objective").setExecutor(new ObjectiveCommand(gameManager));
         getCommand("scaling").setExecutor(new ScalingCommand(gameManager, scaler));
         getCommand("fishing").setExecutor(new FishingCommand());
         getCommand("spawn").setExecutor(new SpawnCommand(this, gameManager));

@@ -631,6 +631,15 @@ public class GameManager {
         return objectiveManager;
     }
 
+    /** Changes what the current run needs, and tells everyone who's in it. */
+    public void setObjective(Material objective) {
+        objectiveMaterial = objective;
+        gameLog.set("current_game.objective", objective.getKey().toString());
+        gameLog.set(gamePath("objective"), objective.getKey().toString());
+        objectiveManager.replaceObjectiveBook(); // Also saves the game log
+        Bukkit.getOnlinePlayers().forEach(objectiveManager::showObjective);
+    }
+
     public Material getObjectiveMaterial() {
         return objectiveMaterial;
     }

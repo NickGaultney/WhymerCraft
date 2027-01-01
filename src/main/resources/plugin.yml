@@ -36,6 +36,9 @@ commands:
   augments:
     description: Choose how many augments there are each day
     usage: /augments [on | off | 1 | 2 | 3]
+  objective:
+    description: Show or change what the current run needs
+    usage: /objective [item]
   scaling:
     description: Choose whether mobs ambush players and get more dangerous every 2 nights
     usage: /scaling [on | off]

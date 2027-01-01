@@ -1,7 +1,6 @@
 package com.whymertech.worldresetondeath;
 
 import java.time.Duration;
-import java.util.Arrays;
 import java.util.Base64;
 import java.util.List;
 import java.util.Random;
@@ -27,6 +26,17 @@ import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.meta.BookMeta;
 
 public class ObjectiveManager implements Listener {
+
+    public static final List<Material> OBJECTIVES = List.of(
+        Material.RECOVERY_COMPASS,
+        Material.ELYTRA,
+        Material.DRAGON_BREATH,
+        Material.NETHER_STAR,
+        Material.TOTEM_OF_UNDYING,
+        Material.DRAGON_EGG,
+        Material.HEAVY_CORE
+    );
+    private static final String BOOK_TITLE = "Objective Material";
 
     private Plugin plugin;
     private Inventory globalInventory;
@@ -120,39 +130,12 @@ public class ObjectiveManager implements Listener {
     }
 
     public Material selectRandomObjective() {
-        List<Material> objectives = Arrays.asList(
-            Material.RECOVERY_COMPASS,
-            Material.ELYTRA,
-            Material.DRAGON_BREATH,
-            Material.NETHER_STAR,
-            Material.TOTEM_OF_UNDYING,
-            Material.DRAGON_EGG,
-            Material.HEAVY_CORE
-        );
-
-        Random random = new Random();
-        return objectives.get(random.nextInt(objectives.size()));
+        return OBJECTIVES.get(new Random().nextInt(OBJECTIVES.size()));
     }
 
+    /** Returns null if it isn't one of the objectives. */
     public Material getMaterialFromString(String s) {
-        switch (s) {
-            case "minecraft:recovery_compass":
-                return Material.RECOVERY_COMPASS;
-            case "minecraft:elytra":
-                return Material.ELYTRA;
-            case "minecraft:dragon_breath":
-                return Material.DRAGON_BREATH;
-            case "minecraft:nether_star":
-                return Material.NETHER_STAR;
-            case "minecraft:totem_of_undying":
-                return Material.TOTEM_OF_UNDYING;
-            case "minecraft:dragon_egg":
-                return Material.DRAGON_EGG;
-            case "minecraft:heavy_core":
-                return Material.HEAVY_CORE;
-            default:
-                return null;
-        }
+        return OBJECTIVES.stream().filter(material -> material.getKey().toString().equals(s)).findFirst().orElse(null);
     }
 
     /** Shows a player what the run needs, in big text on screen and in chat. */
@@ -168,27 +151,31 @@ public class ObjectiveManager implements Listener {
         }, 30);
     }
 
-    public void giveObjectiveBook() {
-        // Get the objective material from the game manager
-        Material objectiveMaterial = gameManager.getObjectiveMaterial();
+    private void giveObjectiveBook() {
+        globalInventory.setItem(0, createObjectiveBook());
+    }
 
-        // Create a new ItemStack for the book
-        ItemStack book = new ItemStack(Material.WRITTEN_BOOK);
-
-        // Create and set up the book's metadata
-        BookMeta bookMeta = (BookMeta) book.getItemMeta();
-        if (bookMeta != null) {
-            bookMeta.setTitle("Objective Material");
-            bookMeta.setAuthor("Game Manager");
-            
-            // Add the material's name as the content of the first page
-            bookMeta.addPage("The objective material is: " + objectiveMaterial.name());
-            
-            // Apply the meta to the book item
-            book.setItemMeta(bookMeta);
+    /** Swaps the book for one with the new objective, without touching anything players keep in the chest. */
+    public void replaceObjectiveBook() {
+        for (int slot = 0; slot < globalInventory.getSize(); slot++) {
+            ItemStack item = globalInventory.getItem(slot);
+            if (item != null && item.getItemMeta() instanceof BookMeta book && BOOK_TITLE.equals(book.getTitle())) {
+                globalInventory.setItem(slot, createObjectiveBook());
+                saveChest();
+                return;
+            }
         }
+        globalInventory.addItem(createObjectiveBook()); // Someone took the old one out
+        saveChest();
+    }
 
-        // Fill the inventory with the book (placing it in the first slot as an example)
-        this.globalInventory.setItem(0, book);
+    private ItemStack createObjectiveBook() {
+        ItemStack book = new ItemStack(Material.WRITTEN_BOOK);
+        BookMeta bookMeta = (BookMeta) book.getItemMeta();
+        bookMeta.setTitle(BOOK_TITLE);
+        bookMeta.setAuthor("Game Manager");
+        bookMeta.addPage("The objective material is: " + gameManager.getObjectiveMaterial().name());
+        book.setItemMeta(bookMeta);
+        return book;
     }
 }
