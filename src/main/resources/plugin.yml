@@ -30,3 +30,6 @@ commands:
   games:
     description: Show the games played so far and their seeds
     usage: /games [page]
+  revive:
+    description: Choose whether dead players can be revived
+    usage: /revive [on | off]

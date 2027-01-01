@@ -11,6 +11,7 @@ import com.whymertech.worldresetondeath.commands.KysCommand;
 import com.whymertech.worldresetondeath.commands.LobbyCommand;
 import com.whymertech.worldresetondeath.commands.NextSeedCommand;
 import com.whymertech.worldresetondeath.commands.ResetPlayerCommand;
+import com.whymertech.worldresetondeath.commands.ReviveCommand;
 import com.whymertech.worldresetondeath.commands.RoleCommand;
 import com.whymertech.worldresetondeath.commands.AddSeedCommand;
 import com.whymertech.worldresetondeath.commands.GiveLobbyItemCommand;
@@ -91,6 +92,7 @@ public class Plugin extends JavaPlugin implements Listener
         getCommand("addseed").setExecutor(new AddSeedCommand(seedManager));   // Registering the addseed command
         getCommand("nextseed").setExecutor(new NextSeedCommand(seedManager));
         getCommand("nextseed").setTabCompleter(new NextSeedCommand(seedManager));
+        getCommand("revive").setExecutor(new ReviveCommand(gameManager));
         getCommand("games").setExecutor(new GamesCommand(gameManager));
         getCommand("givelobbyitem").setExecutor(new GiveLobbyItemCommand());   // Registering the addseed command
         getCommand("resetplayer").setExecutor(new ResetPlayerCommand(this, gameManager));   // Registering the addseed command

@@ -65,6 +65,14 @@ public class DeathListener implements Listener {
             return;
         }
 
+        boolean canRevive = gameManager.isReviveEnabled();
+        if (!canRevive && gameManager.countJoinedPlayers() <= 1) {
+            // Playing alone without revives, so there is nobody left to carry on
+            Bukkit.broadcastMessage(player.getName() + " died, and there are no revives in this run.");
+            gameOver(player.getUniqueId(), player.getName());
+            return;
+        }
+
         Component deathMessage = event.deathMessage();
         if (deathMessage != null) {
             Bukkit.broadcast(deathMessage);
@@ -74,7 +82,11 @@ public class DeathListener implements Listener {
         gameManager.addDeadPlayer(player);
         player.closeInventory();
         player.setGameMode(GameMode.SPECTATOR);
-        spawnPlayerZombie(player);
+        if (canRevive) {
+            spawnPlayerZombie(player);
+        } else {
+            Bukkit.broadcastMessage(player.getName() + " can't be revived in this run. One more death ends it.");
+        }
         teleportToSpawn(player);
     }
 

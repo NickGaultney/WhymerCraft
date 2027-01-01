@@ -207,11 +207,44 @@ public class GameManager {
         gameLog.set(gamePath("started"), LocalDateTime.now().format(LOG_TIME));
         gameLog.set(gamePath("mobMultiplier"), mobMultiplier);
         gameLog.set(gamePath("objective"), objective);
+        gameLog.set(gamePath("revive"), isReviveEnabledForNewRuns());
 
         objectiveManager.resetGlobalInventory(); // Also saves the game log
     }
 
     // ---------------------------------------------------------------- Players
+
+    /** Whether dead players can be revived in the current run. */
+    public boolean isReviveEnabled() {
+        return gameLog.getBoolean(gamePath("revive"), true);
+    }
+
+    /**
+     * Turns reviving on or off for every new run, and for the current one if nobody has joined it yet.
+     *
+     * @return whether it applies to the current run
+     */
+    public boolean setReviveEnabled(boolean enabled) {
+        gameLog.set("revive", enabled);
+        boolean appliesNow = gameNumber > 0 && countJoinedPlayers() == 0;
+        if (appliesNow) {
+            gameLog.set(gamePath("revive"), enabled);
+        }
+        saveGameLog();
+        return appliesNow;
+    }
+
+    /** Whether new runs allow reviving. */
+    public boolean isReviveEnabledForNewRuns() {
+        return gameLog.getBoolean("revive", true);
+    }
+
+    /** How many players have entered the current run, including any who are offline now. */
+    public int countJoinedPlayers() {
+        var players = gameLog.getConfigurationSection(gamePath("players"));
+        if (players == null) return 0;
+        return (int) players.getKeys(false).stream().filter(uuid -> players.getBoolean(uuid + ".joined")).count();
+    }
 
     public boolean playerHasJoined(Player player) {
         return gameLog.getBoolean(playerPath(player.getUniqueId(), "joined"), false);
