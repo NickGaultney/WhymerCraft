@@ -28,14 +28,13 @@ public class NextSeedCommand implements TabExecutor {
         if (args.length > 2) return false; // Shows the usage message
 
         if (args.length > 0) {
-            if (args.length == 1 && args[0].equalsIgnoreCase("random")) {
-                seedManager.setAlwaysRandom(true);
-            } else if (args.length == 1 && args[0].equalsIgnoreCase("pool")) {
-                seedManager.setAlwaysRandom(false);
+            SeedManager.Mode mode = findMode(args[0]);
+            if (args.length == 1 && mode != null) {
+                seedManager.setMode(mode);
             } else {
                 Long seed = SeedManager.parseSeed(args[0]);
                 if (seed == null) {
-                    sender.sendMessage("The seed has to be a whole number, \"random\" or \"pool\".");
+                    sender.sendMessage("The seed has to be a whole number, \"same\", \"random\" or \"pool\".");
                     return true;
                 }
 
@@ -52,6 +51,13 @@ public class NextSeedCommand implements TabExecutor {
         return true;
     }
 
+    private static SeedManager.Mode findMode(String name) {
+        for (SeedManager.Mode mode : SeedManager.Mode.values()) {
+            if (mode.name().equalsIgnoreCase(name)) return mode;
+        }
+        return null;
+    }
+
     private static WorldType findWorldType(String name) {
         for (WorldType type : WorldType.values()) {
             if (type.name().equalsIgnoreCase(name)) return type;
@@ -63,6 +69,7 @@ public class NextSeedCommand implements TabExecutor {
     public List<String> onTabComplete(CommandSender sender, Command command, String label, String[] args) {
         List<String> options = new ArrayList<>();
         if (args.length == 1) {
+            options.add("same");
             options.add("random");
             options.add("pool");
         } else if (args.length == 2) {

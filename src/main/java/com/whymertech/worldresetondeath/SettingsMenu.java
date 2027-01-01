@@ -38,6 +38,7 @@ public class SettingsMenu implements Listener, CommandExecutor {
     private static final int BACK_SLOT = 45;
     private static final int STEPS_WITH_SHIFT = 5;
     private static final int DAMAGE_STEP = 5;
+    private static final int RESOURCES_STEP = 5;
     private static final String TOGGLE = "Click to change";
     private static final String COUNT = "Left-click for more, right-click for less. Hold shift for bigger steps";
 
@@ -99,6 +100,9 @@ public class SettingsMenu implements Listener, CommandExecutor {
                 (player, steps) -> {
                     if (potions() != HomeBase.OFF) game.setHomeBase(Math.clamp(potions() + steps, 0, HomeBase.MOST_POTIONS));
                 }),
+            new Setting(14, false, () -> Material.RAW_IRON, "Saved resources", player -> game.getSavedResources() == 0 ? "off" : game.getSavedResources() + "%",
+                player -> "When a run ends, this much of everyone's ores, metals, gems, coal and redstone is in a chest at the next start.", COUNT,
+                (player, steps) -> game.setSavedResources(Math.clamp(game.getSavedResources() + steps * RESOURCES_STEP, 0, 100))),
 
             new Setting(19, false, () -> Material.ENCHANTED_BOOK, "Augments", player -> game.getAugmentsPerDay() == 0 ? "off" : game.getAugmentsPerDay() + " a day",
                 player -> "Every morning the world changes in a new way.", COUNT,

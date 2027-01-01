@@ -29,7 +29,13 @@ commands:
     usage: /resetplayer <player name>
   nextseed:
     description: Choose the seed for the next run
-    usage: /nextseed [<seed> [world type] | random | pool]
+    usage: /nextseed [<seed> [world type] | same | random | pool]
+  worlds:
+    description: See every world that was played in, choose the next one, start one over, or make and use backups
+    usage: /worlds [play <world> | reset <world> | backup <world> | backups | restore <backup> | deletebackup <backup>]
+  keep:
+    description: Keep the tunnel or room you're in open in later runs
+    usage: /keep
   games:
     description: Show the games played so far and their seeds
     usage: /games [page]
@@ -38,7 +44,7 @@ commands:
     usage: /revive [<player> | on | off]
   handicap:
     description: Show or choose how many nights the start of a run is easier, whether there is a home base, and which players always have it easier
-    usage: "Use /handicap [calm | respawn] [nights | off], /handicap base [on | off | number of weakness potions], /handicap <player> respawn [on | off], or /handicap <player> damage [percent less | off]"
+    usage: "Use /handicap [calm | respawn] [nights | off], /handicap base [on | off | number of weakness potions], /handicap resources [percent saved for the next run | off], /handicap <player> respawn [on | off], or /handicap <player> damage [percent less | off]"
   settings:
     description: See the settings of this run. Anyone can change them until the first player joins, and their own handicaps at any time
     usage: /settings

@@ -5,11 +5,16 @@ import org.bukkit.*;
 import org.bukkit.advancement.Advancement;
 import org.bukkit.advancement.AdvancementProgress;
 import org.bukkit.attribute.Attribute;
+import org.bukkit.block.Block;
+import org.bukkit.block.BlockFace;
 import org.bukkit.configuration.ConfigurationSection;
 import org.bukkit.configuration.InvalidConfigurationException;
 import org.bukkit.configuration.file.YamlConfiguration;
 import org.bukkit.entity.Player;
 import org.bukkit.potion.PotionEffect;
+
+import net.kyori.adventure.text.Component;
+import net.kyori.adventure.text.format.NamedTextColor;
 
 import com.whymertech.worldresetondeath.roles.AdventurerRole;
 import com.whymertech.worldresetondeath.roles.ArcherRole;
@@ -32,6 +37,8 @@ import com.whymertech.worldresetondeath.roles.TrailBlazerRole;
 import com.whymertech.worldresetondeath.roles.TrapperRole;
 import com.whymertech.worldresetondeath.roles.GluttonRole;
 import com.whymertech.worldresetondeath.roles.BuilderRole;
+import com.whymertech.worldresetondeath.worlds.KeptResources;
+import com.whymertech.worldresetondeath.worlds.WorldKeeper;
 
 import java.io.File;
 import java.io.IOException;
@@ -42,7 +49,7 @@ import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.Collections;
-import java.util.Comparator;
+import java.util.EnumMap;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.Iterator;
@@ -51,7 +58,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
-import java.util.stream.Stream;
+import java.util.concurrent.ThreadLocalRandom;
 
 public class GameManager {
 
@@ -97,6 +104,7 @@ public class GameManager {
     public Material objectiveMaterial;
     private final Set<UUID> arenaFighters = new HashSet<>();
     private HomeBase homeBase;
+    private final WorldKeeper worlds;
 
     public GameManager(Plugin plugin) {
         this.plugin = plugin;
@@ -105,9 +113,10 @@ public class GameManager {
         this.gameLogFile = new File(plugin.getDataFolder(), "game_log.yml");
         this.gameLog = readGameLog();
 
+        this.worlds = new WorldKeeper(plugin, List.of(WORLD_NAME, NETHER_WORLD_NAME, END_WORLD_NAME), GameManager::worldPath);
+
         loadCurrentGame();
         loadWorld();
-        loadHomeBase();
         recordMissingSeed();
     }
 
@@ -278,6 +287,7 @@ public class GameManager {
         gameLog.set("current_game.number", gameNumber);
         gameLog.set("current_game.objective", objective);
         gameLog.set(gamePath("number"), gameNumber);
+        gameLog.set(gamePath("id"), ThreadLocalRandom.current().nextInt(1, Integer.MAX_VALUE));
         gameLog.set(gamePath("seed"), Long.toString(seed.seed()));
         gameLog.set(gamePath("worldType"), seed.worldType().name());
         gameLog.set(gamePath("started"), LocalDateTime.now().format(LOG_TIME));
@@ -389,17 +399,102 @@ public class GameManager {
         return homeBase;
     }
 
+    /** A world that had one in an earlier run still has it. */
     private void buildHomeBase() {
         if (getHomeBasePotions() == HomeBase.OFF) return;
-        homeBase = HomeBase.build(Bukkit.getWorld(WORLD_NAME));
-        gameLog.set(gamePath("base"), List.of(homeBase.center().getX(), homeBase.center().getY(), homeBase.center().getZ()));
+        homeBase = getHouse();
+        if (homeBase != null) {
+            homeBase.repairReviver();
+        } else {
+            homeBase = HomeBase.build(Bukkit.getWorld(WORLD_NAME), worlds);
+            worlds.info().setPosition("base", toPosition(homeBase.center()));
+            worlds.saveInfo();
+        }
+        gameLog.set(gamePath("base"), toPosition(homeBase.center()));
         objectiveManager.addToChest(HomeBase.createPotions(getHomeBasePotions()));
     }
 
     private void loadHomeBase() {
-        List<Integer> center = gameLog.getIntegerList(gamePath("base"));
+        homeBase = homeBaseAt(gameLog.getIntegerList(gamePath("base")));
+        if (homeBase != null && getHouse() == null) { // From before worlds were kept
+            worlds.info().setPosition("base", toPosition(homeBase.center()));
+            worlds.saveInfo();
+        }
+    }
+
+    /** The home base that's in this world, even if it's turned off in this run, or null if there never was one. */
+    private HomeBase getHouse() {
+        return worlds.info() == null ? null : homeBaseAt(worlds.info().getPosition("base"));
+    }
+
+    private static HomeBase homeBaseAt(List<Integer> center) {
         World world = Bukkit.getWorld(WORLD_NAME);
-        if (center.size() == 3 && world != null) homeBase = new HomeBase(world.getBlockAt(center.get(0), center.get(1), center.get(2)));
+        return center.size() != 3 || world == null ? null : new HomeBase(world.getBlockAt(center.get(0), center.get(1), center.get(2)));
+    }
+
+    private static List<Integer> toPosition(Block block) {
+        return List.of(block.getX(), block.getY(), block.getZ());
+    }
+
+    // ---------------------------------------------------------------- Saved resources
+
+    /** How much of what players have mined they get back in the next run, in percent. */
+    public int getSavedResources() {
+        return gameLog.getInt("handicaps.resources", 0);
+    }
+
+    /** It's used when a run ends, so it also counts for the one that's going on. */
+    public void setSavedResources(int percent) {
+        gameLog.set("handicaps.resources", percent);
+        saveGameLog();
+    }
+
+    /** Adds up what everyone had at the end of the run. Nobody got to what was saved before if nobody went in. */
+    private void saveResources() {
+        if (!hasBeenEntered()) return;
+        gameLog.set("saved_resources", null);
+        if (getSavedResources() == 0) return;
+
+        Map<Material, Integer> total = new EnumMap<>(Material.class);
+        KeptResources.count(objectiveManager.getGlobalInventory(), total);
+        for (Player player : Bukkit.getOnlinePlayers()) {
+            if (playerHasJoined(player)) KeptResources.count(player, total);
+        }
+        var players = gameLog.getConfigurationSection(gamePath("players"));
+        if (players != null) {
+            for (String uuid : players.getKeys(false)) {
+                var carried = Bukkit.getPlayer(UUID.fromString(uuid)) == null ? players.getConfigurationSection(uuid + ".carried") : null;
+                if (carried != null) carried.getKeys(false).forEach(type -> total.merge(Material.valueOf(type), carried.getInt(type), Integer::sum));
+            }
+        }
+        KeptResources.countWorlds(worlds, gameWorlds(), total);
+        KeptResources.share(total, getSavedResources()).forEach((type, amount) -> gameLog.set("saved_resources." + type.name(), amount));
+    }
+
+    /** Remembers what someone who leaves carries, because nobody can look in their inventory until they're back. */
+    public void rememberCarried(Player player) {
+        if (!playerHasJoined(player) || getSavedResources() == 0) return;
+        Map<Material, Integer> carried = new EnumMap<>(Material.class);
+        KeptResources.count(player, carried);
+        gameLog.set(playerPath(player.getUniqueId(), "carried"), null);
+        carried.forEach((type, amount) -> gameLog.set(playerPath(player.getUniqueId(), "carried." + type.name()), amount));
+        saveGameLog();
+    }
+
+    private void handOutSavedResources() {
+        var saved = gameLog.getConfigurationSection("saved_resources");
+        if (saved == null) return;
+        Map<Material, Integer> resources = new EnumMap<>(Material.class);
+        saved.getKeys(false).forEach(type -> resources.put(Material.valueOf(type), saved.getInt(type)));
+        gameLog.set("saved_resources", null);
+        if (resources.isEmpty()) return;
+
+        Location spawn = getGameSpawnLocation();
+        List<Block> chests = KeptResources.putDown(worlds, resources, homeBase == null ? null : homeBase.chest(), spawn);
+        Block chest = chests.isEmpty() ? spawn.getBlock() : chests.getFirst();
+        Component message = Component.text("Saved from the last run: " + KeptResources.describe(resources) + ". It's in " + (chests.size() > 1 ? chests.size() + " chests" : "a chest")
+            + " near spawn, at " + chest.getX() + " " + chest.getY() + " " + chest.getZ() + ".", NamedTextColor.AQUA);
+        Bukkit.broadcast(message);
     }
 
     // ---------------------------------------------------------------- Stages
@@ -561,6 +656,7 @@ public class GameManager {
             // The clock has been running since the world was created, while everyone was in the lobby
             Bukkit.getWorld(WORLD_NAME).setFullTime(0);
             buildHomeBase();
+            handOutSavedResources();
         }
         gameLog.set(gamePath("entered"), true);
         gameLog.set(playerPath(player.getUniqueId(), "name"), player.getName());
@@ -597,7 +693,10 @@ public class GameManager {
 
         player.setGameMode(GameMode.ADVENTURE);
         player.getInventory().clear();
+        player.getEnderChest().clear();
         player.setLevel(0);
+        player.setExp(0);
+        player.setTotalExperience(0);
         player.getAttribute(Attribute.MAX_HEALTH).setBaseValue(20.0);
         player.setHealth(20);
         player.setFoodLevel(20);
@@ -803,7 +902,34 @@ public class GameManager {
     }
 
     public Location getGameSpawnLocation() {
-        return homeBase != null ? homeBase.spawn() : Bukkit.getWorld(WORLD_NAME).getSpawnLocation();
+        HomeBase house = homeBase != null ? homeBase : getHouse();
+        return findRoom(house != null ? house.spawn() : Bukkit.getWorld(WORLD_NAME).getSpawnLocation());
+    }
+
+    /** Players may have built something where the start is, so this goes up until there's room. */
+    public static Location findRoom(Location location) {
+        Block feet = location.getBlock();
+        while (feet.getY() < feet.getWorld().getMaxHeight() && (feet.getType().isOccluding() || feet.getRelative(BlockFace.UP).getType().isOccluding())) {
+            feet = feet.getRelative(BlockFace.UP);
+        }
+        if (!feet.equals(location.getBlock())) location.setY(feet.getY());
+        return location;
+    }
+
+    /** Takes care of everything that stays from one run to the next. */
+    public WorldKeeper getWorlds() {
+        return worlds;
+    }
+
+    /** The world of the current run, or null if the log doesn't say. */
+    public SeedManager.SeedChoice getCurrentWorld() {
+        Long seed = SeedManager.parseSeed(gameLog.getString(gamePath("seed"), ""));
+        return seed == null ? null : new SeedManager.SeedChoice(seed, SeedManager.worldTypeFromName(gameLog.getString(gamePath("worldType"), "")));
+    }
+
+    /** Tells runs apart, even if the log was lost and they're counted from 1 again. */
+    private int getRunId() {
+        return gameLog.getInt(gamePath("id"), worlds.info() != null ? worlds.info().run() : gameNumber);
     }
 
     public static Location getLobbySpawnLocation() {
@@ -812,16 +938,20 @@ public class GameManager {
     }
 
     private void loadWorld() {
-        if (!worldExistsOnDisk(WORLD_NAME)) {
+        worlds.look();
+        SeedManager.SeedChoice choice = getCurrentWorld();
+        if (choice == null && worlds.info() != null) choice = worlds.info().choice();
+        boolean isOnDisk = worldExistsOnDisk(WORLD_NAME);
+        // The server may have stopped while it was switching worlds. Then there are others, and this finishes it
+        if (!isOnDisk && (choice == null || gameNumber == 0 || worlds.savedWorlds().isEmpty())) {
             plugin.getLogger().info("Couldn't find a world to load. An operator can create one with /kys");
             return;
         }
 
         plugin.getLogger().info("Loading your hardcore world");
-        Bukkit.createWorld(new WorldCreator(WORLD_NAME));
-        Bukkit.createWorld(new WorldCreator(NETHER_WORLD_NAME).environment(World.Environment.NETHER));
-        Bukkit.createWorld(new WorldCreator(END_WORLD_NAME).environment(World.Environment.THE_END));
-        gameWorlds().forEach(GameManager::letOnePlayerSleep); // Runs from before this was added don't have it yet
+        boolean existed = worlds.prepare(choice, getRunId()) || isOnDisk;
+        createWorlds(choice, existed);
+        loadHomeBase();
     }
 
     /** Since Minecraft 26.1 every world is stored inside the main world's folder, under dimensions/. */
@@ -837,7 +967,8 @@ public class GameManager {
     }
 
     /**
-     * Ends the current run, sends everyone to the lobby and builds a new set of worlds.
+     * Ends the current run, sends everyone to the lobby and prepares the worlds for the next one. They stay the way
+     * players left them, without any items. If the next run has another seed, they're put away until it's their turn.
      *
      * @param result how the run ended, for the game log
      */
@@ -848,8 +979,13 @@ public class GameManager {
 
         plugin.getLogger().info("Preparing to reset world...");
 
-        // Anything that could go wrong here has to do so before the old worlds are deleted
-        SeedManager.SeedChoice nextSeed = seedManager.takeNextSeed();
+        // Anything that could go wrong here has to do so before the old worlds are unloaded
+        try {
+            saveResources();
+        } catch (RuntimeException e) {
+            plugin.getLogger().log(java.util.logging.Level.SEVERE, "Couldn't save resources for the next run", e);
+        }
+        SeedManager.SeedChoice nextSeed = seedManager.takeNextSeed(getCurrentWorld());
         logResult(result);
         startNewGame(nextSeed);
 
@@ -858,10 +994,11 @@ public class GameManager {
 
         Bukkit.getScheduler().runTaskLater(plugin, () -> {
             try {
-                removeWorld(WORLD_NAME);
-                removeWorld(NETHER_WORLD_NAME);
-                removeWorld(END_WORLD_NAME);
-                createWorlds(nextSeed);
+                worlds.close();
+                unloadWorld(WORLD_NAME);
+                unloadWorld(NETHER_WORLD_NAME);
+                unloadWorld(END_WORLD_NAME);
+                createWorlds(nextSeed, worlds.prepare(nextSeed, getRunId()));
                 Bukkit.broadcastMessage("Worlds Loaded.");
             } catch (RuntimeException e) {
                 resetFailed = true;
@@ -873,56 +1010,46 @@ public class GameManager {
         }, RECREATE_DELAY);
     }
 
-    private void removeWorld(String worldName) {
-        Path folder = worldPath(worldName);
+    private void unloadWorld(String worldName) {
         World world = Bukkit.getWorld(worldName);
+        if (world == null) return;
 
-        if (world != null) {
-            folder = world.getWorldPath();
-            for (Player player : world.getPlayers()) {
-                player.teleport(getLobbySpawnLocation());
-            }
-            if (!Bukkit.unloadWorld(world, false)) {
-                // Deleting the files of a loaded world would corrupt it
-                throw new IllegalStateException("Could not unload " + worldName);
-            }
+        for (Player player : world.getPlayers()) {
+            player.teleport(getLobbySpawnLocation());
         }
-
-        deleteFolder(folder);
-    }
-
-    private void deleteFolder(Path folder) {
-        if (!Files.exists(folder)) return;
-
-        try (Stream<Path> files = Files.walk(folder)) {
-            for (Path file : files.sorted(Comparator.reverseOrder()).toList()) {
-                Files.delete(file);
-            }
-            plugin.getLogger().info("World folder deleted: " + folder);
-        } catch (IOException e) {
-            throw new IllegalStateException("Failed to delete world folder " + folder, e);
+        if (!Bukkit.unloadWorld(world, true)) {
+            // Moving the files of a loaded world would corrupt it
+            throw new IllegalStateException("Could not unload " + worldName);
         }
     }
 
-    private void createWorlds(SeedManager.SeedChoice choice) {
-        Bukkit.broadcastMessage("Creating the overworld...");
+    /** @param existed whether someone has played in them before */
+    private void createWorlds(SeedManager.SeedChoice choice, boolean existed) {
+        Bukkit.broadcastMessage(existed ? "Loading the overworld..." : "Creating the overworld...");
         World overworld = createWorld(WORLD_NAME, World.Environment.NORMAL, choice);
-        objectiveManager.createSpecialEnderChest(overworld.getSpawnLocation());
 
-        Bukkit.broadcastMessage("Creating the nether...");
+        Bukkit.broadcastMessage(existed ? "Loading the nether..." : "Creating the nether...");
         createWorld(NETHER_WORLD_NAME, World.Environment.NETHER, choice);
 
-        Bukkit.broadcastMessage("Creating The End...");
+        Bukkit.broadcastMessage(existed ? "Loading The End..." : "Creating The End...");
         createWorld(END_WORLD_NAME, World.Environment.THE_END, choice);
 
-        plugin.getLogger().info("Worlds created with seed " + choice.seed() + " (" + choice.worldType() + ")");
+        if (choice == null) choice = new SeedManager.SeedChoice(overworld.getSeed(), org.bukkit.WorldType.NORMAL);
+        worlds.opened(choice, existed);
+        if (!hasBeenEntered()) {
+            overworld.setFullTime(0);
+            overworld.setStorm(false);
+            HomeBase house = getHouse();
+            objectiveManager.createSpecialEnderChest(house == null ? overworld.getSpawnLocation() : house.enderChest().getLocation());
+        }
+
+        plugin.getLogger().info("Worlds " + (existed ? "loaded" : "created") + " with seed " + choice.seed() + " (" + choice.worldType() + ")");
     }
 
     private World createWorld(String name, World.Environment environment, SeedManager.SeedChoice choice) {
-        World world = Bukkit.createWorld(new WorldCreator(name)
-            .environment(environment)
-            .seed(choice.seed())
-            .type(choice.worldType()));
+        WorldCreator creator = new WorldCreator(name).environment(environment);
+        if (choice != null) creator.seed(choice.seed()).type(choice.worldType());
+        World world = Bukkit.createWorld(creator);
 
         world.setDifficulty(Difficulty.HARD);
         world.setGameRule(GameRules.IMMEDIATE_RESPAWN, true);
