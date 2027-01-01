@@ -22,7 +22,7 @@ public enum Augment {
     // More or different mobs
     EXTRA_SPAWNS("Extra Spawns", "Up to twice as many mobs spawn."),
     TWO_FOR_ONE("Two for One", "Some mobs you kill are replaced by another one."),
-    RELENTLESS("Relentless", "A monster comes after every player every 30 seconds."),
+    RELENTLESS("Relentless", "A monster comes after every player every 30 seconds, unless everything around them is lit."),
     BIG_BOOMS("Big Booms", "Explosions are twice as big, and there are more creepers.", Group.SPAWNS),
     CHARGED_CREEPERS("Charged Creepers", "Every creeper is charged, and there are more of them.", Group.SPAWNS),
     CREEPERS_ONLY("Creepers Only", "Creepers are the only monsters that spawn in the overworld.", Group.SPAWNS),

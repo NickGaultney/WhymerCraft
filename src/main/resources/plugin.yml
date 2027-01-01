@@ -61,8 +61,11 @@ commands:
     description: Open your blueprints, or give one a name
     usage: /blueprint [rename <slot> <name>]
   scaling:
-    description: Choose whether mobs ambush players and get more dangerous every 2 nights
+    description: Choose whether mobs ambush players from dark places and get more dangerous every 2 nights
     usage: /scaling [on | off]
+  light:
+    description: Show where monsters can come from, always, never, or only while you hold a torch
+    usage: /light [on | off | auto]
   fishing:
     description: Show what a Fisherman can catch and how likely it is
     usage: /fishing

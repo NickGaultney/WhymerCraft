@@ -414,7 +414,8 @@ public class AugmentEffects implements Listener {
         ThreadLocalRandom random = ThreadLocalRandom.current();
         Location nearby = location.clone().add(random.nextInt(-2, 3), 0, random.nextInt(-2, 3));
         Block feet = nearby.getBlock();
-        boolean fits = feet.isPassable() && feet.getRelative(BlockFace.UP).isPassable() && feet.getRelative(BlockFace.DOWN).isSolid();
+        boolean fits = feet.isPassable() && feet.getRelative(BlockFace.UP).isPassable() && feet.getRelative(BlockFace.DOWN).isSolid()
+            && (location.getWorld().getEnvironment() != World.Environment.NORMAL || DarkSpots.isDark(feet));
 
         spawn(fits ? nearby : location, type, SpawnReason.NATURAL);
     }

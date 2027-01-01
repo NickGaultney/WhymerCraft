@@ -40,7 +40,7 @@ public class ScalingCommand implements CommandExecutor {
 
         gameManager.setScalingEnabled(enabled);
         Bukkit.broadcastMessage(enabled
-            ? "Difficulty scaling is now on. Mobs get more dangerous every 2 nights, and ambush you every few minutes."
+            ? "Difficulty scaling is now on. Mobs get more dangerous every 2 nights, and ambush you from dark places every few minutes, starting on day 2."
             : "Difficulty scaling is now off.");
         scaler.update();
         return true;

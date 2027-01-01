@@ -162,7 +162,10 @@ public class Plugin extends JavaPlugin implements Listener
         DifficultyScaler scaler = new DifficultyScaler(gameManager, augments);
         getServer().getPluginManager().registerEvents(scaler, this);
         scaler.start(this);
-        new Ambushes(gameManager, scaler, augments).start(this);
+        new Ambushes(gameManager, augments).start(this);
+        LightView lightView = new LightView(gameManager);
+        lightView.start(this);
+        getCommand("light").setExecutor(lightView);
 
         Stages stages = new Stages(gameManager, augments);
         objectiveManager.setStages(stages);
