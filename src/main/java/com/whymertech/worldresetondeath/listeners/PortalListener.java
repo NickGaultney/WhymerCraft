@@ -82,6 +82,7 @@ public class PortalListener implements Listener {
 
         Location from = event.getFrom();
         Location to = event.getTo();
+        if (to == null) return;
 
         String[] startComponents = from.getWorld().getName().split("_", 2);
         String[] endComponents = to.getWorld().getName().split("_", 2);
@@ -89,7 +90,11 @@ public class PortalListener implements Listener {
 
         String newTo = to.getWorld().getName().replace(endComponents[0], startComponents[0]);
 
-        to.setWorld(Bukkit.getWorld(newTo));
+        World newWorld = Bukkit.getWorld(newTo);
+        if (newWorld == null) return;
+
+        to.setWorld(newWorld);
+        event.setTo(to);
 
     }
 

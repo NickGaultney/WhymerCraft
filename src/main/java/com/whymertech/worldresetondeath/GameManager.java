@@ -1,154 +1,184 @@
 package com.whymertech.worldresetondeath;
 
-import org.apache.commons.io.FileUtils;
 import org.bukkit.*;
+import org.bukkit.advancement.Advancement;
+import org.bukkit.advancement.AdvancementProgress;
 import org.bukkit.attribute.Attribute;
 import org.bukkit.configuration.file.YamlConfiguration;
 import org.bukkit.entity.Player;
 import org.bukkit.potion.PotionEffect;
-import org.bukkit.scheduler.BukkitRunnable;
-
-import java.util.HashSet;
-import java.util.Iterator;
-import org.bukkit.advancement.Advancement;
-import org.bukkit.advancement.AdvancementProgress;
-
 
 import com.whymertech.worldresetondeath.roles.AdventurerRole;
 import com.whymertech.worldresetondeath.roles.ArcherRole;
+import com.whymertech.worldresetondeath.roles.BlackSmithRole;
+import com.whymertech.worldresetondeath.roles.DrownedRole;
+import com.whymertech.worldresetondeath.roles.EnchanterRole;
 import com.whymertech.worldresetondeath.roles.FarmerRole;
 import com.whymertech.worldresetondeath.roles.FisherManRole;
 import com.whymertech.worldresetondeath.roles.MinerRole;
+import com.whymertech.worldresetondeath.roles.Role;
 import com.whymertech.worldresetondeath.roles.RogueRole;
-import com.whymertech.worldresetondeath.roles.DrownedRole;
-import com.whymertech.worldresetondeath.roles.BlackSmithRole;
-import com.whymertech.worldresetondeath.roles.EnchanterRole;
 import com.whymertech.worldresetondeath.roles.TheHatRole;
 import com.whymertech.worldresetondeath.roles.UndeadRole;
-import com.whymertech.worldresetondeath.roles.Role;
 
 import java.io.File;
 import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.Comparator;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.Iterator;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
+import java.util.stream.Stream;
 
 public class GameManager {
 
     public static final String WORLD_NAME = "world";
+    public static final String NETHER_WORLD_NAME = WORLD_NAME + "_nether";
+    public static final String END_WORLD_NAME = WORLD_NAME + "_the_end";
     public static final String LOBBY_WORLD_NAME = "lobby";
     public static final long RECREATE_DELAY = 100L; // 5 second delay
-    //public static final long SEED = -950547527103331411L;
-    public static final long SEED = -123456789;
-    private WorldType seedWorldType = WorldType.NORMAL;
-    private long seed = SEED;
 
-    private File gameLogFile;
+    private final Plugin plugin;
+    private final SeedManager seedManager;
+    private final ObjectiveManager objectiveManager;
+
+    // game_log.yml is read once at startup. After that this copy is the source of truth,
+    // and it's written back to disk whenever something in it changes.
+    private final File gameLogFile;
+    private final YamlConfiguration gameLog;
+
+    // Roles are looked up on every player movement, so they're kept in memory.
+    private final Map<UUID, Role> roleCache = new HashMap<>();
+
+    private final Set<UUID> deadPlayers = new HashSet<>();
     private int gameNumber;
-    private SeedManager seedManager;
-    private ObjectiveManager objectiveManager;
+    private boolean resetting = false;
+    private boolean resetFailed = false;
     public double mobMultiplier = 1.0;
-    private HashSet<UUID> deadPlayers = new HashSet<>();
     public Material objectiveMaterial;
-
-    private Plugin plugin;
 
     public GameManager(Plugin plugin) {
         this.plugin = plugin;
         this.seedManager = new SeedManager(plugin);
         this.objectiveManager = new ObjectiveManager(plugin, this);
-        
-        initGameLogFile();
+        this.gameLogFile = new File(plugin.getDataFolder(), "game_log.yml");
+        this.gameLog = YamlConfiguration.loadConfiguration(gameLogFile);
+
+        loadCurrentGame();
         loadWorld();
     }
 
-    public boolean loadWorld() {
-        if (worldExists(WORLD_NAME)) {
-            WorldCreator loadWorld = new WorldCreator(WORLD_NAME);
-            Bukkit.createWorld(loadWorld);
+    // ---------------------------------------------------------------- Saved state
 
-            WorldCreator loadWorldNether = new WorldCreator(WORLD_NAME + "_nether");
-            loadWorldNether.environment(World.Environment.NETHER);
-            Bukkit.createWorld(loadWorldNether);
+    private void loadCurrentGame() {
+        gameNumber = gameLog.getInt("current_game.number", 0);
+        mobMultiplier = gameLog.getDouble(gamePath("mobMultiplier"), 1.0);
 
-            WorldCreator loadWorldEnd = new WorldCreator(WORLD_NAME + "_the_end");
-            loadWorldEnd.environment(World.Environment.THE_END);
-            Bukkit.createWorld(loadWorldEnd);
-            plugin.getLogger().info("Loading your hardcore world");
-
-            loadObjective();
-            plugin.getLogger().info("Loading the objective");
-            return true;
+        for (String uuid : gameLog.getStringList(gamePath("deadPlayers"))) {
+            deadPlayers.add(UUID.fromString(uuid));
         }
-        plugin.getLogger().info("Coulnd't find world to load");
 
-        return false;
+        String storedObjective = gameLog.getString("current_game.objective");
+        if (storedObjective != null) {
+            objectiveMaterial = objectiveManager.getMaterialFromString(storedObjective);
+        }
+        if (objectiveMaterial == null) {
+            objectiveMaterial = objectiveManager.selectRandomObjective();
+            gameLog.set("current_game.objective", objectiveMaterial.getKey().toString());
+            saveGameLog();
+        }
+        objectiveManager.loadChest(gameLog.getString("current_game.chest"));
     }
 
-    public boolean worldExists(String worldName) {
-        File worldFolder = new File(Bukkit.getWorldContainer(), worldName);
-        return worldFolder.exists() && worldFolder.isDirectory();
+    private String gamePath(String path) {
+        return "games.game_" + gameNumber + "." + path;
     }
 
-    public boolean playerHasJoined(Player player) {
-        YamlConfiguration gameLog = YamlConfiguration.loadConfiguration(gameLogFile);
-
-        return gameLog.getString("games.game_" + gameNumber + ".players." + player.getName() + ".uuid", "").equals(player.getUniqueId().toString());
+    private String playerPath(UUID uuid, String path) {
+        return gamePath("players." + uuid + "." + path);
     }
 
-    public void addPlayer(Player player) {
-
-        YamlConfiguration gameLog = YamlConfiguration.loadConfiguration(gameLogFile);
-
-        // Update the game players in the YAML file
-        gameLog.set("games.game_" + gameNumber + ".players." + player.getName() + ".uuid", player.getUniqueId().toString());
-
-        // Save the updated game log
+    private void saveGameLog() {
         try {
             gameLog.save(gameLogFile);
         } catch (IOException e) {
-            plugin.getLogger().severe("Failed to add player to game log file: " + e.getMessage());
+            plugin.getLogger().severe("Failed to save game log file: " + e.getMessage());
         }
+    }
+
+    public void saveChest(String contents) {
+        gameLog.set("current_game.chest", contents);
+        saveGameLog();
+    }
+
+    private void startNewGame() {
+        gameNumber++;
+        mobMultiplier = 1.0;
+        objectiveMaterial = objectiveManager.selectRandomObjective();
+        deadPlayers.clear();
+        roleCache.clear();
+
+        String objective = objectiveMaterial.getKey().toString();
+        gameLog.set("current_game.number", gameNumber);
+        gameLog.set("current_game.objective", objective);
+        gameLog.set(gamePath("number"), gameNumber);
+        gameLog.set(gamePath("mobMultiplier"), mobMultiplier);
+        gameLog.set(gamePath("objective"), objective);
+
+        objectiveManager.resetGlobalInventory(); // Also saves the game log
+    }
+
+    // ---------------------------------------------------------------- Players
+
+    public boolean playerHasJoined(Player player) {
+        return gameLog.getBoolean(playerPath(player.getUniqueId(), "joined"), false);
+    }
+
+    public void addPlayer(Player player) {
+        gameLog.set(playerPath(player.getUniqueId(), "name"), player.getName());
+        gameLog.set(playerPath(player.getUniqueId(), "joined"), true);
+        saveGameLog();
 
         player.setGameMode(GameMode.SURVIVAL); // Set player game mode to survival
         player.getInventory().clear(); // Clear player inventory
         player.setLevel(30);
-        player.getAttribute(Attribute.GENERIC_MAX_HEALTH).setBaseValue(20.0);
+        player.getAttribute(Attribute.MAX_HEALTH).setBaseValue(20.0);
         player.setHealth(20); // Refill health
         player.setFoodLevel(20); // Refill hunger
         player.setSaturation(20); // Refill saturation
 
         player.setInvulnerable(false);
-        
+
         removeAllPotionEffects(player);
 
         Role playerRole = getRole(player);
         playerRole.preparePlayer();
 
         Location roleSpawnLocation = playerRole.getRoleSpawnLocation();
-        if (roleSpawnLocation != null) {
-            player.teleport(roleSpawnLocation);
-        } else {
-            player.teleport(Bukkit.getWorld(WORLD_NAME).getSpawnLocation());
-        }
-
-        //FIXME: This doesn't work
-        player.setRespawnLocation(Bukkit.getWorld(WORLD_NAME).getSpawnLocation());
+        player.teleport(roleSpawnLocation != null ? roleSpawnLocation : getGameSpawnLocation());
     }
 
     public void resetPlayer(Player player) {
         if (player == null) return;
-        
+
         Role playerRole = getRole(player);
         if (playerRole != null) {
             playerRole.resetPlayer();
         }
 
-        player.setGameMode(GameMode.ADVENTURE); // Set player game mode to survival
+        player.setGameMode(GameMode.ADVENTURE);
         player.getInventory().clear();
         player.setLevel(0);
-        player.getAttribute(Attribute.GENERIC_MAX_HEALTH).setBaseValue(20.0);
+        player.getAttribute(Attribute.MAX_HEALTH).setBaseValue(20.0);
         player.setHealth(20);
         player.setFoodLevel(20);
         player.setSaturation(20);
+        player.setFireTicks(0);
 
         player.setInvulnerable(true);
         removeAllPotionEffects(player);
@@ -161,344 +191,260 @@ public class GameManager {
         }
 
         player.setStatistic(Statistic.TIME_SINCE_REST, 0);
+        player.setRespawnLocation(null); // Forget beds from the previous world
 
         player.teleport(getLobbySpawnLocation());
         player.getInventory().addItem(LobbyManager.createLobbyItem());
     }
 
-    public void resetGame() {
-        prepareWorldReset();
-
-        new BukkitRunnable() {
-            @Override
-            public void run() {
-                removeWorlds();
-                recreateWorlds(); 
-            }
-        }.runTaskLater(plugin, RECREATE_DELAY); // Delay to give time for death event to be fully processed
-        // TODO: Is the delay even neccessary anymore?
-        
+    /** Drops cached objects that hold on to a player who has logged off. */
+    public void forgetPlayer(Player player) {
+        roleCache.remove(player.getUniqueId());
     }
 
-    private void updateGameData() {
-        YamlConfiguration gameLog = YamlConfiguration.loadConfiguration(gameLogFile);
-        objectiveMaterial = objectiveManager.selectRandomObjective();
-        gameNumber++;
+    // ---------------------------------------------------------------- Death and revival
 
-        gameLog.set("current_game.number", gameNumber);
-        gameLog.set("current_game.objective", objectiveMaterial.getKey().toString());
-        gameLog.set("games.game_" + gameNumber + ".number", gameNumber);
-        gameLog.set("games.game_" + gameNumber + ".mobMultiplier", 1.0);
-        gameLog.set("games.game_" + gameNumber + ".deadPlayers", 0);
-        gameLog.set("games.game_" + gameNumber + ".objective", objectiveMaterial.getKey().toString());
-
-        // Save the updated game log
-        try {
-            gameLog.save(gameLogFile);
-        } catch (IOException e) {
-            plugin.getLogger().severe("Failed to save game log file in \"resetGame()\": " + e.getMessage());
-        }
-    }
-
-    public void updatePlayerDeaths() {
+    /** Records the first death of the run. Mobs get stronger for the rest of it. */
+    public void addDeadPlayer(Player player) {
+        deadPlayers.add(player.getUniqueId());
         mobMultiplier += 0.25;
-        YamlConfiguration gameLog = YamlConfiguration.loadConfiguration(gameLogFile);
+        gameLog.set(gamePath("mobMultiplier"), mobMultiplier);
+        saveDeadPlayers();
+    }
 
-        gameLog.set("games.game_" + gameNumber + ".mobMultiplier", mobMultiplier);
-        gameLog.set("games.game_" + gameNumber + ".deadPlayers", 1);
+    /**
+     * Brings a dead player back at the given location.
+     * If they're offline, {@link #restoreSpectator} finishes the job when they log in.
+     */
+    public void revivePlayer(UUID uuid, Location location) {
+        deadPlayers.remove(uuid);
+        saveDeadPlayers();
 
-        // Save the updated game log
-        try {
-            gameLog.save(gameLogFile);
-        } catch (IOException e) {
-            plugin.getLogger().severe("Failed to save game log file in \"updatePlayerDeaths()\": " + e.getMessage());
+        Player player = Bukkit.getPlayer(uuid);
+        if (player != null) {
+            returnToSurvival(player, location);
         }
     }
 
-    public void resetPlayerDeathCount() {
-        YamlConfiguration gameLog = YamlConfiguration.loadConfiguration(gameLogFile);
+    /**
+     * Someone who is part of the run and alive should never log in as a spectator. They can if they were
+     * revived while offline, or if the server stopped while a Miner was using x-ray.
+     */
+    public void restoreSpectator(Player player) {
+        if (player.getGameMode() != GameMode.SPECTATOR || isDead(player) || !isWorldReady()) return;
+        returnToSurvival(player, getGameSpawnLocation());
+    }
 
-        gameLog.set("games.game_" + gameNumber + ".deadPlayers", 0);
+    private void returnToSurvival(Player player, Location location) {
+        player.teleport(location);
+        player.setGameMode(GameMode.SURVIVAL);
+        removeAllPotionEffects(player);
+        player.setFireTicks(0);
+        player.setFallDistance(0);
+        player.setHealth(player.getAttribute(Attribute.MAX_HEALTH).getValue());
+        player.setFoodLevel(20);
 
-        // Save the updated game log
-        try {
-            gameLog.save(gameLogFile);
-        } catch (IOException e) {
-            plugin.getLogger().severe("Failed to save game log file in \"resetPlayerDeathCount()\": " + e.getMessage());
+        Role playerRole = getRole(player);
+        if (playerRole != null) {
+            playerRole.addEffects();
         }
+    }
+
+    private void saveDeadPlayers() {
+        List<String> uuids = deadPlayers.stream().map(UUID::toString).toList();
+        gameLog.set(gamePath("deadPlayers"), uuids);
+        saveGameLog();
+    }
+
+    public boolean isDead(Player player) {
+        return deadPlayers.contains(player.getUniqueId());
+    }
+
+    public boolean zombieExists() {
+        return !deadPlayers.isEmpty();
+    }
+
+    // ---------------------------------------------------------------- Worlds
+
+    public static boolean isGameWorld(World world) {
+        String name = world.getName();
+        return name.equals(WORLD_NAME) || name.equals(NETHER_WORLD_NAME) || name.equals(END_WORLD_NAME);
+    }
+
+    /** True when there's a run to join: the world is loaded and isn't about to be replaced. */
+    public boolean isWorldReady() {
+        return !resetting && !resetFailed && Bukkit.getWorld(WORLD_NAME) != null;
+    }
+
+    public boolean isResetting() {
+        return resetting;
+    }
+
+    public Location getGameSpawnLocation() {
+        return Bukkit.getWorld(WORLD_NAME).getSpawnLocation();
     }
 
     private Location getLobbySpawnLocation() {
         return Bukkit.getWorld(LOBBY_WORLD_NAME).getSpawnLocation();
     }
 
-    public void prepareWorldReset() {
+    private void loadWorld() {
+        if (!worldExistsOnDisk(WORLD_NAME)) {
+            plugin.getLogger().info("Couldn't find a world to load. An operator can create one with /kys");
+            return;
+        }
+
+        plugin.getLogger().info("Loading your hardcore world");
+        Bukkit.createWorld(new WorldCreator(WORLD_NAME));
+        Bukkit.createWorld(new WorldCreator(NETHER_WORLD_NAME).environment(World.Environment.NETHER));
+        Bukkit.createWorld(new WorldCreator(END_WORLD_NAME).environment(World.Environment.THE_END));
+    }
+
+    /** Since Minecraft 26.1 every world is stored inside the main world's folder, under dimensions/. */
+    private static Path worldPath(String worldName) {
+        NamespacedKey key = new WorldCreator(worldName).key();
+        return Bukkit.getServer().getLevelDirectory().resolve("dimensions").resolve(key.getNamespace()).resolve(key.getKey());
+    }
+
+    private static boolean worldExistsOnDisk(String worldName) {
+        // The second location is where versions before 26.1 kept it. The server converts it when it's loaded.
+        return Files.isDirectory(worldPath(worldName))
+            || Files.isRegularFile(Bukkit.getWorldContainer().toPath().resolve(worldName).resolve("level.dat"));
+    }
+
+    /** Ends the current run, sends everyone to the lobby and builds a new set of worlds. */
+    public void resetGame() {
+        if (resetting) return;
+        resetting = true;
+        resetFailed = false;
+
         plugin.getLogger().info("Preparing to reset world...");
-        mobMultiplier = 1.0;
 
-        World tempWorld = Bukkit.getWorld(LOBBY_WORLD_NAME);
-        if (tempWorld == null) {
-            WorldCreator creator = new WorldCreator(LOBBY_WORLD_NAME);
-            tempWorld = Bukkit.createWorld(creator);
-            tempWorld.setDifficulty(Difficulty.PEACEFUL);
-        }
+        // Anything that could go wrong here has to do so before the old worlds are deleted
+        SeedManager.SeedChoice nextSeed = seedManager.pickSeed();
+        startNewGame();
 
-        // Teleport all players to the temporary world
-        plugin.getLogger().info("Teleporting players to temporary world...");
-        for (Player player : Bukkit.getOnlinePlayers()) {
-            resetPlayer(player);
-        }
-    }
+        // This is usually called from an event, and players can't be moved safely until it's over
+        Bukkit.getScheduler().runTask(plugin, () -> Bukkit.getOnlinePlayers().forEach(this::resetPlayer));
 
-    private void removeWorlds() {
-        removeWorld();
-        removeWorldNether();
-        removeWorldEnd();
-    }
-
-    private void removeWorld() {
-        plugin.getLogger().info("Attempting to remove world...");
-        World world = Bukkit.getWorld(WORLD_NAME);
-        if (world != null) {
-            plugin.getLogger().info("Unloading world: " + WORLD_NAME);
-            boolean unload = Bukkit.unloadWorld(world, false);
-            plugin.getLogger().info("Did Unload Succeed?: " + unload);
-
-            // Delete the world folder
-            plugin.getLogger().info("Deleting world folder: " + WORLD_NAME);
-            deleteWorldFolder(WORLD_NAME);
-        } else {
-            plugin.getLogger().warning("World " + WORLD_NAME + " not found!");
-        }
-    }
-    
-    private void removeWorldNether() {
-        plugin.getLogger().info("Attempting to remove the nether...");
-        String worldName = WORLD_NAME + "_nether";
-        World world = Bukkit.getWorld(worldName);
-        if (world != null) {
-            plugin.getLogger().info("Unloading world: " + worldName);
-            boolean unload = Bukkit.unloadWorld(world, false);
-            plugin.getLogger().info("Did Unload Succeed?: " + unload);
-
-            // Delete the world folder
-            plugin.getLogger().info("Deleting world folder: " + worldName);
-            deleteWorldFolder(worldName);
-        } else {
-            plugin.getLogger().warning("World " + worldName + " not found!");
-        }
-    }
-
-    private void removeWorldEnd() {
-        plugin.getLogger().info("Attempting to remove the nether...");
-        String worldName = WORLD_NAME + "_the_end";
-        World world = Bukkit.getWorld(worldName);
-        if (world != null) {
-            plugin.getLogger().info("Unloading world: " + worldName);
-            boolean unload = Bukkit.unloadWorld(world, false);
-            plugin.getLogger().info("Did Unload Succeed?: " + unload);
-
-            // Delete the world folder
-            plugin.getLogger().info("Deleting world folder: " + worldName);
-            deleteWorldFolder(worldName);
-        } else {
-            plugin.getLogger().warning("World " + worldName + " not found!");
-        }
-    }
-
-    private void deleteWorldFolder(String worldName) {
-        File worldFolder = new File(Bukkit.getWorldContainer(), worldName);
-        try {
-            FileUtils.deleteDirectory(worldFolder);
-            plugin.getLogger().info("World folder deleted successfully: " + worldName);
-        } catch (IOException e) {
-            plugin.getLogger().severe("Failed to delete world folder: " + worldName);
-            e.printStackTrace();
-        }
-    }
-
-    private void recreateWorlds() {
-        seed = seedManager.getRandomSeedFromList();
-        seedWorldType = seedManager.getSeedWorldType();
-        Bukkit.broadcastMessage("Creating the overworld...");
-        recreateWorld();
-        Bukkit.broadcastMessage("Creating the nether...");
-        recreateWorldNether();
-        Bukkit.broadcastMessage("Creating The End...");
-        recreateWorldEnd();
-
-        updateGameData();
-        objectiveManager.resetGlobalInventory();
-        objectiveManager.giveObjectiveBook();
-        Bukkit.broadcastMessage("Worlds Loaded.");
-    }
-
-    private World recreateWorld() {
-        plugin.getLogger().info("Attempting to create world...");
-        // Create a new world with the specified seed and set the difficulty to hardcore
-        //plugin.getLogger().info("Creating new world with seed: " + GameManager.SEED);
-        WorldCreator creator = new WorldCreator(GameManager.WORLD_NAME);
-        creator.seed(seed);
-        creator.type(seedWorldType);
-        World newWorld = Bukkit.createWorld(creator);
-        newWorld.setDifficulty(Difficulty.HARD);
-        newWorld.setGameRule(GameRule.DO_IMMEDIATE_RESPAWN, true);
-        newWorld.setGameRule(GameRule.KEEP_INVENTORY, true);
-
-        plugin.getLogger().info("World has been reset with seed " + seed + " and set to hardcore mode!");
-        objectiveManager.createSpecialEnderChest(newWorld.getSpawnLocation());
-        
-        return newWorld;
-    }
-    
-    private void recreateWorldNether() {
-        plugin.getLogger().info("Attempting to create world nether...");
-
-        WorldCreator loadWorldNether = new WorldCreator(GameManager.WORLD_NAME + "_nether");
-        loadWorldNether.environment(World.Environment.NETHER);
-        loadWorldNether.seed(seed);
-        loadWorldNether.type(seedWorldType);
-        World newWorld = Bukkit.createWorld(loadWorldNether);
-        newWorld.setDifficulty(Difficulty.HARD);
-        newWorld.setPVP(true);
-        newWorld.setGameRule(GameRule.DO_IMMEDIATE_RESPAWN, true);
-        newWorld.setGameRule(GameRule.KEEP_INVENTORY, true);
-
-        plugin.getLogger().info("Nether has been created");
-    }
-
-    private void recreateWorldEnd() {
-        plugin.getLogger().info("Attempting to create the end...");
-        
-        WorldCreator loadWorldEnd = new WorldCreator(GameManager.WORLD_NAME + "_the_end");
-        loadWorldEnd.environment(World.Environment.THE_END);
-        loadWorldEnd.seed(seed);
-        loadWorldEnd.type(seedWorldType);
-        World newWorld = Bukkit.createWorld(loadWorldEnd);
-        newWorld.setDifficulty(Difficulty.HARD);
-        newWorld.setGameRule(GameRule.DO_IMMEDIATE_RESPAWN, true);
-        newWorld.setGameRule(GameRule.KEEP_INVENTORY, true);
-
-        plugin.getLogger().info("The End has been created");
-    }
-
-    public File getGameLogFile() {
-        return gameLogFile;
-    }
-
-    private void initGameLogFile() {
-        gameLogFile = new File(plugin.getDataFolder(), "game_log.yml");
-        if (!gameLogFile.exists()) {
+        Bukkit.getScheduler().runTaskLater(plugin, () -> {
             try {
-                gameLogFile.getParentFile().mkdirs();
-                gameLogFile.createNewFile();
-                // Initialize the YAML file with an empty configuration
-                YamlConfiguration gameLog = YamlConfiguration.loadConfiguration(gameLogFile);
-
-                // Get the current game number
-                gameNumber = gameLog.getInt("current_game.number", 0);
-
-                gameLog.set("current_game.number", gameNumber);
-                gameLog.save(gameLogFile);
-            } catch (IOException e) {
-                plugin.getLogger().severe("Failed to create death log file: " + e.getMessage());
+                removeWorld(WORLD_NAME);
+                removeWorld(NETHER_WORLD_NAME);
+                removeWorld(END_WORLD_NAME);
+                createWorlds(nextSeed);
+                Bukkit.broadcastMessage("Worlds Loaded.");
+            } catch (RuntimeException e) {
+                resetFailed = true;
+                plugin.getLogger().log(java.util.logging.Level.SEVERE, "Failed to create the new worlds", e);
+                Bukkit.broadcastMessage("Something went wrong creating the worlds. An operator can try again with /kys");
+            } finally {
+                resetting = false;
             }
-        } else {
-            YamlConfiguration gameLog = YamlConfiguration.loadConfiguration(gameLogFile);
-            gameNumber = gameLog.getInt("current_game.number", 0);
-            mobMultiplier = gameLog.getDouble("games.game_" + gameNumber + ".mobMultiplier", 1.0);
-            String storedObjective = gameLog.getString("current_game.objective");
-            if (storedObjective != null) {
-                objectiveMaterial = objectiveManager.getMaterialFromString(storedObjective);
-            } else {
-                objectiveMaterial = objectiveManager.selectRandomObjective();
-                gameLog.set("current_game.objective", objectiveMaterial.getKey().toString());
+        }, RECREATE_DELAY);
+    }
+
+    private void removeWorld(String worldName) {
+        Path folder = worldPath(worldName);
+        World world = Bukkit.getWorld(worldName);
+
+        if (world != null) {
+            folder = world.getWorldPath();
+            for (Player player : world.getPlayers()) {
+                player.teleport(getLobbySpawnLocation());
             }
-            objectiveManager.giveObjectiveBook();
+            if (!Bukkit.unloadWorld(world, false)) {
+                // Deleting the files of a loaded world would corrupt it
+                throw new IllegalStateException("Could not unload " + worldName);
+            }
+        }
+
+        deleteFolder(folder);
+    }
+
+    private void deleteFolder(Path folder) {
+        if (!Files.exists(folder)) return;
+
+        try (Stream<Path> files = Files.walk(folder)) {
+            for (Path file : files.sorted(Comparator.reverseOrder()).toList()) {
+                Files.delete(file);
+            }
+            plugin.getLogger().info("World folder deleted: " + folder);
+        } catch (IOException e) {
+            throw new IllegalStateException("Failed to delete world folder " + folder, e);
         }
     }
+
+    private void createWorlds(SeedManager.SeedChoice choice) {
+        Bukkit.broadcastMessage("Creating the overworld...");
+        World overworld = createWorld(WORLD_NAME, World.Environment.NORMAL, choice);
+        objectiveManager.createSpecialEnderChest(overworld.getSpawnLocation());
+
+        Bukkit.broadcastMessage("Creating the nether...");
+        createWorld(NETHER_WORLD_NAME, World.Environment.NETHER, choice);
+
+        Bukkit.broadcastMessage("Creating The End...");
+        createWorld(END_WORLD_NAME, World.Environment.THE_END, choice);
+
+        plugin.getLogger().info("Worlds created with seed " + choice.seed() + " (" + choice.worldType() + ")");
+    }
+
+    private World createWorld(String name, World.Environment environment, SeedManager.SeedChoice choice) {
+        World world = Bukkit.createWorld(new WorldCreator(name)
+            .environment(environment)
+            .seed(choice.seed())
+            .type(choice.worldType()));
+
+        world.setDifficulty(Difficulty.HARD);
+        world.setGameRule(GameRules.IMMEDIATE_RESPAWN, true);
+        world.setGameRule(GameRules.KEEP_INVENTORY, true);
+        return world;
+    }
+
+    // ---------------------------------------------------------------- Roles
 
     public void setRole(Player player, Role role) {
-        YamlConfiguration gameLog = YamlConfiguration.loadConfiguration(gameLogFile);
-
-        // Update the player role in the YAML file
-        gameLog.set("games.game_" + gameNumber + ".players." + player.getName() + ".role", role.name());
-
-        // Save the updated game log
-        try {
-            gameLog.save(gameLogFile);
-        } catch (IOException e) {
-            plugin.getLogger().severe("Failed to add player role to game log file: " + e.getMessage());
-        }
+        gameLog.set(playerPath(player.getUniqueId(), "name"), player.getName());
+        gameLog.set(playerPath(player.getUniqueId(), "role"), role.name());
+        saveGameLog();
+        roleCache.put(player.getUniqueId(), role);
     }
 
+    /** Takes the player out of the current run, so they can pick a role and join again. */
     public void removeRole(Player player) {
-        YamlConfiguration gameLog = YamlConfiguration.loadConfiguration(gameLogFile);
-
-        // Update the player role in the YAML file
-        gameLog.set("games.game_" + gameNumber + ".players." + player.getName(), "");
-
-        // Save the updated game log
-        try {
-            gameLog.save(gameLogFile);
-        } catch (IOException e) {
-            plugin.getLogger().severe("Failed to remove player role from game log file: " + e.getMessage());
-        }
+        gameLog.set(gamePath("players." + player.getUniqueId()), null);
+        deadPlayers.remove(player.getUniqueId());
+        saveDeadPlayers();
+        roleCache.remove(player.getUniqueId());
     }
 
     public Role getRole(Player player) {
-        YamlConfiguration gameLog = YamlConfiguration.loadConfiguration(gameLogFile);
-
-        String roleName =  gameLog.getString("games.game_" + gameNumber + ".players." + player.getName() + ".role", "");
-        return getRoleFromName(player, roleName);
-    }
-
-    public void setGameObjective() {
-        objectiveManager.selectRandomObjective();
-    }
-
-    public Role getRoleFromName(Player player, String roleName) {
-        Role role;
-        switch (roleName.toLowerCase()) {
-            case "adventurer":
-                role = new AdventurerRole(player);
-                break;
-            case "miner":
-                role = new MinerRole(player);
-                break;
-            case "farmer":
-                role = new FarmerRole(player);
-                break;
-            case "rogue":
-                role = new RogueRole(player);
-                break;
-            case "archer":
-                role = new ArcherRole(player);
-                break;
-            case "fisherman":
-                role = new FisherManRole(player);
-                break;
-            case "drowned":
-                role = new DrownedRole(player);
-                break;
-            case "blacksmith":
-                role = new BlackSmithRole(player);
-                break;
-            case "enchanter":
-                role = new EnchanterRole(player);
-                break;
-            case "thehat":
-                role = new TheHatRole(player);
-                break;
-            case "undead":
-                role = new UndeadRole(player);
-                break;
-            default:
-                role = null;
-                break;
+        Role role = roleCache.get(player.getUniqueId());
+        if (role == null) {
+            role = getRoleFromName(player, gameLog.getString(playerPath(player.getUniqueId(), "role"), ""));
+            if (role != null) {
+                roleCache.put(player.getUniqueId(), role);
+            }
         }
-
         return role;
+    }
+
+    /** Returns null if there is no role with that name. */
+    public Role getRoleFromName(Player player, String roleName) {
+        return switch (roleName.toLowerCase()) {
+            case "adventurer" -> new AdventurerRole(player);
+            case "miner" -> new MinerRole(player);
+            case "farmer" -> new FarmerRole(player);
+            case "rogue" -> new RogueRole(player);
+            case "archer" -> new ArcherRole(player);
+            case "fisherman" -> new FisherManRole(player);
+            case "drowned" -> new DrownedRole(player);
+            case "blacksmith" -> new BlackSmithRole(player);
+            case "enchanter" -> new EnchanterRole(player);
+            case "thehat" -> new TheHatRole(player);
+            case "undead" -> new UndeadRole(player);
+            default -> null;
+        };
     }
 
     public void removeAllPotionEffects(Player player) {
@@ -508,6 +454,8 @@ public class GameManager {
             }
         }
     }
+
+    // ---------------------------------------------------------------- Getters
 
     public SeedManager getSeedManager() {
         return seedManager;
@@ -521,15 +469,5 @@ public class GameManager {
         return objectiveMaterial;
     }
 
-    private void loadObjective() {
-        objectiveManager.giveObjectiveBook();
-    }
-
     public int getGameNumber() { return gameNumber; }
-
-    public HashSet<UUID> getDeadPlayers() { return deadPlayers; }
-
-    public boolean zombieExists() {
-        return !deadPlayers.isEmpty();
-    }
 }

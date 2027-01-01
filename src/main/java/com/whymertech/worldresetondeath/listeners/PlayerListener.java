@@ -1,15 +1,20 @@
 package com.whymertech.worldresetondeath.listeners;
 
+import net.kyori.adventure.text.Component;
+import net.kyori.adventure.text.format.NamedTextColor;
 import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
+import org.bukkit.event.EventPriority;
 import org.bukkit.event.Listener;
 import org.bukkit.event.player.PlayerJoinEvent;
+import org.bukkit.event.player.PlayerQuitEvent;
+import org.bukkit.event.player.PlayerRespawnEvent;
 
 import com.whymertech.worldresetondeath.GameManager;
 
 public class PlayerListener implements Listener {
 
-    private GameManager gameManager;
+    private final GameManager gameManager;
 
     public PlayerListener(GameManager gameManager) {
         this.gameManager = gameManager;
@@ -18,29 +23,54 @@ public class PlayerListener implements Listener {
     @EventHandler
     public void onPlayerJoin(PlayerJoinEvent event) {
         Player player = event.getPlayer();
-        if (!gameManager.playerHasJoined(player)) {
+        if (gameManager.playerHasJoined(player)) {
+            gameManager.restoreSpectator(player);
+        } else {
             gameManager.resetPlayer(player);
         }
-        int gameNumber = gameManager.getGameNumber();
-        String objective = gameManager.objectiveMaterial.toString();
-        double mobMultiplier = gameManager.mobMultiplier;
+        player.sendMessage(welcomeMessage());
+    }
 
-        String currentZombie = "{\"text\":\"\\nEverybody is alive!\",\"color\":\"green\"}";
-        if (gameManager.zombieExists()) {
-            currentZombie = "{\"text\":\"\\nOne of your players counts among the dead...\",\"color\":\"red\"}";
+    private Component welcomeMessage() {
+        Component header = Component.text("--------- ", NamedTextColor.YELLOW)
+            .append(Component.text("Welcome", NamedTextColor.WHITE))
+            .append(Component.text(" ----------------------------"))
+            .appendNewline();
+
+        if (!gameManager.isWorldReady()) {
+            return header.append(Component.text("There's no world to play in right now.", NamedTextColor.WHITE));
         }
 
-        player.performCommand("tellraw @s [\"\"," +
-                    "{\"text\":\"--------- \",\"color\":\"yellow\"}," +
-                    "{\"text\":\"Welcome\",\"color\":\"white\"}," +
-                    "{\"text\":\" ----------------------------\",\"color\":\"yellow\"}," +
-                    "{\"text\":\"\\nWelcome to game \"}," +
-                    "{\"text\":\"" + gameNumber + "\",\"color\":\"yellow\"}," +
-                    "{\"text\":\"! The objective is: \"}," +
-                    "{\"text\":\"" + objective + "\",\"color\":\"blue\"}," +
-                    "{\"text\":\"\\nThe current mob multiplier is \"}," +
-                    "{\"text\":\"" + mobMultiplier + "\",\"color\":\"red\"}," +
-                    currentZombie +
-                "]");
+        Component status = gameManager.zombieExists()
+            ? Component.text("One of your players counts among the dead...", NamedTextColor.RED)
+            : Component.text("Everybody is alive!", NamedTextColor.GREEN);
+
+        return header.append(Component.text()
+            .color(NamedTextColor.WHITE)
+            .append(Component.text("Welcome to game "))
+            .append(Component.text(gameManager.getGameNumber(), NamedTextColor.YELLOW))
+            .append(Component.text("! The objective is: "))
+            .append(Component.text(gameManager.getObjectiveMaterial().toString(), NamedTextColor.BLUE))
+            .appendNewline()
+            .append(Component.text("The current mob multiplier is "))
+            .append(Component.text(gameManager.mobMultiplier, NamedTextColor.RED))
+            .appendNewline()
+            .append(status));
+    }
+
+    // Runs last, because other listeners still need the player's role when they log off
+    @EventHandler(priority = EventPriority.MONITOR)
+    public void onPlayerQuit(PlayerQuitEvent event) {
+        gameManager.forgetPlayer(event.getPlayer());
+    }
+
+    /** Without this, leaving The End would send players to the lobby, because that's the server's main world. */
+    @EventHandler
+    public void onPlayerRespawn(PlayerRespawnEvent event) {
+        if (gameManager.playerHasJoined(event.getPlayer())
+                && gameManager.isWorldReady()
+                && !GameManager.isGameWorld(event.getRespawnLocation().getWorld())) {
+            event.setRespawnLocation(gameManager.getGameSpawnLocation());
+        }
     }
 }

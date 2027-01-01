@@ -99,7 +99,7 @@ public class GenericRole implements Role {
 
     // Method to set a player's max health
     public void setMaxHealth(double health) {
-        AttributeInstance healthAttribute = player.getAttribute(Attribute.GENERIC_MAX_HEALTH);
+        AttributeInstance healthAttribute = player.getAttribute(Attribute.MAX_HEALTH);
 
         if (healthAttribute != null) {
             // Remove existing modifiers to avoid stacking effects
@@ -121,7 +121,7 @@ public class GenericRole implements Role {
 
     // Method to reset a player's max health to default
     public void resetMaxHealth() {
-        AttributeInstance healthAttribute = player.getAttribute(Attribute.GENERIC_MAX_HEALTH);
+        AttributeInstance healthAttribute = player.getAttribute(Attribute.MAX_HEALTH);
 
         if (healthAttribute != null) {
             // Remove existing modifiers to reset the health to its base value

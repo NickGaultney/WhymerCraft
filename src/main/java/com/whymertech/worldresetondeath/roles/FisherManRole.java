@@ -80,7 +80,7 @@ public class FisherManRole extends GenericRole implements Listener {
                     AttributeModifier.Operation.ADD_NUMBER,
                     EquipmentSlotGroup.HAND
             );
-            fishingRodMeta.addAttributeModifier(Attribute.GENERIC_ATTACK_DAMAGE, damageModifier);
+            fishingRodMeta.addAttributeModifier(Attribute.ATTACK_DAMAGE, damageModifier);
 
             fishingRod.setItemMeta(fishingRodMeta);
         }

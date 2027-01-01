@@ -1,6 +1,7 @@
 package com.whymertech.worldresetondeath;
 
 import java.util.Arrays;
+import java.util.Base64;
 import java.util.List;
 import java.util.Random;
 
@@ -13,6 +14,8 @@ import org.bukkit.event.EventHandler;
 import org.bukkit.event.Listener;
 import org.bukkit.event.block.Action;
 import org.bukkit.event.inventory.InventoryClickEvent;
+import org.bukkit.event.inventory.InventoryCloseEvent;
+import org.bukkit.event.inventory.InventoryDragEvent;
 import org.bukkit.event.player.PlayerInteractEvent;
 import org.bukkit.inventory.Inventory;
 import org.bukkit.inventory.ItemStack;
@@ -30,8 +33,26 @@ public class ObjectiveManager implements Listener {
         this.globalInventory = Bukkit.createInventory(null, 27, "Objective Chest");
     }
 
+    /** Empties the shared chest and puts the book for the current objective in it. */
     public void resetGlobalInventory() {
         this.globalInventory = Bukkit.createInventory(null, 27, "Objective Chest");
+        giveObjectiveBook();
+        saveChest();
+    }
+
+    /** Restores the shared chest after a restart, or starts a new one if there's nothing saved. */
+    public void loadChest(String savedContents) {
+        if (savedContents == null) {
+            giveObjectiveBook();
+            return;
+        }
+        ItemStack[] contents = ItemStack.deserializeItemsFromBytes(Base64.getDecoder().decode(savedContents));
+        globalInventory.setContents(contents);
+    }
+
+    public void saveChest() {
+        byte[] contents = ItemStack.serializeItemsAsBytes(globalInventory.getContents());
+        gameManager.saveChest(Base64.getEncoder().encodeToString(contents));
     }
 
     public void createSpecialEnderChest(Location location) {
@@ -64,24 +85,33 @@ public class ObjectiveManager implements Listener {
 
     @EventHandler
     public void onInventoryClick(InventoryClickEvent event) {
-        if (event.getInventory() == globalInventory) {
-            // Get the item being clicked or placed in the chest
-            // ItemStack currentItem = event.getCurrentItem();
-            // ItemStack cursorItem = event.getCursor();
-            Material objectiveItem = gameManager.getObjectiveMaterial();
+        checkForVictory(event.getInventory());
+    }
 
-            // Check for the win condition
-            if (globalInventory.contains(objectiveItem)) {
+    @EventHandler
+    public void onInventoryDrag(InventoryDragEvent event) {
+        checkForVictory(event.getInventory());
+    }
+
+    @EventHandler
+    public void onInventoryClose(InventoryCloseEvent event) {
+        if (event.getInventory().equals(globalInventory)) {
+            saveChest();
+        }
+    }
+
+    private void checkForVictory(Inventory inventory) {
+        if (!inventory.equals(globalInventory)) return;
+
+        // These events fire before the item moves, so look at the chest once it has
+        Bukkit.getScheduler().runTask(plugin, () -> {
+            if (gameManager.isResetting()) return;
+
+            if (globalInventory.contains(gameManager.getObjectiveMaterial())) {
                 Bukkit.broadcastMessage("Victory is yours!");
                 gameManager.resetGame();
             }
-
-            // // If the player is clicking on an item in the chest (currentItem) to move it
-            // if (currentItem != null && currentItem.getType() != objectiveItem) {
-            //     event.getWhoClicked().sendMessage("That is a " + currentItem + " not a " + objectiveItem);
-            //     event.setCancelled(true); // Prevent moving non-objective items
-            // }
-        }
+        });
     }
 
     public Material selectRandomObjective() {

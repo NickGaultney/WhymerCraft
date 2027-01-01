@@ -2,108 +2,77 @@ package com.whymertech.worldresetondeath;
 
 import java.io.File;
 import java.io.IOException;
-import java.util.Set;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Random;
-import java.util.*;
-
+import java.util.concurrent.ThreadLocalRandom;
 
 import org.bukkit.WorldType;
 import org.bukkit.configuration.ConfigurationSection;
 import org.bukkit.configuration.file.YamlConfiguration;
 
 public class SeedManager {
-    
-    private File seedFile;
-    private Plugin plugin;
-    public String currentSeed;
-    private WorldType seedWorldType;
+
+    /** A seed and the kind of world to generate from it. */
+    public record SeedChoice(long seed, WorldType worldType) {}
+
+    private final File seedFile;
+    private final Plugin plugin;
 
     public SeedManager(Plugin plugin) {
         this.plugin = plugin;
-
-        initSeedFile();
+        this.seedFile = new File(plugin.getDataFolder(), "seedFile.yml");
     }
 
-    public void initSeedFile() {
-        seedFile = new File(plugin.getDataFolder(), "seedFile.yml");
-        if (!seedFile.exists()) {
-            try {
-                seedFile.getParentFile().mkdirs();
-                seedFile.createNewFile();
-                // Initialize the YAML file with an empty configuration
-                YamlConfiguration seeds = YamlConfiguration.loadConfiguration(seedFile);
+    /**
+     * Picks a random seed from the pool. Entries that aren't valid seeds are skipped,
+     * and an empty pool gives a completely random seed, so this always returns something usable.
+     */
+    public SeedChoice pickSeed() {
+        ConfigurationSection pool = YamlConfiguration.loadConfiguration(seedFile).getConfigurationSection("seeds");
+        List<SeedChoice> choices = new ArrayList<>();
 
-                // Get the current game number
-                currentSeed = seeds.getString("current_game.seed", "");
-
-                seeds.set("current_game.number", seedFile);
-                seeds.save(seedFile);
-            } catch (IOException e) {
-                plugin.getLogger().severe("Failed to create the seed file: " + e.getMessage());
+        if (pool != null) {
+            for (String key : pool.getKeys(false)) {
+                Long seed = parseSeed(key);
+                if (seed == null) {
+                    plugin.getLogger().warning("Skipping invalid seed in seedFile.yml: " + key);
+                    continue;
+                }
+                choices.add(new SeedChoice(seed, worldTypeFromName(pool.getString(key + ".name", ""))));
             }
-        } else {
-            YamlConfiguration seeds = YamlConfiguration.loadConfiguration(seedFile);
-            currentSeed = seeds.getString("current_game.seed", "");
+        }
+
+        ThreadLocalRandom random = ThreadLocalRandom.current();
+        if (choices.isEmpty()) {
+            return new SeedChoice(random.nextLong(), WorldType.NORMAL);
+        }
+        return choices.get(random.nextInt(choices.size()));
+    }
+
+    /** Returns the seed as a number, or null if it isn't one. */
+    public static Long parseSeed(String seed) {
+        try {
+            return Long.parseLong(seed);
+        } catch (NumberFormatException e) {
+            return null;
         }
     }
 
-    public File getSeedFile() {
-        return seedFile;
-    }
-
-    public String getCurrentSeed() {
-        return currentSeed;
-    }
-
-    public WorldType getSeedWorldType() {
-        return seedWorldType;
-    }
-
-    public Long getRandomSeedFromList() {
-        YamlConfiguration seedConfig = YamlConfiguration.loadConfiguration(seedFile);
-
-        ConfigurationSection seedYaml = seedConfig.getConfigurationSection("seeds");
-        Set<String> seeds = seedYaml.getKeys(false);
-        List<String> seedList = new ArrayList<>(seeds);
-
-        if (seedList.isEmpty()) {
-            return getRandomSeed(); // Or handle the case where no seeds are available
-        }
-
-        Random random = new Random();
-        Collections.shuffle(seedList);
-        
-        String randomSeed = seedList.get(random.nextInt(seedList.size()));
-        String worldName = seedYaml.getString(randomSeed + ".name");
-        plugin.getLogger().info("Seed:" + randomSeed);
-        plugin.getLogger().info("Name:" + worldName);
-        WorldType result = null;
+    /** Names can start with a world type, e.g. "amplified:Big Mountains". Anything else is a normal world. */
+    public static WorldType worldTypeFromName(String name) {
+        String prefix = name.split(":")[0];
         for (WorldType type : WorldType.values()) {
-            if (worldName.split(":")[0].equalsIgnoreCase(type.name())) {
-                result = type;
+            if (prefix.equalsIgnoreCase(type.name())) {
+                return type;
             }
         }
-        if (result == null) {
-            result = WorldType.NORMAL;
-        }
-        seedWorldType = result;
-        return Long.parseLong(randomSeed);
+        return WorldType.NORMAL;
     }
 
-    public long getRandomSeed() {
-        Random random = new Random();
-        return random.nextLong();
-    }
-
-    public void addSeed(String name, String seed) {
+    public void addSeed(String name, long seed) {
         YamlConfiguration seeds = YamlConfiguration.loadConfiguration(seedFile);
-
-        // Update the player role in the YAML file
         seeds.set("seeds." + seed + ".name", name);
 
-        // Save the updated game log
         try {
             seeds.save(seedFile);
         } catch (IOException e) {

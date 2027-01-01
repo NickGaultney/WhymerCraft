@@ -33,7 +33,16 @@ public class RoleCommand implements CommandExecutor {
         String roleName = args[0];
         Role role;
 
+        if (gameManager.playerHasJoined(player)) {
+            player.sendMessage("You can't change your role in the middle of a run.");
+            return true;
+        }
+
         role = gameManager.getRoleFromName(player, roleName);
+        if (role == null) {
+            player.sendMessage("There is no role called " + roleName + ". Press Tab after /role to see them all.");
+            return true;
+        }
 
         gameManager.setRole(player, role);
         player.sendMessage("You have chosen the role: " + role.name());

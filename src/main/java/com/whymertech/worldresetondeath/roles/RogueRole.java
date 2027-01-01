@@ -81,7 +81,7 @@ public class RogueRole extends GenericRole implements Listener {
                     AttributeModifier.Operation.ADD_NUMBER,
                     EquipmentSlotGroup.HAND
             );
-            rogueSwordMeta.addAttributeModifier(Attribute.GENERIC_ATTACK_DAMAGE, damageModifier);
+            rogueSwordMeta.addAttributeModifier(Attribute.ATTACK_DAMAGE, damageModifier);
 
             AttributeModifier attackSpeedAttributeModifier = new AttributeModifier(
                     attackSpeedKey,
@@ -89,7 +89,7 @@ public class RogueRole extends GenericRole implements Listener {
                     AttributeModifier.Operation.ADD_NUMBER,
                     EquipmentSlotGroup.HAND
             );
-            rogueSwordMeta.addAttributeModifier(Attribute.GENERIC_ATTACK_SPEED, attackSpeedAttributeModifier);
+            rogueSwordMeta.addAttributeModifier(Attribute.ATTACK_SPEED, attackSpeedAttributeModifier);
 
             rogueSword.setItemMeta(rogueSwordMeta);
         }

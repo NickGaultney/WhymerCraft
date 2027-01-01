@@ -104,7 +104,7 @@ public class FarmerRole extends GenericRole implements Listener {
                     AttributeModifier.Operation.ADD_NUMBER,
                     EquipmentSlotGroup.HAND
             );
-            hoeMeta.addAttributeModifier(Attribute.GENERIC_ATTACK_DAMAGE, damageModifier);
+            hoeMeta.addAttributeModifier(Attribute.ATTACK_DAMAGE, damageModifier);
 
             // Optionally, hide attributes from the item lore
             //hoeMeta.addItemFlags(ItemFlag.HIDE_ATTRIBUTES);
@@ -146,7 +146,7 @@ public class FarmerRole extends GenericRole implements Listener {
         Role targetRole = gameManager.getRole(targetPlayer);
 
         // Check if the player has the Farmer role
-        if (playerRole instanceof FarmerRole) {
+        if (playerRole instanceof FarmerRole && targetRole != null) {
             // Check if the player is holding bread
             ItemStack food = player.getInventory().getItemInMainHand();
             if (food.getType() == targetRole.favoriteFood()) {

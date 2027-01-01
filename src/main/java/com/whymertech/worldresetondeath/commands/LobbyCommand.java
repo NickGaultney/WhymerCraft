@@ -26,7 +26,7 @@ public class LobbyCommand implements CommandExecutor {
             if (sender instanceof Player) {
                 Player player = (Player) sender;
                 if (player.isOp()) { // Check if the player is an operator
-                    if (gameManager.worldExists(GameManager.LOBBY_WORLD_NAME)) { // Check if the world exists
+                    if (Bukkit.getWorld(GameManager.LOBBY_WORLD_NAME) != null) { // Check if the world exists
                         sender.sendMessage("Joining Lobby...");
                         plugin.getLogger().info(sender.getName() + " executed /lobby command");
                         teleportPlayerToLobby(player);

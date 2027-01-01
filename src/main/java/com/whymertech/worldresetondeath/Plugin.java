@@ -44,8 +44,18 @@ public class Plugin extends JavaPlugin implements Listener
 
     @Override
     public void onEnable() {
+        if (getServer().getWorlds().get(0).getName().equals(GameManager.WORLD_NAME)) {
+            // The main world can't be unloaded, so it can't be the one that gets deleted and rebuilt
+            getLogger().severe("Set level-name=" + GameManager.LOBBY_WORLD_NAME + " in server.properties. This plugin needs the main world to be the lobby.");
+            getServer().getPluginManager().disablePlugin(this);
+            return;
+        }
+
         initDeathLogFile();
-        
+        if (!new File(getDataFolder(), "skyblock.nbt").exists()) {
+            saveResource("skyblock.nbt", false); // The Hat's starting island
+        }
+
         gameManager = new GameManager(this);
         seedManager = gameManager.getSeedManager();
         objectiveManager = gameManager.getObjectiveManager();
@@ -89,6 +99,9 @@ public class Plugin extends JavaPlugin implements Listener
 
     @Override
     public void onDisable() {
+        if (objectiveManager != null) {
+            objectiveManager.saveChest();
+        }
         getLogger().info("WorldResetOnDeath plugin has been disabled!");
     }
 

@@ -11,6 +11,7 @@ import org.bukkit.event.EventHandler;
 import org.bukkit.event.Listener;
 import org.bukkit.event.block.Action;
 import org.bukkit.event.player.PlayerInteractEvent;
+import org.bukkit.event.player.PlayerQuitEvent;
 import org.bukkit.inventory.EquipmentSlotGroup;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.meta.ItemMeta;
@@ -23,11 +24,17 @@ import com.whymertech.worldresetondeath.GameManager;
 import org.bukkit.Bukkit;
 import org.bukkit.GameMode;
 import org.bukkit.Location;
+import java.util.HashMap;
+import java.util.Map;
 import java.util.Random;
+import java.util.UUID;
 
 public class MinerRole extends GenericRole implements Listener {
 
     private double health = 18.0;
+
+    // Where each Miner using x-ray has to be put back
+    private final Map<UUID, Location> xrayReturns = new HashMap<>();
 
     public MinerRole(GameManager gameManager) {
         super(gameManager);
@@ -133,7 +140,7 @@ public class MinerRole extends GenericRole implements Listener {
                     AttributeModifier.Operation.ADD_NUMBER,
                     EquipmentSlotGroup.HAND
             );
-            pickaxeMeta.addAttributeModifier(Attribute.GENERIC_ATTACK_DAMAGE, damageModifier);
+            pickaxeMeta.addAttributeModifier(Attribute.ATTACK_DAMAGE, damageModifier);
 
             diamondPickaxe.setItemMeta(pickaxeMeta);
         }
@@ -180,17 +187,37 @@ public class MinerRole extends GenericRole implements Listener {
             if (event.getItem() == null) return;
 
             if (event.getItem().getType() == Material.DIAMOND_PICKAXE && event.getAction() == Action.RIGHT_CLICK_AIR) {
+                if (!gameManager.playerHasJoined(player) || player.getGameMode() != GameMode.SURVIVAL) return;
+
                 Location originalLocation = player.getLocation();
+                xrayReturns.put(player.getUniqueId(), originalLocation);
                 player.setGameMode(GameMode.SPECTATOR);
 
                 new BukkitRunnable() {
                     @Override
                     public void run() {
-                         player.teleport(originalLocation);
-                         player.setGameMode(GameMode.SURVIVAL);
+                        // Skip it if this x-ray already ended, for example because they logged off
+                        if (xrayReturns.get(player.getUniqueId()) == originalLocation) {
+                            endXray(player);
+                        }
                     }
                 }.runTaskLater(Bukkit.getPluginManager().getPlugin("worldresetondeath"), 300L);
             }
+        }
+    }
+
+    @EventHandler
+    public void onPlayerQuit(PlayerQuitEvent event) {
+        endXray(event.getPlayer());
+    }
+
+    private void endXray(Player player) {
+        Location returnLocation = xrayReturns.remove(player.getUniqueId());
+
+        // If they're no longer a spectator, the run ended and they've already been moved
+        if (returnLocation != null && player.getGameMode() == GameMode.SPECTATOR) {
+            player.teleport(returnLocation);
+            player.setGameMode(GameMode.SURVIVAL);
         }
     }
 }

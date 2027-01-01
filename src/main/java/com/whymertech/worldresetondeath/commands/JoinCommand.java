@@ -1,8 +1,6 @@
 package com.whymertech.worldresetondeath.commands;
 
-import org.bukkit.Bukkit;
 import org.bukkit.GameMode;
-import org.bukkit.World;
 import org.bukkit.command.Command;
 import org.bukkit.command.CommandExecutor;
 import org.bukkit.command.CommandSender;
@@ -26,8 +24,10 @@ public class JoinCommand implements CommandExecutor {
             if (sender instanceof Player) {
                 Player player = (Player) sender;
 
-                if (gameManager.worldExists(GameManager.WORLD_NAME)) { // Check if the world exists
-                    if (!player.getWorld().getName().equals(GameManager.WORLD_NAME)) {
+                if (gameManager.isResetting()) {
+                    player.sendMessage("The new world is still being built. Try again in a moment.");
+                } else if (gameManager.isWorldReady()) { // Check if the world exists
+                    if (!GameManager.isGameWorld(player.getWorld())) {
                         if (gameManager.playerHasJoined(player)) {
                             sender.sendMessage("Joining World...");
                             plugin.getLogger().info(sender.getName() + " executed /join command");
@@ -58,9 +58,8 @@ public class JoinCommand implements CommandExecutor {
     }
 
     private void teleportPlayerToWorld(Player player) {
-        World world = Bukkit.getWorld(GameManager.WORLD_NAME);
-        
-        player.setGameMode(GameMode.SURVIVAL); // Set player game mode to survival
-        player.teleport(world.getSpawnLocation());
+        // Coming back doesn't bring anyone back to life
+        player.setGameMode(gameManager.isDead(player) ? GameMode.SPECTATOR : GameMode.SURVIVAL);
+        player.teleport(gameManager.getGameSpawnLocation());
     }
 }
