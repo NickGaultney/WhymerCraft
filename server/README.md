@@ -12,4 +12,4 @@ To set it up:
 4. Run `mvn package` in the root of this repository and copy `target/worldresetondeath-0.1.jar` to `plugins`.
 5. Run `start.bat`. The first time, it asks you to accept Minecraft's EULA in `eula.txt`.
 
-These files are a copy from 1 January 2027, and don't change when the server runs.
+These files are a copy from 1 January 2027, and don't change when the server runs. Don't copy them over a server that's already in use. To update one, see the [main README](../README.md).
