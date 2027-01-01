@@ -435,6 +435,11 @@ public class MinerRole extends GenericRole implements Listener {
     }
 
     @Override
+    public List<String> summary() {
+        return List.of("+ Flies through walls", "+ Ores give stacking buffs", "+ Sees in the dark", "- 9 hearts", "- Can only eat ores");
+    }
+
+    @Override
     public List<String> pros() {
         return List.of(
             "Efficiency 4, Fortune 3 pickaxe that hits hard",

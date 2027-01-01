@@ -28,6 +28,7 @@ import com.whymertech.worldresetondeath.commands.ObjectiveCommand;
 import com.whymertech.worldresetondeath.commands.ResetPlayerCommand;
 import com.whymertech.worldresetondeath.commands.ReviveCommand;
 import com.whymertech.worldresetondeath.commands.RoleCommand;
+import com.whymertech.worldresetondeath.commands.RoleInfoCommand;
 import com.whymertech.worldresetondeath.commands.ScalingCommand;
 import com.whymertech.worldresetondeath.commands.SpawnCommand;
 import com.whymertech.worldresetondeath.commands.AddSeedCommand;
@@ -105,7 +106,8 @@ public class Plugin extends JavaPlugin implements Listener
         getServer().getPluginManager().registerEvents(new DoubleJumpListener(this, gameManager), this);
         getServer().getPluginManager().registerEvents(new AnvilListener(gameManager), this);
         getServer().getPluginManager().registerEvents(new EnchantmentListener(gameManager), this);
-        getServer().getPluginManager().registerEvents(new LobbyItemListener(gameManager, unlocks), this);
+        LobbyItemListener roleMenu = new LobbyItemListener(gameManager, unlocks);
+        getServer().getPluginManager().registerEvents(roleMenu, this);
         getServer().getPluginManager().registerEvents(new MobDamageListener(gameManager), this);
         getServer().getPluginManager().registerEvents(new CraftingListener(this), this);
         getServer().getPluginManager().registerEvents(new FoodListener(gameManager), this);
@@ -156,8 +158,9 @@ public class Plugin extends JavaPlugin implements Listener
         getCommand("kys").setExecutor(new KysCommand(this, gameManager)); // Registering the kys command
         getCommand("join").setExecutor(new JoinCommand(this, gameManager, augments)); // Registering the join command
         getCommand("lobby").setExecutor(new LobbyCommand(this, gameManager)); // Registering the lobby command
-        getCommand("role").setExecutor(new RoleCommand(gameManager, unlocks));   // Registering the role command
+        getCommand("role").setExecutor(new RoleCommand(gameManager, unlocks, roleMenu));   // Registering the role command
         getCommand("role").setTabCompleter(new RoleTabCompleter());
+        getCommand("roleinfo").setExecutor(new RoleInfoCommand(gameManager));
 
         getCommand("addseed").setExecutor(new AddSeedCommand(seedManager));   // Registering the addseed command
         getCommand("nextseed").setExecutor(new NextSeedCommand(seedManager));

@@ -99,6 +99,11 @@ public class ScoutRole extends GenericRole implements Listener {
     }
 
     @Override
+    public List<String> summary() {
+        return List.of("+ Runs and swims 2x as fast", "+ Hardly any fall damage", "+ Gets hungry half as fast", "- Half the inventory");
+    }
+
+    @Override
     public List<String> pros() {
         return List.of(
             "Sprints and swims twice as fast, and can double jump",

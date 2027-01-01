@@ -126,6 +126,11 @@ public class TrailBlazerRole extends GenericRole implements Listener {
     }
 
     @Override
+    public List<String> summary() {
+        return List.of("+ Immune to fire and lava", "+ Digs 3x3 at once", "+ Breathes underwater", "- Half the inventory");
+    }
+
+    @Override
     public List<String> pros() {
         return List.of(
             "Fire and lava can't hurt you, and you can breathe underwater",

@@ -5,6 +5,7 @@ import org.bukkit.NamespacedKey;
 import net.kyori.adventure.text.format.TextDecoration;
 import net.kyori.adventure.text.format.NamedTextColor;
 import net.kyori.adventure.text.Component;
+import net.kyori.adventure.text.event.ClickEvent;
 import java.util.List;
 import org.bukkit.Location;
 import org.bukkit.Material;
@@ -172,6 +173,11 @@ public class GenericRole implements Role {
     }
 
     @Override
+    public List<String> summary() {
+        return List.of();
+    }
+
+    @Override
     public List<String> pros() {
         return List.of();
     }
@@ -181,16 +187,11 @@ public class GenericRole implements Role {
         return List.of();
     }
 
-    /** Tells the player what their role does. */
+    /** Tells the player in short what their role does. */
     public static void describe(Role role, Player player) {
-        describe(role, player, "Your role: ");
-    }
-
-    /** Tells the player what a role does, which doesn't have to be theirs. */
-    public static void describe(Role role, Player player, String heading) {
-        player.sendMessage(Component.text(heading + role.name(), NamedTextColor.GOLD, TextDecoration.BOLD));
-        role.pros().forEach(pro -> player.sendMessage(Component.text(" + " + pro, NamedTextColor.GREEN)));
-        role.cons().forEach(con -> player.sendMessage(Component.text(" - " + con, NamedTextColor.RED)));
+        player.sendMessage(Component.text("Your role: " + role.name(), NamedTextColor.GOLD, TextDecoration.BOLD));
+        role.summary().forEach(line -> player.sendMessage(Component.text(" " + line, line.startsWith("-") ? NamedTextColor.RED : NamedTextColor.GREEN)));
+        player.sendMessage(Component.text("[click here or use /roleinfo for the details]", NamedTextColor.YELLOW).clickEvent(ClickEvent.runCommand("/roleinfo")));
     }
 
     /** Undoes everything roles change that isn't an item, a potion effect or max health. */

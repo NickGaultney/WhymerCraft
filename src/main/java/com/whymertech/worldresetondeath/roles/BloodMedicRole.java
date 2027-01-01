@@ -118,6 +118,11 @@ public class BloodMedicRole extends GenericRole implements Listener {
     }
 
     @Override
+    public List<String> summary() {
+        return List.of("+ Heals anyone, anywhere", "+ Enchanted armor", "- Each heal costs 2 hearts");
+    }
+
+    @Override
     public List<String> pros() {
         return List.of(
             "Right-click your healing rod to give 3 hearts to whoever is hurt the most, no matter how far away",

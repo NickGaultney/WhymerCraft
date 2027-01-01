@@ -49,7 +49,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
-import java.util.concurrent.ThreadLocalRandom;
 import java.util.stream.Stream;
 
 public class GameManager {
@@ -357,26 +356,6 @@ public class GameManager {
 
     public void setUnlocksEnabled(boolean enabled) {
         gameLog.set("unlocks", enabled);
-        saveGameLog();
-    }
-
-    /** The role this player got by picking Random in this run, or null if they haven't done that. */
-    public String getRolledRole(Player player) {
-        return gameLog.getString(playerPath(player.getUniqueId(), "rolled"));
-    }
-
-    public void setRolledRole(Player player, String role) {
-        gameLog.set(playerPath(player.getUniqueId(), "rolled"), role);
-        saveGameLog();
-    }
-
-    /** How many nights the run has to last before they can keep their random role, or -1 if that isn't decided yet. */
-    public int getRandomRoleKeptOn(Player player) {
-        return gameLog.getInt(playerPath(player.getUniqueId(), "keepOnNight"), -1);
-    }
-
-    public void setRandomRoleKeptOn(Player player, int night) {
-        gameLog.set(playerPath(player.getUniqueId(), "keepOnNight"), night);
         saveGameLog();
     }
 
@@ -773,13 +752,6 @@ public class GameManager {
         return role;
     }
 
-    /** A random role that nobody else has in this run. Once every role is taken, it can be any of them. */
-    public String pickFreeRole(Player player) {
-        List<String> free = ROLE_NAMES.stream().filter(role -> !isTaken(player, role)).toList();
-        List<String> options = free.isEmpty() ? ROLE_NAMES : free;
-        return getRoleFromName(player, options.get(ThreadLocalRandom.current().nextInt(options.size()))).name();
-    }
-
     /** Whether someone else has this role in this run, even if they're offline or dead. */
     public boolean isTaken(Player player, String roleName) {
         ConfigurationSection players = gameLog.getConfigurationSection(gamePath("players"));
@@ -792,7 +764,6 @@ public class GameManager {
     /** Returns null if there is no role with that name. */
     public Role getRoleFromName(Player player, String roleName) {
         return switch (roleName.toLowerCase().replace(" ", "")) {
-            case "random" -> getRoleFromName(player, ROLE_NAMES.get(ThreadLocalRandom.current().nextInt(ROLE_NAMES.size())));
             case "adventurer" -> new AdventurerRole(player);
             case "miner" -> new MinerRole(player);
             case "farmer" -> new FarmerRole(player);

@@ -24,7 +24,6 @@ import com.whymertech.worldresetondeath.GameManager;
 import com.whymertech.worldresetondeath.Lore;
 import com.whymertech.worldresetondeath.challenges.Feat;
 import com.whymertech.worldresetondeath.challenges.Unlocks;
-import com.whymertech.worldresetondeath.roles.GenericRole;
 import com.whymertech.worldresetondeath.roles.Role;
 
 public class LobbyItemListener implements Listener {
@@ -113,8 +112,8 @@ public class LobbyItemListener implements Listener {
         }
         menu.setItem(45, switchButton);
         if (title.equals(SELECTOR_TITLE)) {
-            menu.setItem(RANDOM_SLOT, createRandomItem(RANDOM, "Any role."));
-            menu.setItem(RANDOM_NO_REPEATS_SLOT, createRandomItem(RANDOM_NO_REPEATS, "A role that nobody else has in this run."));
+            menu.setItem(RANDOM_SLOT, createRandomItem(RANDOM, "Any of your unlocked roles"));
+            menu.setItem(RANDOM_NO_REPEATS_SLOT, createRandomItem(RANDOM_NO_REPEATS, "Any of your unlocked roles that nobody else has"));
         }
         player.openInventory(menu);
     }
@@ -136,8 +135,7 @@ public class LobbyItemListener implements Listener {
 
     private ItemStack createRandomItem(MenuRole random, String description) {
         ItemStack item = createMenuItem(random.icon(), random.color() + random.name());
-        String text = gameManager.areUnlocksEnabled() ? description + " You can even get a locked one. Survive 3 nights with it and it's yours to keep." : description;
-        item.editMeta(meta -> meta.setLore(Lore.wrap(ChatColor.GRAY, "", text)));
+        item.editMeta(meta -> meta.setLore(Lore.wrap(ChatColor.GRAY, "", description)));
         return item;
     }
 
@@ -151,8 +149,8 @@ public class LobbyItemListener implements Listener {
                 ? Lore.wrap(ChatColor.YELLOW, "", "Locked. Use /challenge " + locked.role() + " during a run and win the fight.")
                 : Lore.wrap(ChatColor.GRAY, "", "Locked. " + locked.description() + " (" + unlocks.getProgress(player.getUniqueId(), locked) + "/" + locked.goal() + "), then win a fight."));
         }
-        role.pros().forEach(pro -> lore.addAll(Lore.wrap(ChatColor.GREEN, "+ ", pro)));
-        role.cons().forEach(con -> lore.addAll(Lore.wrap(ChatColor.RED, "- ", con)));
+        role.summary().forEach(line -> lore.add((line.startsWith("-") ? ChatColor.RED : ChatColor.GREEN) + line));
+        lore.add(ChatColor.DARK_GRAY + "Right-click for details");
 
         ItemStack item = locked != null ? createMenuItem(Material.GRAY_STAINED_GLASS_PANE, ChatColor.DARK_GRAY + menuRole.name())
             : createMenuItem(menuRole.icon(), menuRole.color() + menuRole.name());
@@ -189,9 +187,12 @@ public class LobbyItemListener implements Listener {
             case LECTERN -> openRoleInfoMenu(player);
             case ENDER_PEARL -> openRoleSelectorMenu(player);
             default -> {
-                if (event.getView().getTitle().equals(INFO_TITLE)) {
+                if (event.getView().getTitle().equals(INFO_TITLE) || event.isRightClick()) {
                     // Only reading about it, so this doesn't pick the role
-                    if (clicked != null) GenericRole.describe(gameManager.getRoleFromName(player, clicked.name()), player, "");
+                    if (clicked != null && clicked != RANDOM && clicked != RANDOM_NO_REPEATS) {
+                        player.closeInventory();
+                        player.performCommand("roleinfo " + clicked.name());
+                    }
                     return;
                 }
                 if (clicked != null) {

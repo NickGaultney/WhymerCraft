@@ -116,6 +116,11 @@ public class GluttonRole extends GenericRole implements Listener {
     }
 
     @Override
+    public List<String> summary() {
+        return List.of("+ Heals others by eating", "+ No matter how far away", "- Gets hungry twice as fast");
+    }
+
+    @Override
     public List<String> pros() {
         return List.of(
             "Right-click the air with another player's favorite food to eat it and heal them 4 hearts, no matter how far away",

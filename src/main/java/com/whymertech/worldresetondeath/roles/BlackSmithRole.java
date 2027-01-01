@@ -241,6 +241,11 @@ public class BlackSmithRole extends GenericRole implements Listener{
     }
 
     @Override
+    public List<String> summary() {
+        return List.of("+ 15 hearts and a mace", "+ Anvils cost no levels", "+ Cheap diamond gear", "- Slow, and no swords");
+    }
+
+    @Override
     public List<String> pros() {
         return List.of(
             "15 hearts, and starts with a mace and 3 anvils",

@@ -10,6 +10,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.HashMap;
 import java.util.UUID;
+import java.util.concurrent.ThreadLocalRandom;
 import java.util.function.BiConsumer;
 import java.util.stream.Collectors;
 
@@ -33,7 +34,6 @@ import com.whymertech.worldresetondeath.roles.Role;
  */
 public class Unlocks {
 
-    private static final int NIGHTS_TO_KEEP = 3;
     private static final int SAVE_SECONDS = 30;
 
     private final Plugin plugin;
@@ -193,18 +193,18 @@ public class Unlocks {
     // ---------------------------------------------------------------- Random
 
     /**
-     * Picks any role, even one that's still locked. They get the same one if they try again in this run, because
-     * otherwise they could keep going until they got what they wanted.
+     * Picks one of the roles this player can use.
      *
-     * @param noRepeats only picks roles that nobody else has, so they do get another one if theirs is taken by now
+     * @param noRepeats only picks roles that nobody else has in this run, unless there are none left
      */
-    public String roll(Player player, boolean noRepeats) {
-        String rolled = gameManager.getRolledRole(player);
-        if (rolled == null || noRepeats && gameManager.isTaken(player, rolled)) {
-            rolled = noRepeats ? gameManager.pickFreeRole(player) : gameManager.getRoleFromName(player, "random").name();
-            gameManager.setRolledRole(player, rolled);
+    public String pickRandom(Player player, boolean noRepeats) {
+        List<String> options = GameManager.ROLE_NAMES.stream().filter(role -> lockedBy(player, role) == null).toList();
+        if (noRepeats) {
+            List<String> free = options.stream().filter(role -> !gameManager.isTaken(player, role)).toList();
+            if (free.isEmpty()) player.sendMessage(Component.text("All your unlocked roles are taken, so you'll share one.", NamedTextColor.GRAY));
+            else options = free;
         }
-        return rolled;
+        return options.get(ThreadLocalRandom.current().nextInt(options.size()));
     }
 
     private void everySecond() {
@@ -213,25 +213,7 @@ public class Unlocks {
 
         for (Player player : Bukkit.getOnlinePlayers()) {
             if (!gameManager.isPlaying(player)) continue;
-            checkRandomRole(player);
             if (!Integer.valueOf(gameManager.getGameNumber()).equals(remindedInGame.put(player.getUniqueId(), gameManager.getGameNumber()))) remind(player);
-        }
-    }
-
-    /** Surviving for a few nights with a random role is the other way to unlock it. */
-    private void checkRandomRole(Player player) {
-        Role role = gameManager.getRole(player);
-        if (role == null || !role.name().equals(gameManager.getRolledRole(player))) return;
-        Feat feat = lockedBy(player, role.name());
-        if (feat == null) return;
-
-        int night = gameManager.nightsPassed();
-        int keepsOn = gameManager.getRandomRoleKeptOn(player);
-        if (keepsOn < 0) {
-            gameManager.setRandomRoleKeptOn(player, night + NIGHTS_TO_KEEP);
-            player.sendMessage(Component.text("You haven't unlocked " + feat.role() + " yet. Survive " + NIGHTS_TO_KEEP + " nights and it's yours to keep!", NamedTextColor.GOLD));
-        } else if (night >= keepsOn) {
-            unlock(player.getUniqueId(), player.getName(), feat);
         }
     }
 

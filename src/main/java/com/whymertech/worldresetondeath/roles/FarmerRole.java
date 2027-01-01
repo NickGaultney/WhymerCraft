@@ -495,6 +495,11 @@ public class FarmerRole extends GenericRole implements Listener {
     }
 
     @Override
+    public List<String> summary() {
+        return List.of("+ Cooks food with buffs", "+ Fast crops, easy harvests", "+ Scarecrow lures monsters", "- Weak without a hoe");
+    }
+
+    @Override
     public List<String> pros() {
         return List.of(
             "Starts with nearly every crop, plus a hoe that hits hard",

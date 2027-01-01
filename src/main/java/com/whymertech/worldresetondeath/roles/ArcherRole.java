@@ -117,6 +117,11 @@ public class ArcherRole extends GenericRole implements Listener{
     }
 
     @Override
+    public List<String> summary() {
+        return List.of("+ A bow with 4 ways to shoot", "+ Fast, with a double jump", "- 8 hearts");
+    }
+
+    @Override
     public List<String> pros() {
         return List.of(
             "Infinity bow with Power 5 and Flame",
