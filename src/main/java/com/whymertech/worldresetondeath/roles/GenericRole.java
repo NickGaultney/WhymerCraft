@@ -67,47 +67,30 @@ public class GenericRole implements Role {
     }
 
     public void giveBaseAxe() {
-        ItemStack ironAxe = new ItemStack(Material.IRON_AXE);
-
-        ItemMeta axeMeta = ironAxe.getItemMeta();
-        if (axeMeta != null) {
-            axeMeta.addEnchant(Enchantment.UNBREAKING, 255, true);
-            axeMeta.addEnchant(Enchantment.EFFICIENCY, 5, true);
-        }
-        ironAxe.setItemMeta(axeMeta);
-
-        player.getInventory().addItem(ironAxe);
+        giveBaseTool(Material.IRON_AXE);
     }
 
     public void giveBaseSword() {
-        ItemStack stoneSword = new ItemStack(Material.STONE_SWORD);
-        
-        player.getInventory().addItem(stoneSword);
+        player.getInventory().addItem(new ItemStack(Material.STONE_SWORD));
     }
 
     public void giveBasePickaxe() {
-        ItemStack diamondPickaxe = new ItemStack(Material.DIAMOND_PICKAXE);
-
-        ItemMeta pickaxeMeta = diamondPickaxe.getItemMeta();
-        pickaxeMeta.addEnchant(Enchantment.MENDING, 1, true);
-        pickaxeMeta.addEnchant(Enchantment.EFFICIENCY, 5, true);
-        pickaxeMeta.addEnchant(Enchantment.UNBREAKING, 255, true);
-        diamondPickaxe.setItemMeta(pickaxeMeta);
-
-        player.getInventory().addItem(diamondPickaxe);
+        giveBaseTool(Material.DIAMOND_PICKAXE);
     }
 
     public void giveBaseShovel() {
-        ItemStack ironShovel = new ItemStack(Material.IRON_SHOVEL);
+        giveBaseTool(Material.IRON_SHOVEL);
+    }
 
-        ItemMeta shovelMeta = ironShovel.getItemMeta();
-        if (shovelMeta != null) {
-            shovelMeta.addEnchant(Enchantment.UNBREAKING, 255, true);
-            shovelMeta.addEnchant(Enchantment.EFFICIENCY, 5, true);
-        }
-        ironShovel.setItemMeta(shovelMeta);
+    private void giveBaseTool(Material type) {
+        player.getInventory().addItem(createBaseTool(type));
+    }
 
-        player.getInventory().addItem(ironShovel);
+    /** These last forever, but only roles that are about digging get faster ones. */
+    protected static ItemStack createBaseTool(Material type) {
+        ItemStack tool = new ItemStack(type);
+        tool.addUnsafeEnchantment(Enchantment.UNBREAKING, 255);
+        return tool;
     }
 
     // Method to set a player's max health
