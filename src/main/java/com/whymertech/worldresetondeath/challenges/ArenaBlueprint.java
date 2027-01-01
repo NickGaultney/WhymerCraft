@@ -1,5 +1,8 @@
 package com.whymertech.worldresetondeath.challenges;
 
+import java.util.ArrayList;
+import java.util.List;
+
 import org.bukkit.Location;
 import org.bukkit.Material;
 import org.bukkit.World;
@@ -15,7 +18,7 @@ import org.bukkit.block.data.MultipleFacing;
  * @param center the block in the middle of the floor
  * @param door   the side with the entrance
  */
-public record ArenaBlueprint(Block center, BlockFace door, ArenaTheme.Look look) {
+public record ArenaBlueprint(Block center, BlockFace door, ArenaTheme.Look look) implements Ground {
 
     public static final int RADIUS = 11;
     public static final int BOTTOM = -3;
@@ -32,18 +35,36 @@ public record ArenaBlueprint(Block center, BlockFace door, ArenaTheme.Look look)
             && z >= center.getZ() - RADIUS && z < center.getZ() + RADIUS + 1;
     }
 
+    @Override
     public boolean contains(Location location) {
         return contains(location.getWorld(), location.getX(), location.getY(), location.getZ());
     }
 
+    @Override
     public boolean contains(Block block) {
         return contains(block.getWorld(), block.getX(), block.getY(), block.getZ());
     }
 
     /** Whether this is in the room itself, not in a wall or the doorway. */
+    @Override
     public boolean isInRoom(Location location) {
         return contains(location) && Math.abs(location.getBlockX() - center.getX()) < RADIUS && Math.abs(location.getBlockZ() - center.getZ()) < RADIUS
             && location.getY() >= center.getY() + 0.5 && location.getY() < center.getY() + CEILING;
+    }
+
+    @Override
+    public Location exit() {
+        return ArenaFinder.exit(this);
+    }
+
+    /** All of the floor. */
+    @Override
+    public List<Location> spawnSpots() {
+        List<Location> spots = new ArrayList<>();
+        for (int x = 2 - RADIUS; x <= RADIUS - 2; x++) {
+            for (int z = 2 - RADIUS; z <= RADIUS - 2; z++) spots.add(center.getLocation().add(x + 0.5, 1, z + 0.5));
+        }
+        return spots;
     }
 
     public boolean isAltar(Block block) {
@@ -60,6 +81,7 @@ public record ArenaBlueprint(Block center, BlockFace door, ArenaTheme.Look look)
     }
 
     /** Whether this block belongs to the arena, including the doorway. Only ask this about blocks that are inside it. */
+    @Override
     public boolean isOwnBlock(Block block) {
         return isDoor(block) || materialAt(block) != null;
     }
@@ -129,6 +151,7 @@ public record ArenaBlueprint(Block center, BlockFace door, ArenaTheme.Look look)
         }
     }
 
+    @Override
     public void forEachBlock(java.util.function.Consumer<Block> action) {
         for (int y = BOTTOM; y <= TOP; y++) {
             for (int x = -RADIUS; x <= RADIUS; x++) {

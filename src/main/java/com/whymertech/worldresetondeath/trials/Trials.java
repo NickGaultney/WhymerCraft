@@ -1,0 +1,515 @@
+package com.whymertech.worldresetondeath.trials;
+
+import java.io.File;
+import java.io.IOException;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
+import java.util.Random;
+import java.util.concurrent.ThreadLocalRandom;
+
+import net.kyori.adventure.text.Component;
+import net.kyori.adventure.text.event.ClickEvent;
+import net.kyori.adventure.text.format.NamedTextColor;
+import org.bukkit.Bukkit;
+import org.bukkit.Location;
+import org.bukkit.Material;
+import org.bukkit.Sound;
+import org.bukkit.World;
+import org.bukkit.block.Block;
+import org.bukkit.configuration.ConfigurationSection;
+import org.bukkit.configuration.MemoryConfiguration;
+import org.bukkit.entity.Enemy;
+import org.bukkit.entity.EnderPearl;
+import org.bukkit.entity.Entity;
+import org.bukkit.entity.LivingEntity;
+import org.bukkit.entity.Mob;
+import org.bukkit.entity.Player;
+import org.bukkit.entity.Projectile;
+import org.bukkit.entity.WindCharge;
+import org.bukkit.event.EventHandler;
+import org.bukkit.event.EventPriority;
+import org.bukkit.event.Listener;
+import org.bukkit.event.block.Action;
+import org.bukkit.event.entity.CreatureSpawnEvent;
+import org.bukkit.event.entity.EntityDamageEvent;
+import org.bukkit.event.entity.EntityDeathEvent;
+import org.bukkit.event.entity.EntityToggleGlideEvent;
+import org.bukkit.event.entity.PlayerDeathEvent;
+import org.bukkit.event.entity.ProjectileLaunchEvent;
+import org.bukkit.event.player.PlayerInteractEvent;
+import org.bukkit.event.player.PlayerQuitEvent;
+import org.bukkit.inventory.EquipmentSlot;
+
+import com.whymertech.worldresetondeath.GameManager;
+import com.whymertech.worldresetondeath.Plugin;
+import com.whymertech.worldresetondeath.Stages;
+import com.whymertech.worldresetondeath.challenges.ArenaFinder;
+import com.whymertech.worldresetondeath.challenges.Arenas;
+import com.whymertech.worldresetondeath.challenges.Land;
+import com.whymertech.worldresetondeath.challenges.Protection;
+import com.whymertech.worldresetondeath.roles.TrapperRole;
+import com.whymertech.worldresetondeath.worlds.WorldKeeper;
+
+/**
+ * Challenges near spawn that players choose from, one at a time. Each gives a {@link Relic}. This decides what there is
+ * to choose from, puts the chosen one in the world, and takes it away afterwards.
+ */
+public final class Trials implements Listener, TrialGame.Outcome {
+
+    /** From spawn, in blocks. */
+    static final int NEAREST = 80;
+    static final int FARTHEST = 300;
+    /** To arenas and Hat islands. */
+    static final int DISTANCE_BETWEEN = 64;
+
+    private static final int CHOICES = 3;
+    private static final int CHOICES_WITH_OBJECTIVE = 4;
+    private static final int PAD_CHECK_TICKS = 5;
+    private static final int NO_GAME = -1;
+
+    private final Plugin plugin;
+    private final GameManager gameManager;
+    private final WorldKeeper worlds;
+    private final Protection protection;
+    private final TrialRecord record;
+    private final Relics relics;
+    private final WindBoots windBoots;
+    private final TrialBoard board;
+    private final TrialCompass compass;
+    private final SpawnStands stands;
+
+    /** The run that everything below is for. */
+    private int openGame = NO_GAME;
+    private TrialGame current;
+    private boolean searching;
+
+    public Trials(Plugin plugin, GameManager gameManager, Protection protection) {
+        this.plugin = plugin;
+        this.gameManager = gameManager;
+        this.worlds = gameManager.getWorlds();
+        this.protection = protection;
+        this.record = new TrialRecord(worlds);
+        this.relics = new Relics(gameManager, record);
+        this.windBoots = new WindBoots(gameManager, relics);
+        this.board = new TrialBoard(gameManager, this, record);
+        this.compass = new TrialCompass(gameManager);
+        this.stands = new SpawnStands(gameManager, board::open, relics::openVault);
+    }
+
+    public void start() {
+        for (Listener listener : List.of(this, board, stands, new GiantSlayer(relics))) Bukkit.getPluginManager().registerEvents(listener, plugin);
+        relics.start(plugin);
+        windBoots.start(plugin);
+        compass.start(plugin);
+        plugin.getCommand("trials").setExecutor(board);
+        plugin.getCommand("relics").setExecutor(relics);
+        plugin.getCommand("relics").setTabCompleter(relics);
+        plugin.getCommand("pouch").setExecutor(relics);
+        Bukkit.getScheduler().runTaskTimer(plugin, this::everySecond, 20, 20);
+        Bukkit.getScheduler().runTaskTimer(plugin, () -> {
+            if (current != null) current.onTick();
+        }, 1, 1);
+        Bukkit.getScheduler().runTaskTimer(plugin, this::liftPlayers, PAD_CHECK_TICKS, PAD_CHECK_TICKS);
+    }
+
+    public void shutDown() {
+        if (current != null) {
+            current.shutDown();
+            // The sky isn't a good place to come back to
+            if (current.place instanceof SkyPlace sky) playersIn(sky).forEach(player -> player.teleport(sky.exit()));
+        }
+        stands.removeAll();
+    }
+
+    public Relics relics() {
+        return relics;
+    }
+
+    public WindBoots windBoots() {
+        return windBoots;
+    }
+
+    private List<Player> playersIn(TrialPlace place) {
+        return place.center().getWorld().getPlayers().stream().filter(player -> place.isInRoom(player.getLocation())).toList();
+    }
+
+    // ---------------------------------------------------------------- Every second
+
+    private void everySecond() {
+        if (openGame != NO_GAME && openGame != gameManager.getGameNumber()) {
+            // The run is over, but the land stays. It's only unloaded a few seconds after this
+            remove();
+            stands.removeAll();
+            searching = false;
+            openGame = NO_GAME;
+        }
+        if (!gameManager.isWorldReady() || !record.isAvailable()) return;
+        if (openGame == NO_GAME) open();
+
+        if (current != null && !current.everySecond()) remove();
+        if (!gameManager.hasBeenEntered()) return;
+
+        countObjectives();
+        stands.everySecond();
+        if (record.chosen() != null) {
+            if (current == null && !searching) search(record.chosen());
+        } else if (record.choices().isEmpty() && gameManager.nightsPassed() >= record.nextDay()) {
+            draw();
+        } else {
+            board.everySecond();
+        }
+    }
+
+    /** Called for every run, and after a restart. */
+    private void open() {
+        openGame = gameManager.getGameNumber();
+        board.clearVotes();
+        ConfigurationSection saved = record.place();
+        boolean goesOn = record.isThisRun() && record.chosen() != null;
+        if (saved != null && goesOn && record.chosen().name().equals(saved.getString("trial"))) {
+            TrialPlace place = load(record.chosen(), saved);
+            place.build(false); // The server may have stopped with the door closed, or before the world was saved
+            begin(record.chosen(), place);
+        } else if (saved != null) {
+            putLandBack(saved); // The server stopped before this could happen, or it's from a backup
+        }
+        record.startRunIfNew();
+    }
+
+    /** For trials that only open later on. */
+    private void countObjectives() {
+        int cleared = gameManager.getClearedObjectives().size();
+        if (cleared > record.countedObjectives()) record.countObjectives(cleared, Stages.STAGES_TO_WIN);
+    }
+
+    // ---------------------------------------------------------------- Choosing
+
+    /** Every trial that hasn't been won in this world. */
+    List<Trial> left() {
+        List<Relic> won = record.relics();
+        return List.of(Trial.values()).stream().filter(trial -> !won.contains(trial.prize())).toList();
+    }
+
+    /** @param lost the one that was just lost. It only comes back right away if there isn't enough else */
+    static List<Trial> pick(List<Trial> left, Trial lost, int count) {
+        List<Trial> others = new ArrayList<>(left);
+        boolean canComeBack = others.remove(lost);
+        Collections.shuffle(others);
+        if (others.size() < count && canComeBack) others.add(lost);
+        return List.copyOf(others.subList(0, Math.min(count, others.size())));
+    }
+
+    private void draw() {
+        List<Trial> choices = pick(left(), record.lost(), record.objectives() > 0 ? CHOICES_WITH_OBJECTIVE : CHOICES);
+        if (choices.isEmpty()) return;
+        record.setChoices(choices);
+        board.clearVotes();
+        Bukkit.broadcast(Component.text("New trials to choose from: ", NamedTextColor.GOLD)
+            .append(Component.text("[click here or use /trials]", NamedTextColor.YELLOW).clickEvent(ClickEvent.runCommand("/trials"))));
+        for (Trial trial : choices) {
+            Bukkit.broadcast(Component.text("- " + trial.title() + ", for ", NamedTextColor.GRAY).append(Component.text(trial.prize().title(), NamedTextColor.AQUA)));
+        }
+    }
+
+    /** Called when the vote is over. */
+    void choose(Trial trial) {
+        record.setChoices(List.of());
+        record.setChosen(trial);
+    }
+
+    Trial chosen() {
+        return record.chosen();
+    }
+
+    boolean isRunning() {
+        return current != null && current.isFighting();
+    }
+
+    /** Gives someone another compass. */
+    void giveCompass(Player player) {
+        compass.give(player);
+    }
+
+    /** Lets everyone choose something else, but only from the next morning on. */
+    void giveUp(Player player) {
+        Trial trial = record.chosen();
+        if (trial == null || isRunning()) return;
+        record.setChosen(null);
+        record.setLost(trial);
+        record.setNextDay(gameManager.nightsPassed() + 1);
+        remove();
+        Bukkit.broadcast(Component.text(player.getName() + " gave up on " + trial.title() + ". You can choose another trial in the morning.", NamedTextColor.YELLOW));
+    }
+
+    // ---------------------------------------------------------------- Putting it in the world
+
+    private void search(Trial trial) {
+        World world = Bukkit.getWorld(GameManager.WORLD_NAME);
+        Location spawn = world.getSpawnLocation();
+        searching = true;
+        Bukkit.broadcast(Component.text("Looking for a place for " + trial.title() + "...", NamedTextColor.GRAY));
+        switch (trial.place()) {
+            case SKY -> {
+                long seed = ThreadLocalRandom.current().nextLong();
+                Course course = courseFor(trial, seed);
+                new SkyFinder(gameManager, worlds, protection, course.radius() + 1).find(spawn, pad -> found(trial, pad == null ? null : new SkyPlace(pad, seed, course)));
+            }
+            case UNDERGROUND -> {
+                // In a superflat world there's no ground to dig in
+                if (spawn.getY() - RoomPlace.USUAL_DEPTH * 2 < world.getMinHeight()) searchOnSurface(trial, spawn);
+                else new RoomFinder(gameManager, worlds, protection).find(spawn, site -> {
+                    if (site == null) searchOnSurface(trial, spawn);
+                    else found(trial, RoomPlace.create(site.center(), site.door(), RoomPlace.USUAL_DEPTH, trial.look(), trial.extras()));
+                });
+            }
+        }
+    }
+
+    private void searchOnSurface(Trial trial, Location spawn) {
+        new ArenaFinder(gameManager, worlds, spot -> protection.isNear(spot, DISTANCE_BETWEEN)).find(spawn,
+            site -> found(trial, site == null ? null : RoomPlace.create(site.center(), site.door(), 0, trial.look(), trial.extras())));
+    }
+
+    /** @param place null if there isn't any */
+    private void found(Trial trial, TrialPlace place) {
+        if (!searching || openGame != gameManager.getGameNumber()) return; // The run ended in the meantime
+        searching = false;
+        if (!gameManager.isWorldReady() || record.chosen() != trial || current != null) return;
+        if (place == null || !build(trial, place)) {
+            Bukkit.broadcast(Component.text("There's no room for " + trial.title() + " near spawn. Choose another one.", NamedTextColor.RED));
+            record.setChosen(null);
+            record.setLost(trial);
+        }
+    }
+
+    private static Course courseFor(Trial trial, long seed) {
+        Random random = new Random(seed);
+        return switch (trial) {
+            case CLIMB -> Course.climb(random);
+            default -> throw new IllegalArgumentException(trial + " isn't in the sky");
+        };
+    }
+
+    private static TrialPlace load(Trial trial, ConfigurationSection saved) {
+        World world = Bukkit.getWorld(GameManager.WORLD_NAME);
+        return switch (trial.place()) {
+            case SKY -> SkyPlace.load(saved, world, seed -> courseFor(trial, seed));
+            case UNDERGROUND -> RoomPlace.load(saved, world, trial.look(), trial.extras());
+        };
+    }
+
+    private TrialGame createGame(Trial trial, TrialPlace place) {
+        return switch (trial) {
+            case HEADHUNTERS -> new HeadhuntersGame(plugin, gameManager, trial, place, this);
+            case CLIMB -> new ClimbGame(plugin, gameManager, trial, (SkyPlace) place, this);
+        };
+    }
+
+    private File landFile(int piece) {
+        return worlds.folder().resolve("whymercraft-trial-" + piece + ".nbt").toFile();
+    }
+
+    private boolean build(Trial trial, TrialPlace place) {
+        ConfigurationSection saved = new MemoryConfiguration();
+        saved.set("trial", trial.name());
+        place.save(saved);
+        List<TrialPlace.Piece> pieces = place.land();
+        try {
+            for (int i = 0; i < pieces.size(); i++) {
+                Location corner = pieces.get(i).corner();
+                Land.save(landFile(i), corner, pieces.get(i).size());
+                saved.set("land." + i, List.of(corner.getBlockX(), corner.getBlockY(), corner.getBlockZ()));
+            }
+        } catch (IOException e) {
+            plugin.getLogger().severe("Couldn't save the land under a trial: " + e.getMessage()); // Without this it couldn't be undone
+            return false;
+        }
+        if (place instanceof SkyPlace sky) {
+            Block bottom = sky.center();
+            saved.set("sky", List.of(bottom.getX(), bottom.getY(), bottom.getZ(), sky.course().radius(), sky.course().top()));
+        }
+        record.setPlace(saved);
+
+        // Animals that happen to be there shouldn't end up in a wall
+        for (Entity entity : place.center().getWorld().getLivingEntities()) {
+            if (!(entity instanceof Player) && place.contains(entity.getLocation())) entity.teleport(place.exit());
+        }
+        place.build(true);
+        begin(trial, place);
+
+        Block entrance = place.entrance();
+        Location spawn = gameManager.getGameSpawnLocation();
+        int distance = (int) Math.hypot(entrance.getX() - spawn.getX(), entrance.getZ() - spawn.getZ());
+        String where = switch (trial.place()) {
+            case SKY -> ". A glowing pad there takes you up.";
+            case UNDERGROUND -> ((RoomPlace) place).depth() == 0 ? "." : ". A staircase leads down to it.";
+        };
+        Bukkit.broadcast(Component.text(trial.title() + " has appeared " + distance + " blocks from spawn, at " + entrance.getX() + " " + entrance.getY() + " " + entrance.getZ() + where, NamedTextColor.GOLD));
+        Bukkit.broadcast(Component.text("Everyone in the run has a compass that points to it.", NamedTextColor.YELLOW));
+        plugin.getLogger().info("Built " + trial.title() + " at " + entrance.getX() + " " + entrance.getY() + " " + entrance.getZ());
+        return true;
+    }
+
+    private void begin(Trial trial, TrialPlace place) {
+        protection.add(place);
+        current = createGame(trial, place);
+        compass.pointTo(trial, place.entrance());
+    }
+
+    private void remove() {
+        if (current == null) return;
+        current.empty();
+        protection.remove(current.place);
+        current = null;
+        compass.pointTo(null, null);
+        putLandBack(record.place());
+    }
+
+    /** Goes by what was saved, because another version of the game may have built it in another way. */
+    private void putLandBack(ConfigurationSection saved) {
+        World world = Bukkit.getWorld(GameManager.WORLD_NAME);
+        ConfigurationSection land = saved.getConfigurationSection("land");
+        if (land != null) {
+            for (String piece : land.getKeys(false)) {
+                List<Integer> corner = land.getIntegerList(piece);
+                File file = landFile(Integer.parseInt(piece));
+                try {
+                    Land.putBack(file, new Location(world, corner.get(0), corner.get(1), corner.get(2)));
+                    file.delete();
+                } catch (IOException e) {
+                    plugin.getLogger().severe("Couldn't put back the land under a trial: " + e.getMessage());
+                }
+            }
+        }
+        List<Integer> sky = saved.getIntegerList("sky");
+        if (!sky.isEmpty()) {
+            int radius = sky.get(3);
+            for (int x = -radius; x <= radius; x++) {
+                for (int z = -radius; z <= radius; z++) {
+                    for (int y = 0; y <= sky.get(4); y++) {
+                        Block block = world.getBlockAt(sky.get(0) + x, sky.get(1) + y, sky.get(2) + z);
+                        if (!block.isEmpty()) block.setType(Material.AIR, false);
+                    }
+                }
+            }
+        }
+        record.setPlace(null);
+    }
+
+    // ---------------------------------------------------------------- Winning and losing
+
+    @Override
+    public void onWin(TrialGame game, List<Player> winners) {
+        compass.pointTo(null, null);
+        record.setChosen(null);
+        record.setLost(null);
+        Bukkit.broadcast(Component.text(game.trial.title() + " is won! ", NamedTextColor.GREEN)
+            .append(Component.text("This world has the " + game.trial.prize().title() + " now, in every run.", NamedTextColor.AQUA)));
+        relics.win(game.trial.prize(), winners);
+        if (left().isEmpty()) Bukkit.broadcast(Component.text("You've won every trial in this world!", NamedTextColor.GOLD));
+    }
+
+    @Override
+    public void onLoss(TrialGame game) {
+        compass.pointTo(null, null);
+        record.setChosen(null);
+        record.setLost(game.trial);
+        Bukkit.broadcast(Component.text(game.trial.title() + " is lost. ", NamedTextColor.RED)
+            .append(Component.text("It goes back in the shuffle, so you may see it again later.", NamedTextColor.GRAY)));
+    }
+
+    // ---------------------------------------------------------------- What happens in there
+
+    /** Takes whoever stands on the pad up to the trial. */
+    private void liftPlayers() {
+        if (current == null || !(current.place instanceof SkyPlace sky) || !gameManager.isWorldReady()) return;
+        World world = sky.pad().getWorld();
+        if (world.isChunkLoaded(sky.pad().getX() >> 4, sky.pad().getZ() >> 4)) {
+            world.spawnParticle(org.bukkit.Particle.END_ROD, sky.pad().getLocation().add(0.5, 4, 0.5), 6, 0.4, 3, 0.4, 0);
+        }
+        for (Player player : world.getPlayers()) {
+            if (!sky.isOnPad(player.getLocation()) || !gameManager.isPlaying(player) || gameManager.isFighting(player)) continue;
+            if (!current.isOpen()) continue;
+            if (current.isFighting()) {
+                player.sendActionBar(Component.text("It has already started without you", NamedTextColor.RED));
+                continue;
+            }
+            player.leaveVehicle();
+            player.setFallDistance(0);
+            player.teleport(sky.start());
+            player.playSound(player.getLocation(), Sound.ENTITY_BREEZE_JUMP, 1, 0.8f);
+            player.sendMessage(Component.text("Jump off to go back down.", NamedTextColor.GRAY));
+        }
+    }
+
+    @EventHandler
+    public void onClickAltar(PlayerInteractEvent event) {
+        if (current == null || event.getAction() != Action.RIGHT_CLICK_BLOCK || event.getHand() != EquipmentSlot.HAND) return;
+        if (!current.place.isAltar(event.getClickedBlock()) || !gameManager.isPlaying(event.getPlayer())) return;
+        event.setCancelled(true);
+        current.tryToStart(event.getPlayer());
+    }
+
+    /** Runs first, so that nothing else notices that someone died. */
+    @EventHandler(priority = EventPriority.LOWEST, ignoreCancelled = true)
+    public void onDeath(PlayerDeathEvent event) {
+        if (current == null || !current.isFighting(event.getEntity())) return;
+        event.setCancelled(true);
+        event.setReviveHealth(current.defeat(event.getEntity()));
+    }
+
+    @EventHandler
+    public void onQuit(PlayerQuitEvent event) {
+        if (current == null) return;
+        current.onQuit(event.getPlayer());
+        // Coming back up there after it's gone would be a long fall
+        if (current.place instanceof SkyPlace sky && sky.isInRoom(event.getPlayer().getLocation())) event.getPlayer().teleport(sky.exit());
+    }
+
+    @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
+    public void onMonsterDeath(EntityDeathEvent event) {
+        if (current != null && Arenas.isArenaMob(event.getEntity())) current.onMonsterDeath(event.getEntity());
+    }
+
+    /** Only monsters that belong to it get to be in there, and ones a Trapper lets out of an egg. */
+    @EventHandler(priority = EventPriority.LOWEST, ignoreCancelled = true)
+    public void onSpawn(CreatureSpawnEvent event) {
+        LivingEntity entity = event.getEntity();
+        if (current == null || !(entity instanceof Enemy) || Arenas.isArenaMob(entity) || entity.getPersistentDataContainer().has(TrapperRole.TRAPPED)) return;
+        if (!current.place.contains(event.getLocation())) return;
+        boolean partOfIt = event.getSpawnReason() == CreatureSpawnEvent.SpawnReason.SLIME_SPLIT || event.getSpawnReason() == CreatureSpawnEvent.SpawnReason.SPELL;
+        if (partOfIt && current.isFighting() && entity instanceof Mob monster) current.takeIn(monster);
+        else event.setCancelled(true);
+    }
+
+    private boolean isInSky(Entity entity) {
+        return current != null && current.place instanceof SkyPlace sky && sky.isInRoom(entity.getLocation());
+    }
+
+    /** Falling only costs time there. */
+    @EventHandler(priority = EventPriority.LOW, ignoreCancelled = true)
+    public void onFall(EntityDamageEvent event) {
+        if (event.getCause() == EntityDamageEvent.DamageCause.FALL && event.getEntity() instanceof Player && isInSky(event.getEntity())) event.setCancelled(true);
+    }
+
+    /** These would get someone past everything. */
+    @EventHandler(priority = EventPriority.LOW, ignoreCancelled = true)
+    public void onGlide(EntityToggleGlideEvent event) {
+        if (event.isGliding() && isInSky(event.getEntity()) && !current.allowsGliding()) event.setCancelled(true);
+    }
+
+    @EventHandler(priority = EventPriority.LOW, ignoreCancelled = true)
+    public void onThrow(ProjectileLaunchEvent event) {
+        Projectile projectile = event.getEntity();
+        if (!(projectile instanceof EnderPearl) && !(projectile instanceof WindCharge)) return;
+        if (!(projectile.getShooter() instanceof Player player) || !isInSky(player) || current.allowsThrowing(projectile)) return;
+        event.setCancelled(true);
+        player.sendActionBar(Component.text("That doesn't work here", NamedTextColor.RED));
+    }
+
+    @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
+    public void onHurt(EntityDamageEvent event) {
+        if (current != null && event.getEntity() instanceof LivingEntity mob && Arenas.isArenaMob(mob)) current.onMonsterHurt(mob, event);
+    }
+}

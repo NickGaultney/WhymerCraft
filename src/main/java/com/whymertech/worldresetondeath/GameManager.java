@@ -310,6 +310,7 @@ public class GameManager {
             gameLog.set(gamePath("handicaps." + handicap.key()), getHandicapNightsForNewRuns(handicap));
         }
         gameLog.set(gamePath("handicaps.base"), getHomeBasePotionsForNewRuns());
+        gameLog.set(gamePath("relicLimit"), getRelicLimitForNewRuns());
 
         objectiveManager.resetGlobalInventory(); // Also saves the game log
     }
@@ -606,6 +607,24 @@ public class GameManager {
     public void setScalingEnabled(boolean enabled) {
         gameLog.set("scaling", enabled);
         saveGameLog();
+    }
+
+    /** How many relics each player can bring into the current run, or 0 if there's no limit. */
+    public int getRelicLimit() {
+        return gameLog.getInt(gamePath("relicLimit"), 0);
+    }
+
+    public int getRelicLimitForNewRuns() {
+        return gameLog.getInt("relicLimit", 0);
+    }
+
+    /** @return whether it applies to the current run, which is only if nobody has joined it yet */
+    public boolean setRelicLimit(int limit) {
+        gameLog.set("relicLimit", limit);
+        boolean appliesNow = gameNumber > 0 && !hasBeenEntered();
+        if (appliesNow) gameLog.set(gamePath("relicLimit"), limit);
+        saveGameLog();
+        return appliesNow;
     }
 
     /** Whether Miners start deep underground, and not where everyone else does. */

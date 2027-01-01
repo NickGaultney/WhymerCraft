@@ -231,6 +231,17 @@ public final class WorldKeeper {
         return records.get(names.getFirst()).isBuiltUp(chunk) || info.builtBefore().contains(chunk);
     }
 
+    /** Whether players have placed or mined anything in here. */
+    public boolean isTouched(World world, org.bukkit.util.BoundingBox box) {
+        WorldRecord record = record(world);
+        return record != null && record.isTouched(box);
+    }
+
+    /** Where this package keeps its files about the overworld. They go along with it. */
+    public Path folder() {
+        return store.active(names.getFirst());
+    }
+
     /** Remembers a block that the game itself put there for players. */
     public void markBuilt(Block block) {
         WorldRecord record = record(block.getWorld());

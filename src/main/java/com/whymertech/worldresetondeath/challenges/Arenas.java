@@ -5,7 +5,6 @@ import java.io.IOException;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
-import java.util.Random;
 import java.util.Set;
 import java.util.UUID;
 
@@ -19,8 +18,6 @@ import org.bukkit.NamespacedKey;
 import org.bukkit.World;
 import org.bukkit.block.Block;
 import org.bukkit.block.BlockFace;
-import org.bukkit.block.structure.Mirror;
-import org.bukkit.block.structure.StructureRotation;
 import org.bukkit.configuration.file.YamlConfiguration;
 import com.whymertech.worldresetondeath.CurseEffects;
 import org.bukkit.entity.Boss;
@@ -30,37 +27,26 @@ import org.bukkit.entity.LivingEntity;
 import org.bukkit.entity.Mob;
 import org.bukkit.entity.Player;
 import org.bukkit.entity.Projectile;
-import org.bukkit.event.Cancellable;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
 import org.bukkit.event.Listener;
 import org.bukkit.event.block.Action;
 import org.bukkit.event.block.BlockBreakEvent;
-import org.bukkit.event.block.BlockBurnEvent;
 import org.bukkit.event.block.BlockExplodeEvent;
-import org.bukkit.event.block.BlockFadeEvent;
-import org.bukkit.event.block.BlockPistonExtendEvent;
-import org.bukkit.event.block.BlockPistonRetractEvent;
 import org.bukkit.event.block.BlockPlaceEvent;
 import org.bukkit.event.entity.CreatureSpawnEvent;
-import org.bukkit.event.entity.EntityChangeBlockEvent;
 import org.bukkit.event.entity.EntityDamageByEntityEvent;
 import org.bukkit.event.entity.EntityDamageEvent;
 import org.bukkit.event.entity.EntityDeathEvent;
 import org.bukkit.event.entity.EntityExplodeEvent;
 import org.bukkit.event.entity.PlayerDeathEvent;
-import org.bukkit.event.player.PlayerBucketEmptyEvent;
-import org.bukkit.event.player.PlayerBucketFillEvent;
 import org.bukkit.event.player.PlayerInteractEvent;
 import org.bukkit.event.player.PlayerJoinEvent;
 import org.bukkit.event.player.PlayerQuitEvent;
-import org.bukkit.event.world.PortalCreateEvent;
-import org.bukkit.event.world.StructureGrowEvent;
 import org.bukkit.inventory.EquipmentSlot;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.meta.CompassMeta;
 import org.bukkit.persistence.PersistentDataType;
-import org.bukkit.structure.Structure;
 import org.bukkit.util.BlockVector;
 
 import com.whymertech.worldresetondeath.GameManager;
@@ -87,22 +73,23 @@ public class Arenas implements Listener {
     private final Unlocks unlocks;
     private final BuildingWand wand;
     private final ArenaFinder finder;
+    private final Protection protection;
     private final File folder;
     private final File listFile;
     private final List<Arena> arenas = new ArrayList<>();
     private final Set<UUID> searching = new HashSet<>();
     private int gameNumber;
 
-    public Arenas(Plugin plugin, GameManager gameManager, Unlocks unlocks, WorldKeeper worlds, BuildingWand wand) {
+    public Arenas(Plugin plugin, GameManager gameManager, Unlocks unlocks, WorldKeeper worlds, BuildingWand wand, Protection protection) {
+        this.protection = protection;
         this.wand = wand;
         this.plugin = plugin;
         this.gameManager = gameManager;
         this.unlocks = unlocks;
-        this.finder = new ArenaFinder(gameManager, worlds, this::isNearArena);
+        this.finder = new ArenaFinder(gameManager, worlds, spot -> protection.isNear(spot, DISTANCE_BETWEEN));
         this.folder = new File(plugin.getDataFolder(), "arenas");
         this.listFile = new File(folder, "arenas.yml");
         this.gameNumber = gameManager.getGameNumber();
-        worlds.setArenaCheck(this::isInArena);
     }
 
     public void start() {
@@ -161,6 +148,7 @@ public class Arenas implements Listener {
             Arena arena = new Arena(plugin, gameManager, unlocks, wand, UUID.fromString(id), UUID.fromString(list.getString(id + ".owner")), list.getString(id + ".name"),
                 Feat.valueOf(list.getString(id + ".feat")), world.getBlockAt(center.get(0), center.get(1), center.get(2)), BlockFace.valueOf(list.getString(id + ".door")));
             arenas.add(arena);
+            protection.add(arena.blueprint);
             arena.blueprint.build(false); // The server may have stopped with the door closed, or before the world was saved
         }
     }
@@ -170,13 +158,6 @@ public class Arenas implements Listener {
     }
 
     // ---------------------------------------------------------------- Building and removing
-
-    private boolean isNearArena(Location spot) {
-        return arenas.stream().anyMatch(arena -> {
-            Block center = arena.blueprint.center();
-            return Math.hypot(center.getX() - spot.getX(), center.getZ() - spot.getZ()) < DISTANCE_BETWEEN;
-        });
-    }
 
     private Arena arenaOf(Player player) {
         return arenas.stream().filter(arena -> arena.owner.equals(player.getUniqueId())).findFirst().orElse(null);
@@ -231,11 +212,9 @@ public class Arenas implements Listener {
 
     private void build(Player owner, String name, Feat feat, ArenaFinder.Site site) {
         Arena arena = new Arena(plugin, gameManager, unlocks, wand, UUID.randomUUID(), owner.getUniqueId(), name, feat, site.center(), site.door());
-        Structure land = Bukkit.getStructureManager().createStructure();
-        land.fill(corner(arena), SIZE, false);
         try {
             folder.mkdirs();
-            Bukkit.getStructureManager().saveStructure(landFile(arena.id), land);
+            Land.save(landFile(arena.id), corner(arena), SIZE);
         } catch (IOException e) {
             // Without this it couldn't be undone
             plugin.getLogger().severe("Couldn't save the land under a new arena: " + e.getMessage());
@@ -243,6 +222,7 @@ public class Arenas implements Listener {
             return;
         }
         arenas.add(arena);
+        protection.add(arena.blueprint);
         save();
 
         // Animals that happen to be there shouldn't end up in a wall
@@ -267,11 +247,12 @@ public class Arenas implements Listener {
         arena.empty();
         File file = landFile(arena.id);
         try {
-            Bukkit.getStructureManager().loadStructure(file).place(corner(arena), false, StructureRotation.NONE, Mirror.NONE, 0, 1, new Random());
+            Land.putBack(file, corner(arena));
         } catch (IOException e) {
             plugin.getLogger().severe("Couldn't put back the land under an arena: " + e.getMessage());
         }
         arenas.remove(arena);
+        protection.remove(arena.blueprint);
         file.delete();
         save();
         Bukkit.getOnlinePlayers().forEach(this::removeOldCompasses);
@@ -324,6 +305,10 @@ public class Arenas implements Listener {
             if (arena.blueprint.contains(location)) return arena;
         }
         return null;
+    }
+
+    boolean isInArena(Block block) {
+        return arenaAt(block.getLocation()) != null;
     }
 
     @EventHandler
@@ -386,34 +371,7 @@ public class Arenas implements Listener {
         if (event.getEntity() instanceof LivingEntity mob && isArenaMob(mob)) arenas.forEach(arena -> arena.onHurt(mob, event));
     }
 
-    // ---------------------------------------------------------------- Protection
-
-    boolean isInArena(Block block) {
-        return arenaAt(block.getLocation()) != null;
-    }
-
-    private boolean isProtected(Block block) {
-        Arena arena = arenas.isEmpty() ? null : arenaAt(block.getLocation());
-        return arena != null && arena.blueprint.isOwnBlock(block);
-    }
-
-    private void protect(Block block, Cancellable event) {
-        if (isProtected(block)) event.setCancelled(true);
-    }
-
-    @EventHandler(priority = EventPriority.LOW, ignoreCancelled = true)
-    public void onBreak(BlockBreakEvent event) {
-        if (!isProtected(event.getBlock())) return;
-        event.setCancelled(true);
-        event.getPlayer().sendActionBar(Component.text("You can only break blocks you placed yourself in here", NamedTextColor.RED));
-    }
-
-    @EventHandler(priority = EventPriority.LOW, ignoreCancelled = true)
-    public void onPlace(BlockPlaceEvent event) {
-        protect(event.getBlock(), event);
-        // What's borrowed can't be used anywhere else
-        if (LentItems.isLent(event.getItemInHand()) && !(gameManager.isFighting(event.getPlayer()) && isInArena(event.getBlock()))) event.setCancelled(true);
-    }
+    // ---------------------------------------------------------------- The siege
 
     @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
     public void onPlaced(BlockPlaceEvent event) {
@@ -427,71 +385,19 @@ public class Arenas implements Listener {
         if (arena != null && arena.siege() != null) arena.siege().onBreak(event);
     }
 
-    @EventHandler(priority = EventPriority.LOW, ignoreCancelled = true)
-    public void onEmptyBucket(PlayerBucketEmptyEvent event) {
-        protect(event.getBlock(), event);
-    }
-
-    @EventHandler(priority = EventPriority.LOW, ignoreCancelled = true)
-    public void onFillBucket(PlayerBucketFillEvent event) {
-        protect(event.getBlock(), event);
-    }
-
-    /** For example an axe on stripped wood, an enderman, or a ravager running into something. */
-    @EventHandler(priority = EventPriority.LOW, ignoreCancelled = true)
-    public void onEntityChange(EntityChangeBlockEvent event) {
-        protect(event.getBlock(), event);
-    }
-
-    @EventHandler(ignoreCancelled = true)
-    public void onBurn(BlockBurnEvent event) {
-        protect(event.getBlock(), event);
-    }
-
-    @EventHandler(ignoreCancelled = true)
-    public void onFade(BlockFadeEvent event) {
-        protect(event.getBlock(), event);
-    }
-
-    @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
+    /** After {@link Protection} has taken out the blocks that stay. */
+    @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
     public void onExplode(EntityExplodeEvent event) {
-        shield(event.getLocation(), event.blockList());
+        explode(event.getLocation(), event.blockList());
     }
 
-    @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
+    @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
     public void onExplode(BlockExplodeEvent event) {
-        shield(event.getBlock().getLocation(), event.blockList());
+        explode(event.getBlock().getLocation(), event.blockList());
     }
 
-    /** What happens in the arena stays in the arena, so an explosion can't reach the land around it either. */
-    private void shield(Location source, List<Block> blocks) {
-        if (arenas.isEmpty()) return;
-        Arena inside = arenaAt(source);
-        blocks.removeIf(block -> isProtected(block) || inside != null && !inside.blueprint.contains(block));
+    private void explode(Location source, List<Block> blocks) {
+        Arena inside = arenas.isEmpty() ? null : arenaAt(source);
         if (inside != null && inside.siege() != null) inside.siege().onExplode(blocks);
-    }
-
-    @EventHandler(ignoreCancelled = true)
-    public void onPush(BlockPistonExtendEvent event) {
-        stopPiston(event.getBlocks(), event.getDirection(), event);
-    }
-
-    @EventHandler(ignoreCancelled = true)
-    public void onPull(BlockPistonRetractEvent event) {
-        stopPiston(event.getBlocks(), event.getDirection(), event);
-    }
-
-    private void stopPiston(List<Block> blocks, BlockFace direction, Cancellable event) {
-        if (!arenas.isEmpty() && blocks.stream().anyMatch(block -> isProtected(block) || isProtected(block.getRelative(direction)))) event.setCancelled(true);
-    }
-
-    @EventHandler(ignoreCancelled = true)
-    public void onPortal(PortalCreateEvent event) {
-        if (!arenas.isEmpty() && event.getBlocks().stream().anyMatch(state -> arenaAt(state.getLocation()) != null)) event.setCancelled(true);
-    }
-
-    @EventHandler(ignoreCancelled = true)
-    public void onGrow(StructureGrowEvent event) {
-        if (!arenas.isEmpty()) event.getBlocks().removeIf(state -> isProtected(state.getBlock()));
     }
 }

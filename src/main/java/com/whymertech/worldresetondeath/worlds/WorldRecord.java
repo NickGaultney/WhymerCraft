@@ -19,6 +19,7 @@ import java.util.zip.GZIPInputStream;
 import java.util.zip.GZIPOutputStream;
 
 import org.bukkit.Chunk;
+import org.bukkit.util.BoundingBox;
 
 /** What players have changed in one world. It's saved in the folder of that world, so that it goes wherever that goes. */
 final class WorldRecord {
@@ -90,6 +91,20 @@ final class WorldRecord {
         if (there.contains(thing)) return;
         there.add(thing);
         changed = true;
+    }
+
+    /** Whether something in here was placed or mined. */
+    boolean isTouched(BoundingBox box) {
+        for (int x = (int) box.getMinX() >> 4; x <= (int) box.getMaxX() >> 4; x++) {
+            for (int z = (int) box.getMinZ() >> 4; z <= (int) box.getMaxZ() >> 4; z++) {
+                if (placed.getOrDefault(Chunk.getChunkKey(x, z), Map.of()).keySet().stream().anyMatch(cell -> isIn(box, cell))) return true;
+            }
+        }
+        return dug.keySet().stream().anyMatch(cell -> isIn(box, cell));
+    }
+
+    private static boolean isIn(BoundingBox box, long cell) {
+        return box.contains(Cells.x(cell) + 0.5, Cells.y(cell) + 0.5, Cells.z(cell) + 0.5);
     }
 
     /** A few torches or a pillar of dirt isn't a base. */

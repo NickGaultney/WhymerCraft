@@ -26,6 +26,8 @@ import org.bukkit.inventory.Inventory;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.meta.BookMeta;
 
+import com.whymertech.worldresetondeath.trials.Relic;
+
 public class ObjectiveManager implements Listener {
 
     public static final List<Material> OBJECTIVES = List.of(
@@ -140,7 +142,7 @@ public class ObjectiveManager implements Listener {
         Bukkit.getScheduler().runTask(plugin, () -> {
             if (gameManager.isResetting()) return;
 
-            if (!globalInventory.contains(gameManager.getObjectiveMaterial())) return;
+            if (!hasObjective()) return;
             if (gameManager.isStaged()) {
                 stages.clearObjective(player);
             } else {
@@ -149,6 +151,14 @@ public class ObjectiveManager implements Listener {
                 gameManager.resetGame("Won");
             }
         });
+    }
+
+    /** A relic doesn't count, whatever it's made of. */
+    private boolean hasObjective() {
+        for (ItemStack item : globalInventory.getContents()) {
+            if (item != null && item.getType() == gameManager.getObjectiveMaterial() && !Relic.isRelic(item)) return true;
+        }
+        return false;
     }
 
     public Material selectRandomObjective() {

@@ -16,6 +16,7 @@ import org.bukkit.entity.Player;
 import java.util.HashSet;
 import java.util.Set;
 import java.util.UUID;
+import java.util.function.Predicate;
 
 public class DoubleJumpListener implements Listener {
 
@@ -23,7 +24,11 @@ public class DoubleJumpListener implements Listener {
     private Plugin plugin;
     private final Set<UUID> delayed = new HashSet<>();
 
-    public DoubleJumpListener(Plugin plugin, GameManager gameManager) {
+    private final Predicate<Player> isHandledElsewhere;
+
+    /** @param isHandledElsewhere for players who get to jump for another reason right now */
+    public DoubleJumpListener(Plugin plugin, GameManager gameManager, Predicate<Player> isHandledElsewhere) {
+        this.isHandledElsewhere = isHandledElsewhere;
         this.gameManager = gameManager;
         this.plugin = plugin;
     }
@@ -31,6 +36,7 @@ public class DoubleJumpListener implements Listener {
     @EventHandler
     public void onPlayerMove(PlayerMoveEvent event) {
         Player player = event.getPlayer();
+        if (isHandledElsewhere.test(player)) return;
         Role playerRole = gameManager.getRole(player);
 
          if(player.getGameMode() != GameMode.CREATIVE && player.getGameMode() != GameMode.SPECTATOR) {
@@ -56,7 +62,7 @@ public class DoubleJumpListener implements Listener {
         }
     }
 
-    @EventHandler
+    @EventHandler(ignoreCancelled = true)
     public void onPlayerToggleFlight(PlayerToggleFlightEvent event) {
         Player player = event.getPlayer();
         Role playerRole = gameManager.getRole(player);
