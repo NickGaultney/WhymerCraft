@@ -44,8 +44,10 @@ public class RoleCommand implements CommandExecutor {
             return true;
         }
 
-        boolean random = roleName.equalsIgnoreCase("random");
-        if (random && gameManager.areUnlocksEnabled()) roleName = unlocks.roll(player);
+        boolean noRepeats = roleName.equalsIgnoreCase("randomNoRepeats");
+        boolean random = noRepeats || roleName.equalsIgnoreCase("random");
+        if (random && gameManager.areUnlocksEnabled()) roleName = unlocks.roll(player, noRepeats);
+        else if (noRepeats) roleName = gameManager.pickFreeRole(player);
 
         role = gameManager.getRoleFromName(player, roleName);
         if (role == null) {

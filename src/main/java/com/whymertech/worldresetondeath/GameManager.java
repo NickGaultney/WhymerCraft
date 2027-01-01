@@ -4,6 +4,7 @@ import org.bukkit.*;
 import org.bukkit.advancement.Advancement;
 import org.bukkit.advancement.AdvancementProgress;
 import org.bukkit.attribute.Attribute;
+import org.bukkit.configuration.ConfigurationSection;
 import org.bukkit.configuration.InvalidConfigurationException;
 import org.bukkit.configuration.file.YamlConfiguration;
 import org.bukkit.entity.Player;
@@ -770,6 +771,22 @@ public class GameManager {
             }
         }
         return role;
+    }
+
+    /** A random role that nobody else has in this run. Once every role is taken, it can be any of them. */
+    public String pickFreeRole(Player player) {
+        List<String> free = ROLE_NAMES.stream().filter(role -> !isTaken(player, role)).toList();
+        List<String> options = free.isEmpty() ? ROLE_NAMES : free;
+        return getRoleFromName(player, options.get(ThreadLocalRandom.current().nextInt(options.size()))).name();
+    }
+
+    /** Whether someone else has this role in this run, even if they're offline or dead. */
+    public boolean isTaken(Player player, String roleName) {
+        ConfigurationSection players = gameLog.getConfigurationSection(gamePath("players"));
+        if (players == null) return false;
+        return players.getKeys(false).stream()
+            .filter(uuid -> !uuid.equals(player.getUniqueId().toString()))
+            .anyMatch(uuid -> players.getString(uuid + ".role", "").replace(" ", "").equalsIgnoreCase(roleName.replace(" ", "")));
     }
 
     /** Returns null if there is no role with that name. */

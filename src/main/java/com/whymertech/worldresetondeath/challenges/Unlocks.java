@@ -195,11 +195,13 @@ public class Unlocks {
     /**
      * Picks any role, even one that's still locked. They get the same one if they try again in this run, because
      * otherwise they could keep going until they got what they wanted.
+     *
+     * @param noRepeats only picks roles that nobody else has, so they do get another one if theirs is taken by now
      */
-    public String roll(Player player) {
+    public String roll(Player player, boolean noRepeats) {
         String rolled = gameManager.getRolledRole(player);
-        if (rolled == null) {
-            rolled = gameManager.getRoleFromName(player, "random").name();
+        if (rolled == null || noRepeats && gameManager.isTaken(player, rolled)) {
+            rolled = noRepeats ? gameManager.pickFreeRole(player) : gameManager.getRoleFromName(player, "random").name();
             gameManager.setRolledRole(player, rolled);
         }
         return rolled;

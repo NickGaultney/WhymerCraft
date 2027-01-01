@@ -61,8 +61,10 @@ public class LobbyItemListener implements Listener {
         new MenuRole(Material.PUMPKIN_PIE, ChatColor.GREEN, "Glutton"),
         new MenuRole(Material.BRICKS, ChatColor.BLUE, "Builder"));
     private static final MenuRole RANDOM = new MenuRole(Material.NETHER_STAR, ChatColor.LIGHT_PURPLE, "Random");
+    private static final MenuRole RANDOM_NO_REPEATS = new MenuRole(Material.END_CRYSTAL, ChatColor.LIGHT_PURPLE, "Random No Repeats");
 
     private static final int RANDOM_SLOT = 49;
+    private static final int RANDOM_NO_REPEATS_SLOT = 50;
 
     private static final String SELECTOR_TITLE = ChatColor.DARK_PURPLE + "Select Your Role";
     private static final String INFO_TITLE = ChatColor.DARK_PURPLE + "Role Info";
@@ -111,7 +113,8 @@ public class LobbyItemListener implements Listener {
         }
         menu.setItem(45, switchButton);
         if (title.equals(SELECTOR_TITLE)) {
-            menu.setItem(RANDOM_SLOT, createRandomItem());
+            menu.setItem(RANDOM_SLOT, createRandomItem(RANDOM, "Any role."));
+            menu.setItem(RANDOM_NO_REPEATS_SLOT, createRandomItem(RANDOM_NO_REPEATS, "A role that nobody else has in this run."));
         }
         player.openInventory(menu);
     }
@@ -124,17 +127,17 @@ public class LobbyItemListener implements Listener {
     /** The role that was clicked, or null if it was something else. */
     private static MenuRole roleAt(int slot) {
         if (slot == RANDOM_SLOT) return RANDOM;
+        if (slot == RANDOM_NO_REPEATS_SLOT) return RANDOM_NO_REPEATS;
         for (int i = 0; i < MENU_ROLES.size(); i++) {
             if (slotOf(i) == slot) return MENU_ROLES.get(i);
         }
         return null;
     }
 
-    private ItemStack createRandomItem() {
-        ItemStack item = createMenuItem(RANDOM.icon(), RANDOM.color() + RANDOM.name());
-        if (gameManager.areUnlocksEnabled()) {
-            item.editMeta(meta -> meta.setLore(Lore.wrap(ChatColor.GRAY, "", "You can get any role, even a locked one. Survive 3 nights with it and it's yours to keep.")));
-        }
+    private ItemStack createRandomItem(MenuRole random, String description) {
+        ItemStack item = createMenuItem(random.icon(), random.color() + random.name());
+        String text = gameManager.areUnlocksEnabled() ? description + " You can even get a locked one. Survive 3 nights with it and it's yours to keep." : description;
+        item.editMeta(meta -> meta.setLore(Lore.wrap(ChatColor.GRAY, "", text)));
         return item;
     }
 
@@ -193,7 +196,7 @@ public class LobbyItemListener implements Listener {
                 }
                 if (clicked != null) {
                     player.performCommand("role " + clicked.name()); // Explains how to get it if it's locked
-                    if (clicked != RANDOM && unlocks.lockedBy(player, clicked.name()) != null) return;
+                    if (clicked != RANDOM && clicked != RANDOM_NO_REPEATS && unlocks.lockedBy(player, clicked.name()) != null) return;
                     player.performCommand("join");
                 }
                 player.closeInventory(); // Close the menu after selection

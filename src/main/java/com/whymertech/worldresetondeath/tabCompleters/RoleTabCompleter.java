@@ -13,7 +13,7 @@ import com.whymertech.worldresetondeath.GameManager;
 
 public class RoleTabCompleter implements TabCompleter {
 
-    private final List<String> roles = Stream.concat(Stream.of("Random"), GameManager.ROLE_NAMES.stream()).toList();
+    private final List<String> roles = Stream.concat(Stream.of("Random", "RandomNoRepeats"), GameManager.ROLE_NAMES.stream()).toList();
 
     @Override
     public List<String> onTabComplete(CommandSender sender, Command command, String alias, String[] args) {
