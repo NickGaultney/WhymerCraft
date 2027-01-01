@@ -102,4 +102,4 @@ Players can also use `/settings`, and these:
 
 Every command is in [plugin.yml](src/main/resources/plugin.yml).
 
-**The home base** starts with its potions in the ender chest. Someone has to put them in the dispenser before it can revive anyone. Each potion revives one player. The splash also weakens players within about 4 blocks.
+**The home base** starts with its potions in the ender chest. Someone has to put them in the dispenser before it can revive anyone. Each potion revives one player. The splash also weakens players within about 4 blocks. Revived players appear in the room. Anyone who ends up inside the reviver can get out by opening its trapdoor. Zombies can't open it, and they're too tall to fit through.

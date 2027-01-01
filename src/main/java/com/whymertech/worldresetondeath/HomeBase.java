@@ -24,8 +24,8 @@ import com.whymertech.worldresetondeath.worlds.WorldKeeper;
 
 /**
  * The house at the start of a run, if that handicap is on. In the back is a reviver: a closed cell where the zombies of
- * dead players appear. They land on a pressure plate, which closes the trapdoor in front of them and makes a dispenser
- * throw a potion at them.
+ * dead players appear. They land on a pressure plate, which makes a dispenser throw a potion at them. A trapdoor keeps
+ * them in. Players can open it to get out, and zombies can't.
  *
  * @param center the block in the middle of the floor. North is the back of the house
  */
@@ -152,9 +152,9 @@ public record HomeBase(Block center) {
 
     /** In a world that was played in before, something may have happened to it. The rest of the house stays how it is. */
     public void repairReviver() {
-        boolean works = dispenser().getType() == Material.DISPENSER && plate().getType() == Material.STONE_PRESSURE_PLATE && at(0, 2, -3).isEmpty()
-            && at(0, 1, -2).getType() == Material.OAK_TRAPDOOR && at(0, 2, -2).getType() == Material.GLASS;
-        if (!works) buildReviver();
+        boolean works = dispenser().getType() == Material.DISPENSER && plate().getType() == Material.STONE_PRESSURE_PLATE && at(0, 2, -3).isEmpty();
+        if (works) buildReviverDoor(); // Without touching what's in the dispenser. Older ones had glass there, and no way out
+        else buildReviver();
     }
 
     /** Usually level with the ground. On a slope, half of it is higher and half is lower. */
@@ -221,9 +221,7 @@ public record HomeBase(Block center) {
         set(0, 2, -3, "air");
         set(0, 1, -3, "stone_pressure_plate");
         set(1, 1, -3, "dispenser[facing=west]");
-        set(0, 2, -2, "glass");
-        // Lies flat until the plate powers it, and then stands right in front of the zombie
-        set(0, 1, -2, "oak_trapdoor[facing=south,half=bottom]");
+        buildReviverDoor();
 
         set(1, 2, -2, "oak_wall_sign[facing=south]");
         if (at(1, 2, -2).getState() instanceof Sign sign) {
@@ -232,6 +230,15 @@ public record HomeBase(Block center) {
             sign.setWaxed(true); // Otherwise clicking on it edits it
             sign.update(true, false);
         }
+    }
+
+    /**
+     * Only the upper half is closed, which is enough to keep a zombie in. Once it's folded up, the gap is high enough for a
+     * player but still too low for a zombie. The plate doesn't reach it, so only players open and close it.
+     */
+    private void buildReviverDoor() {
+        set(0, 1, -2, "air");
+        set(0, 2, -2, "oak_trapdoor[facing=south,half=top,open=true]");
     }
 
     private Block at(int x, int y, int z) {
