@@ -20,7 +20,7 @@ import com.whymertech.worldresetondeath.challenges.Arenas;
 /** Makes more and faster mobs spawn the longer a run lasts. This is on top of what player deaths do. */
 public class DifficultyScaler implements Listener {
 
-    private static final int NIGHTS_PER_LEVEL = 2;
+    public static final int NIGHTS_PER_LEVEL = 2;
     private static final int MAX_LEVEL = 8;
     private static final double SPAWNS_PER_LEVEL = 0.25;
     private static final double SPEED_PER_LEVEL = 0.06;

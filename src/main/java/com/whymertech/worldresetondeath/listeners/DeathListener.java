@@ -51,7 +51,7 @@ public class DeathListener implements Listener {
     private final NamespacedKey playerNameKey;
     private final NamespacedKey huntedSinceKey;
 
-    private static final int SECONDS_UNTIL_HUNTED = 5 * 60;
+    public static final int SECONDS_UNTIL_HUNTED = 5 * 60;
     private static final double HUNTED_RADIUS = 32;
     /** By then, the pressure plate has done what it can. */
     private static final int TICKS_UNTIL_REVIVER_HELPS = 40;

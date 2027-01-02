@@ -31,6 +31,7 @@ The files in the repository's `server` folder are an old copy from 1 January 202
 | `plugins/worldresetondeath/unlocks.yml` | The roles each player has unlocked |
 | `plugins/worldresetondeath/death_log.yml` | Who ended how many runs |
 | `plugins/worldresetondeath/seedFile.yml` | Seeds for new runs |
+| `plugins/worldresetondeath/guides.yml` | Where the guides stand in the lobby |
 | `plugins/worldresetondeath/worlds/saved` | Every world that isn't being played in right now |
 | `plugins/worldresetondeath/worlds/backups` | Backups of worlds |
 | The rest of `plugins/worldresetondeath` | Blueprints and arenas |
@@ -99,6 +100,25 @@ Relics belong to the world they were won in. A new world starts without any, and
 | `/trials` | Shows the trials to choose from, or where the chosen one is. It can also give up on it, and then there's a new choice in the morning |
 | `/relics` | Shows the vault. Relics can only be taken and returned at spawn |
 | `/pouch` | Opens the charm pouch, to take out the charms you use by right-clicking |
+
+## Guides in the lobby
+
+Six characters in the lobby explain the game to new players. Right-click one to ask questions. The answers go by the current settings and run, for example what the objective is or who's dead.
+
+**They aren't there until an operator places them.** Stand in the lobby where one should be, look the way it should look, and use the command:
+
+| Command | Who comes |
+|---|---|
+| `/guide place guide` | The Guide, for new players: what the game is and how to win. Anyone who has never played sees a trail to them |
+| `/guide place coach` | The Coach: roles |
+| `/guide place undertaker` | The Undertaker: dying and reviving |
+| `/guide place challenger` | The Challenger: trials and fights for roles |
+| `/guide place collector` | The Collector: relics |
+| `/guide place watchman` | The Watchman: nights, ambushes, augments and curses |
+| `/guide remove <name>` | Takes one away |
+| `/guide list` | Shows where each one stands |
+
+Placing one again moves it.
 
 ## Settings
 

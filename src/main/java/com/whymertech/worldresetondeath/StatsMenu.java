@@ -22,6 +22,7 @@ import org.bukkit.command.CommandSender;
 import org.bukkit.command.TabExecutor;
 import org.bukkit.entity.EntityType;
 import org.bukkit.entity.Player;
+import org.bukkit.event.Event;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.Listener;
 import org.bukkit.event.inventory.InventoryClickEvent;
@@ -220,7 +221,7 @@ public class StatsMenu implements Listener, TabExecutor {
 
     @EventHandler
     public void onInteract(PlayerInteractEvent event) {
-        if (!event.getAction().isRightClick() || !LobbyManager.isStatsItem(event.getItem())) return;
+        if (event.useItemInHand() == Event.Result.DENY || !event.getAction().isRightClick() || !LobbyManager.isStatsItem(event.getItem())) return;
         event.setCancelled(true);
         open(event.getPlayer(), event.getPlayer());
     }

@@ -8,6 +8,7 @@ import org.bukkit.ChatColor;
 import org.bukkit.Material;
 import org.bukkit.NamespacedKey;
 import org.bukkit.entity.Player;
+import org.bukkit.event.Event;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.inventory.InventoryClickEvent;
 import org.bukkit.event.player.PlayerInteractEvent;
@@ -90,6 +91,7 @@ public class LobbyItemListener implements Listener {
     public void onPlayerInteract(PlayerInteractEvent event) {
         Player player = event.getPlayer();
         ItemStack item = event.getItem();
+        if (event.useItemInHand() == Event.Result.DENY) return; // They clicked on a guide
 
         if (item != null && item.getType() == Material.ENDER_EYE) {
             ItemMeta meta = item.getItemMeta();

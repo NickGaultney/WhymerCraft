@@ -44,6 +44,7 @@ import com.whymertech.worldresetondeath.commands.AddSeedCommand;
 import com.whymertech.worldresetondeath.commands.GiveLobbyItemCommand;
 import com.whymertech.worldresetondeath.tabCompleters.ResetPlayerTabCompleter;
 import com.whymertech.worldresetondeath.tabCompleters.RoleTabCompleter;
+import com.whymertech.worldresetondeath.guides.Guides;
 import com.whymertech.worldresetondeath.trials.Trials;
 
 import org.bukkit.entity.Player;
@@ -74,6 +75,7 @@ public class Plugin extends JavaPlugin implements Listener
     private Unlocks unlocks;
     private Arenas arenas;
     private Trials trials;
+    private Guides guides;
     private BuildingWand wand;
     Utils utils = new Utils(this);
 
@@ -179,7 +181,11 @@ public class Plugin extends JavaPlugin implements Listener
         getCommand("stats").setExecutor(stats);
         LobbyItemListener roleMenu = new LobbyItemListener(gameManager, unlocks, settings);
         getServer().getPluginManager().registerEvents(roleMenu, this);
-        new Ambushes(gameManager, augments).start(this);
+        Ambushes ambushes = new Ambushes(gameManager, augments);
+        ambushes.start(this);
+        guides = new Guides(this, gameManager, trials, augments, scaler, ambushes);
+        guides.start();
+        getCommand("guide").setExecutor(guides);
         LightView lightView = new LightView(gameManager);
         lightView.start(this);
         getCommand("light").setExecutor(lightView);
@@ -251,6 +257,7 @@ public class Plugin extends JavaPlugin implements Listener
             unlocks.save();
             gameManager.getWorlds().shutDown();
         }
+        if (guides != null) guides.shutDown();
         getLogger().info("WorldResetOnDeath plugin has been disabled!");
     }
 

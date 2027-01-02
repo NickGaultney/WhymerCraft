@@ -66,7 +66,7 @@ public final class Trials implements Listener, TrialGame.Outcome {
 
     /** From spawn, in blocks. */
     static final int NEAREST = 80;
-    static final int FARTHEST = 300;
+    public static final int FARTHEST = 300;
     /** To arenas and Hat islands. */
     static final int DISTANCE_BETWEEN = 64;
 
@@ -252,8 +252,14 @@ public final class Trials implements Listener, TrialGame.Outcome {
         record.setChosen(trial);
     }
 
-    Trial chosen() {
-        return record.chosen();
+    /** The one that everyone is on their way to, or null. */
+    public Trial chosen() {
+        return record.isAvailable() ? record.chosen() : null;
+    }
+
+    /** What there is to vote for right now. */
+    public List<Trial> choices() {
+        return record.isAvailable() ? record.choices() : List.of();
     }
 
     boolean isRunning() {

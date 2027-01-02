@@ -87,6 +87,9 @@ commands:
   fishing:
     description: Show what a Fisherman can catch and how likely it is
     usage: /fishing
+  guide:
+    description: Choose where the characters stand that explain the game in the lobby
+    usage: /guide <place <name> | remove <name> | list>
   spawn:
     description: Show where spawn is and point towards it
     usage: /spawn
