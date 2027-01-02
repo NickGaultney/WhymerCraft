@@ -22,6 +22,7 @@ import org.bukkit.World;
 import org.bukkit.block.Block;
 import org.bukkit.entity.Entity;
 import org.bukkit.entity.Player;
+import org.bukkit.entity.Wither;
 import org.bukkit.event.entity.EntityDamageByEntityEvent;
 import org.bukkit.event.entity.EntityDamageEvent;
 import org.bukkit.inventory.ItemStack;
@@ -87,34 +88,48 @@ final class WitherFight {
 
     static WitherFight start(Plugin plugin, GameManager gameManager, Protection protection, BossRecord record, Location origin) {
         WitherFight fight = new WitherFight(plugin, gameManager, protection, record, origin);
+        record.yaml().set("wither", null);
+        record.set("wither.origin", origin); // The skulls are gone already, so a restart can't just forget about it
         World nether = Bukkit.getWorld(GameManager.NETHER_WORLD_NAME);
         WitherArena.find(nether, gameManager.getWorlds()).thenAccept(center -> {
             if (fight.part != Part.COUNTDOWN) return;
             if (center == null) { // The roof of the Nether would have to be completely built over
-                plugin.getLogger().warning("There's no room for the Wither's arena");
+                plugin.getLogger().warning("There's no room for the Wither's arena, so this is an ordinary one");
                 fight.part = Part.OVER;
+                record.set("wither", null);
+                origin.getWorld().spawn(origin, Wither.class);
                 return;
             }
             fight.setArena(center);
             record.yaml().set("wither.center", List.of(center.getX(), center.getY(), center.getZ()));
-            record.yaml().set("wither.origin", origin);
-            record.yaml().set("wither.dead", null);
             record.save(); // Before it's built, so that it's always taken down again
         });
         Bukkit.broadcast(Component.text("The Wither is coming for all of you. In " + COUNTDOWN_SECONDS + " seconds it pulls everyone into its arena!", NamedTextColor.DARK_RED));
         return fight;
     }
 
+    /** Takes down what an earlier run or a crash has left. */
+    static void cleanUp(Plugin plugin, GameManager gameManager, Protection protection, BossRecord record) {
+        if (record.yaml().contains("wither.center")) resume(plugin, gameManager, protection, record).stop(true);
+    }
+
     /** Continues one that the server stopped in the middle of, or returns null if there wasn't any. The heads are healthy again. */
     static WitherFight resume(Plugin plugin, GameManager gameManager, Protection protection, BossRecord record) {
         List<Integer> center = record.yaml().getIntegerList("wither.center");
         Location origin = record.yaml().getLocation("wither.origin");
-        if (center.size() != 3 || origin == null) return null;
+        if (origin == null) return null;
+        if (center.size() != 3) return start(plugin, gameManager, protection, record, origin);
         WitherFight fight = new WitherFight(plugin, gameManager, protection, record, origin);
         fight.setArena(Bukkit.getWorld(GameManager.NETHER_WORLD_NAME).getBlockAt(center.get(0), center.get(1), center.get(2)));
         fight.arena.buildAll(); // Right away, because someone could log back in there
         fight.isBuilt = true;
-        fight.begin(record.yaml().getStringList("wither.dead").stream().map(Head::valueOf).toList());
+        List<Head> gone = record.yaml().getStringList("wither.dead").stream().map(Head::valueOf).toList();
+        if (gone.size() == Head.values().length) {
+            fight.part = Part.WON;
+            fight.secondsLeft = SECONDS_TO_LEAVE;
+        } else if (record.yaml().contains("wither.players")) {
+            fight.begin(gone);
+        } // Or nobody has been pulled in yet, so the countdown starts over
         return fight;
     }
 
@@ -163,6 +178,7 @@ final class WitherFight {
             Player player = players.get(i);
             cameFrom.put(player.getUniqueId(), player.getLocation());
             player.leaveVehicle();
+            if (player.isSleeping()) player.wakeup(false);
             player.setFallDistance(0);
             player.teleport(arena.spotAt(2 * Math.PI * i / players.size(), ENTRANCE));
             player.playSound(player.getLocation(), Sound.ENTITY_WITHER_SPAWN, 0.7f, 1);

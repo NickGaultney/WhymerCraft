@@ -128,8 +128,7 @@ public final class Bosses implements Listener {
         if (record.run() == 0 || Bukkit.getWorld(GameManager.WORLD_NAME) == null) return;
         try {
             createDragonFight(record).repair();
-            WitherFight unfinished = WitherFight.resume(plugin, gameManager, protection, record);
-            if (unfinished != null) unfinished.stop(true);
+            WitherFight.cleanUp(plugin, gameManager, protection, record);
             new Repairs(record, gameManager.getWorlds()).putBack();
             record.startRun(0);
         } catch (RuntimeException e) {
