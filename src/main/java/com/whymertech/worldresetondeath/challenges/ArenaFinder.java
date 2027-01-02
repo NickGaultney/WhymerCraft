@@ -2,25 +2,14 @@ package com.whymertech.worldresetondeath.challenges;
 
 import java.util.ArrayList;
 import java.util.List;
-import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ThreadLocalRandom;
-import java.util.function.Consumer;
 import java.util.function.Predicate;
 
-import org.bukkit.Bukkit;
 import org.bukkit.Chunk;
-import org.bukkit.HeightMap;
 import org.bukkit.Location;
-import org.bukkit.Material;
-import org.bukkit.Tag;
 import org.bukkit.World;
 import org.bukkit.block.Block;
 import org.bukkit.block.BlockFace;
-import org.bukkit.block.BlockState;
-import org.bukkit.block.TileState;
-import org.bukkit.entity.Player;
-import org.bukkit.generator.structure.GeneratedStructure;
-import org.bukkit.loot.Lootable;
 import org.bukkit.util.BoundingBox;
 
 import com.whymertech.worldresetondeath.GameManager;
@@ -28,112 +17,44 @@ import com.whymertech.worldresetondeath.worlds.WorldKeeper;
 
 /**
  * Looks for a place to put an arena: fairly flat ground with a way in, well away from anything players have built, from
- * spawn, and from villages and the like. It loads the world in the background, one place at a time.
+ * spawn, and from villages and the like.
  */
-class ArenaFinder {
+public class ArenaFinder extends SiteFinder<ArenaFinder.Site> {
 
-    record Site(Block center, BlockFace door) {}
+    public record Site(Block center, BlockFace door) {}
 
     private static final int TRIES = 48;
     private static final int TRIES_PER_DISTANCE = 16;
     private static final int NEAREST = 100;
     private static final int DISTANCE_STEP = 100;
     private static final double DISTANCE_TO_SPAWN = 64;
-    private static final int MARGIN_CHUNKS = 2;
-    private static final int STRUCTURE_MARGIN = 16;
-    private static final double PLAYER_MARGIN = 24;
 
     private static final int FLAT = 4;
     private static final int FAIRLY_FLAT = 8;
-    private static final int TALLEST_TREE = 40;
 
     private static final List<BlockFace> SIDES = List.of(BlockFace.NORTH, BlockFace.EAST, BlockFace.SOUTH, BlockFace.WEST);
 
-    private final GameManager gameManager;
-    private final WorldKeeper worlds;
     private final Predicate<Location> isNearArena;
 
-    ArenaFinder(GameManager gameManager, WorldKeeper worlds, Predicate<Location> isNearArena) {
-        this.gameManager = gameManager;
-        this.worlds = worlds;
+    public ArenaFinder(GameManager gameManager, WorldKeeper worlds, Predicate<Location> isNearArena) {
+        super(gameManager, worlds, TRIES, ArenaBlueprint.RADIUS);
         this.isNearArena = isNearArena;
     }
 
-    /** Calls the action on the main thread, with null if there's no good place. */
-    void find(Location near, Consumer<Site> action) {
-        tryNext(near.clone(), 0, gameManager.getGameNumber(), action);
+    @Override
+    protected double distance(int tries) {
+        return NEAREST + DISTANCE_STEP * (tries / TRIES_PER_DISTANCE + ThreadLocalRandom.current().nextDouble());
     }
 
-    private void tryNext(Location near, int tries, int gameNumber, Consumer<Site> action) {
-        for (int i = tries; i < TRIES; i++) {
-            if (!gameManager.isWorldReady() || gameManager.getGameNumber() != gameNumber) break;
-            double distance = NEAREST + DISTANCE_STEP * (i / TRIES_PER_DISTANCE + ThreadLocalRandom.current().nextDouble());
-            double angle = ThreadLocalRandom.current().nextDouble(2 * Math.PI);
-            Location spot = near.clone().add(Math.cos(angle) * distance, 0, Math.sin(angle) * distance).toBlockLocation();
-            if (!isWorthLooking(spot)) continue;
-
-            int next = i + 1;
-            loadChunks(spot, 0, true).thenCompose(chunks -> {
-                Site site = gameManager.isWorldReady() && gameManager.getGameNumber() == gameNumber ? checkGround(spot, next > TRIES_PER_DISTANCE ? FAIRLY_FLAT : FLAT) : null;
-                if (site == null) return CompletableFuture.completedFuture(null);
-                return loadChunks(spot, MARGIN_CHUNKS, false).thenApply(around -> isFree(site, around) ? site : null);
-            }).whenComplete((site, error) -> {
-                if (error != null) Bukkit.getLogger().log(java.util.logging.Level.WARNING, "Couldn't check a place for an arena", error);
-                // Starts from scratch on the next tick, so that this doesn't pile up
-                Bukkit.getScheduler().runTask(com.whymertech.worldresetondeath.Plugin.getPlugin(com.whymertech.worldresetondeath.Plugin.class), () -> {
-                    boolean stillGoing = gameManager.isWorldReady() && gameManager.getGameNumber() == gameNumber;
-                    if (site != null && stillGoing) action.accept(site);
-                    else tryNext(near, next, gameNumber, action);
-                });
-            });
-            return;
-        }
-        action.accept(null);
+    @Override
+    protected boolean isWorthLooking(Location spot) {
+        Location spawn = spot.getWorld().getSpawnLocation();
+        return Math.hypot(spot.getX() - spawn.getX(), spot.getZ() - spawn.getZ()) >= DISTANCE_TO_SPAWN && !isNearArena.test(spot) && !isBuiltUp(spot) && !isWater(spot);
     }
 
-    private static int firstChunk(int center, int margin) {
-        return ((center - ArenaBlueprint.RADIUS) >> 4) - margin;
-    }
-
-    private static int lastChunk(int center, int margin) {
-        return ((center + ArenaBlueprint.RADIUS) >> 4) + margin;
-    }
-
-    /** Everything that can be checked without loading that part of the world. */
-    private boolean isWorthLooking(Location spot) {
-        World world = spot.getWorld();
-        Location spawn = world.getSpawnLocation();
-        if (Math.hypot(spot.getX() - spawn.getX(), spot.getZ() - spawn.getZ()) < DISTANCE_TO_SPAWN || isNearArena.test(spot)) return false;
-
-        for (int x = firstChunk(spot.getBlockX(), MARGIN_CHUNKS); x <= lastChunk(spot.getBlockX(), MARGIN_CHUNKS); x++) {
-            for (int z = firstChunk(spot.getBlockZ(), MARGIN_CHUNKS); z <= lastChunk(spot.getBlockZ(), MARGIN_CHUNKS); z++) {
-                if (worlds.isBuiltUp(x, z)) return false;
-            }
-        }
-        String biome = world.vanillaBiomeProvider().getBiome(world, spot.getBlockX(), world.getSeaLevel(), spot.getBlockZ()).getKey().getKey();
-        return !biome.contains("ocean") && !biome.contains("river");
-    }
-
-    /** Without generating them, chunks that nobody has been to are left out. */
-    private static CompletableFuture<List<Chunk>> loadChunks(Location spot, int margin, boolean generate) {
-        List<CompletableFuture<Chunk>> chunks = new ArrayList<>();
-        for (int x = firstChunk(spot.getBlockX(), margin); x <= lastChunk(spot.getBlockX(), margin); x++) {
-            for (int z = firstChunk(spot.getBlockZ(), margin); z <= lastChunk(spot.getBlockZ(), margin); z++) {
-                chunks.add(spot.getWorld().getChunkAtAsync(x, z, generate));
-            }
-        }
-        return CompletableFuture.allOf(chunks.toArray(CompletableFuture[]::new))
-            .thenApply(done -> chunks.stream().map(CompletableFuture::join).filter(chunk -> chunk != null).toList());
-    }
-
-    /** The highest block that isn't part of a tree, or null if that's water, ice or lava. */
-    private static Block ground(World world, int x, int z) {
-        Block block = world.getHighestBlockAt(x, z, HeightMap.MOTION_BLOCKING_NO_LEAVES);
-        for (int i = 0; i < TALLEST_TREE && (Tag.LOGS.isTagged(block.getType()) || block.getType() == Material.SNOW || !block.isSolid() && !block.isLiquid()); i++) {
-            block = block.getRelative(BlockFace.DOWN);
-        }
-        boolean frozenWater = block.getType() == Material.ICE;
-        return block.isSolid() && !frozenWater && !Tag.LOGS.isTagged(block.getType()) ? block : null;
+    @Override
+    protected Site check(Location spot, int tries) {
+        return checkGround(spot, tries >= TRIES_PER_DISTANCE ? FAIRLY_FLAT : FLAT);
     }
 
     private static Site checkGround(Location spot, int tolerance) {
@@ -169,32 +90,11 @@ class ArenaFinder {
         return true;
     }
 
-    private boolean isFree(Site site, List<Chunk> around) {
-        if (around.stream().anyMatch(ArenaFinder::hasHomeIn)) return false; // From before this was recorded
-
+    @Override
+    protected boolean isFree(Site site, List<Chunk> around) {
         Block center = site.center();
-        for (Player player : center.getWorld().getPlayers()) {
-            Location location = player.getLocation();
-            if (Math.max(Math.abs(location.getX() - center.getX()), Math.abs(location.getZ() - center.getZ())) < ArenaBlueprint.RADIUS + PLAYER_MARGIN) return false;
-        }
-        BoundingBox box = new BoundingBox(center.getX(), center.getY() + ArenaBlueprint.BOTTOM, center.getZ(), center.getX() + 1, center.getY() + ArenaBlueprint.TOP, center.getZ() + 1)
-            .expand(ArenaBlueprint.RADIUS + STRUCTURE_MARGIN, 0, ArenaBlueprint.RADIUS + STRUCTURE_MARGIN);
-        for (Chunk chunk : around) {
-            for (GeneratedStructure structure : center.getWorld().getStructures(chunk.getX(), chunk.getZ())) {
-                if (structure.getBoundingBox().overlaps(box)) return false;
-            }
-        }
-        return true;
-    }
-
-    /** Chests that nobody has opened yet still have a loot table, so they're not a player's. */
-    private static boolean hasHomeIn(Chunk chunk) {
-        for (BlockState state : chunk.getTileEntities(false)) {
-            Material type = state.getType();
-            boolean usedByPlayers = state instanceof org.bukkit.block.Container || type == Material.ENDER_CHEST || type == Material.ENCHANTING_TABLE || Tag.BEDS.isTagged(type);
-            if (usedByPlayers && state instanceof TileState && !(state instanceof Lootable lootable && lootable.hasLootTable())) return true;
-        }
-        return false;
+        return !hasHome(around) && !hasStructure(around, new BoundingBox(center.getX(), center.getY() + ArenaBlueprint.BOTTOM, center.getZ(), center.getX() + 1, center.getY() + ArenaBlueprint.TOP, center.getZ() + 1)
+            .expand(ArenaBlueprint.RADIUS, 0, ArenaBlueprint.RADIUS)) && !hasPlayer(center, ArenaBlueprint.RADIUS);
     }
 
     /** Where players are put outside an arena: on the ground in front of its door, facing it. */

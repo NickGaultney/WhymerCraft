@@ -27,6 +27,8 @@ import org.bukkit.inventory.Inventory;
 import org.bukkit.inventory.InventoryHolder;
 import org.bukkit.inventory.ItemStack;
 
+import com.whymertech.worldresetondeath.trials.Relics;
+
 /**
  * A page where anyone can change how the next run works, until the first player goes in. After that, players can only
  * change their own handicaps.
@@ -137,6 +139,10 @@ public class SettingsMenu implements Listener, CommandExecutor {
                 player -> "Deep underground, or at spawn like everyone else.", TOGGLE,
                 (player, steps) -> game.setMinersStartUnderground(!game.doMinersStartUnderground())),
 
+            new Setting(26, false, () -> Material.VAULT, "Relics per player", player -> relicLimit() == 0 ? "no limit" : "" + relicLimit(),
+                player -> "How many relics from earlier runs each player can bring. Ones you win in this run come on top of that.", COUNT,
+                (player, steps) -> game.setRelicLimit(Math.clamp(relicLimit() + steps, 0, Relics.MOST_RELICS))),
+
             new Setting(37, true, () -> Material.RED_BED, "Always respawning", player -> onOrOff(game.alwaysRespawns(player)),
                 player -> "When you die, you come back with your items instead of leaving a zombie behind.", TOGGLE,
                 (player, steps) -> game.setPlayerHandicap(player.getUniqueId(), game.getPlayerHandicap(player).withRespawns(!game.alwaysRespawns(player)))),
@@ -158,6 +164,10 @@ public class SettingsMenu implements Listener, CommandExecutor {
 
     private int potions() {
         return isLocked() ? gameManager.getHomeBasePotions() : gameManager.getHomeBasePotionsForNewRuns();
+    }
+
+    private int relicLimit() {
+        return isLocked() ? gameManager.getRelicLimit() : gameManager.getRelicLimitForNewRuns();
     }
 
     private int damageReduction(Player player) {
@@ -204,7 +214,7 @@ public class SettingsMenu implements Listener, CommandExecutor {
     private ItemStack createItem(Player player, Setting setting) {
         boolean locked = isLocked() && !setting.personal();
         String value = setting.value().apply(player);
-        boolean off = value.equals("off") || value.startsWith("no ");
+        boolean off = value.equals("off") || value.equals("no home base");
 
         List<String> lore = new ArrayList<>(Lore.wrap(ChatColor.GRAY, "", setting.description().apply(player)));
         lore.addAll(Lore.wrap(locked ? ChatColor.RED : ChatColor.YELLOW, "", locked ? "Locked during this run" : setting.help()));

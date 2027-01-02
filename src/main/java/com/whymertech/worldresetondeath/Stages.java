@@ -233,9 +233,9 @@ public class Stages implements Listener {
     }
 
     /** The one with the most votes, or a random one of them if it's a tie. */
-    public static Curse winner(List<Curse> offer, Collection<Curse> votes) {
-        int most = offer.stream().mapToInt(curse -> Collections.frequency(votes, curse)).max().orElse(0);
-        List<Curse> tied = offer.stream().filter(curse -> Collections.frequency(votes, curse) == most).toList();
+    public static <T> T winner(List<T> offer, Collection<T> votes) {
+        int most = offer.stream().mapToInt(choice -> Collections.frequency(votes, choice)).max().orElse(0);
+        List<T> tied = offer.stream().filter(choice -> Collections.frequency(votes, choice) == most).toList();
         return tied.get((int) (Math.random() * tied.size()));
     }
 

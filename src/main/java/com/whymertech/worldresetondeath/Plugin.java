@@ -17,6 +17,7 @@ import com.whymertech.worldresetondeath.building.HomeTurf;
 import com.whymertech.worldresetondeath.building.SavedBuilds;
 import com.whymertech.worldresetondeath.challenges.Arenas;
 import com.whymertech.worldresetondeath.challenges.FeatListener;
+import com.whymertech.worldresetondeath.challenges.Protection;
 import com.whymertech.worldresetondeath.challenges.Unlocks;
 import com.whymertech.worldresetondeath.commands.AugmentsCommand;
 import com.whymertech.worldresetondeath.commands.BlueprintCommand;
@@ -43,6 +44,7 @@ import com.whymertech.worldresetondeath.commands.AddSeedCommand;
 import com.whymertech.worldresetondeath.commands.GiveLobbyItemCommand;
 import com.whymertech.worldresetondeath.tabCompleters.ResetPlayerTabCompleter;
 import com.whymertech.worldresetondeath.tabCompleters.RoleTabCompleter;
+import com.whymertech.worldresetondeath.trials.Trials;
 
 import org.bukkit.entity.Player;
 import org.bukkit.event.Listener;
@@ -71,6 +73,7 @@ public class Plugin extends JavaPlugin implements Listener
     private ObjectiveManager objectiveManager;
     private Unlocks unlocks;
     private Arenas arenas;
+    private Trials trials;
     private BuildingWand wand;
     Utils utils = new Utils(this);
 
@@ -96,9 +99,14 @@ public class Plugin extends JavaPlugin implements Listener
         wand = new BuildingWand(this, gameManager, savedBuilds);
         unlocks = new Unlocks(this, gameManager);
         unlocks.start();
-        arenas = new Arenas(this, gameManager, unlocks, gameManager.getWorlds(), wand);
+        Protection protection = new Protection(gameManager);
+        getServer().getPluginManager().registerEvents(protection, this);
+        gameManager.getWorlds().setArenaCheck(protection::contains);
+        arenas = new Arenas(this, gameManager, unlocks, gameManager.getWorlds(), wand, protection);
         arenas.start();
         new FeatListener(unlocks, arenas).start(this);
+        trials = new Trials(this, gameManager, protection);
+        trials.start();
         wand.start(); // After the arenas, because those decide first about clicks on their altar
         unlocks.onReady(arenas::onFeatDone);
 
@@ -111,7 +119,7 @@ public class Plugin extends JavaPlugin implements Listener
         newRunOffer.start(this);
         getCommand("newrun").setExecutor(newRunOffer);
         getServer().getPluginManager().registerEvents(new PlayerListener(gameManager), this);
-        getServer().getPluginManager().registerEvents(new DoubleJumpListener(this, gameManager), this);
+        getServer().getPluginManager().registerEvents(new DoubleJumpListener(this, gameManager, trials.windBoots()::isInCharge), this);
         getServer().getPluginManager().registerEvents(new AnvilListener(gameManager), this);
         getServer().getPluginManager().registerEvents(new EnchantmentListener(gameManager), this);
         getServer().getPluginManager().registerEvents(new MobDamageListener(gameManager), this);
@@ -238,6 +246,7 @@ public class Plugin extends JavaPlugin implements Listener
         }
         if (arenas != null) {
             arenas.shutDown();
+            trials.shutDown();
             wand.shutDown();
             unlocks.save();
             gameManager.getWorlds().shutDown();

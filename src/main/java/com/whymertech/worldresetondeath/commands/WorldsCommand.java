@@ -110,6 +110,15 @@ public class WorldsCommand implements TabExecutor {
         return name == null ? worlds.idOf(choice) : name;
     }
 
+    private int countRelics(SeedChoice choice) {
+        if (isCurrent(choice)) return worlds.info().countRelics();
+        return worlds.savedWorlds().stream().filter(saved -> saved.info().choice().equals(choice)).mapToInt(saved -> saved.info().countRelics()).findFirst().orElse(0);
+    }
+
+    private static String describeRelics(int relics) {
+        return relics == 1 ? "1 relic" : relics + " relics";
+    }
+
     private boolean isCurrent(SeedChoice choice) {
         return worlds.info() != null && worlds.info().choice().equals(choice);
     }
@@ -125,7 +134,7 @@ public class WorldsCommand implements TabExecutor {
         all.forEach((id, choice) -> {
             List<GameManager.GameRecord> runs = history.stream().filter(run -> Long.toString(choice.seed()).equals(run.seed())
                 && SeedManager.worldTypeFromName(run.worldType() == null ? "" : run.worldType()) == choice.worldType()).toList();
-            String details = (nameOf(choice).equals(id) ? "" : " (" + id + ")") + ": " + runs.size() + (runs.size() == 1 ? " run" : " runs")
+            String details = (nameOf(choice).equals(id) ? "" : " (" + id + ")") + ": " + runs.size() + (runs.size() == 1 ? " run" : " runs") + ", " + describeRelics(countRelics(choice))
                 + (isCurrent(choice) ? ", being played now" : runs.isEmpty() || runs.getFirst().started() == null ? "" : ", last played " + runs.getFirst().started());
             Component line = Component.text("- ").append(Component.text(nameOf(choice), isCurrent(choice) ? NamedTextColor.GREEN : NamedTextColor.WHITE)).append(Component.text(details, NamedTextColor.GRAY));
             if (sender.isOp()) line = line.append(button("Play next", "play " + id, NamedTextColor.GREEN)).append(button("Back up", "backup " + id, NamedTextColor.AQUA)).append(button("Reset", "reset " + id, NamedTextColor.RED));
@@ -158,7 +167,8 @@ public class WorldsCommand implements TabExecutor {
     private void reset(CommandSender sender, SeedChoice choice, boolean confirmed) {
         boolean current = isCurrent(choice);
         if (!confirmed) {
-            askToConfirm(sender, "This removes everything that was built in " + nameOf(choice) + ", and makes a backup of it first."
+            int relics = countRelics(choice);
+            askToConfirm(sender, "This removes everything that was built in " + nameOf(choice) + (relics == 0 ? "" : ", and the " + describeRelics(relics) + " you won there") + ", and makes a backup of it first."
                 + (current ? " It's being played now, so the run ends, and the next one starts in a fresh copy." : ""), "reset " + worlds.idOf(choice));
             return;
         }

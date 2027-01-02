@@ -11,6 +11,7 @@ import org.bukkit.inventory.meta.BlockStateMeta;
 import org.bukkit.inventory.meta.BundleMeta;
 
 import com.whymertech.worldresetondeath.building.LentItems;
+import com.whymertech.worldresetondeath.trials.Relic;
 
 /** What comes out of the ground. Counts how much there is, whether it's in nuggets, ingots or blocks. */
 final class Resources {
@@ -69,7 +70,7 @@ final class Resources {
     /** Adds up what's in there, in nuggets. Also looks inside shulker boxes and bundles. */
     static void count(Iterable<ItemStack> items, Map<Material, Integer> total) {
         for (ItemStack item : items) {
-            if (item == null || item.isEmpty() || LentItems.isLent(item)) continue;
+            if (item == null || item.isEmpty() || LentItems.isLent(item) || Relic.isRelic(item)) continue;
             Worth worth = WORTH.get(item.getType());
             if (worth != null) total.merge(worth.resource(), worth.amount() * item.getAmount(), Integer::sum);
             else if (!item.hasItemMeta()) continue;

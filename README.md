@@ -47,6 +47,7 @@ Each seed has its own world, and it stays when a run ends. The next run is in th
 | Everything players have built, including farms, rails and portals | Items, wherever they are: players, ender chests, containers, furnaces, item frames, minecarts, animals |
 | Animals, villagers and named mobs | Experience, and items on the ground |
 | Tunnels and rooms that have something built in them, and the way between them | Mines: ores, terrain and trees grow back |
+| [Relics](#trials-and-relics) | Trials that weren't finished |
 | Loot chests nobody has opened | Opened loot chests are full again, and vaults and trial spawners work again |
 | | The dragon and its crystals come back. Dragon eggs and heavy cores that were placed are gone |
 
@@ -57,9 +58,9 @@ Each seed has its own world, and it stays when a run ends. The next run is in th
 
 | Command | What it does |
 |---|---|
-| `/worlds` | Lists all worlds. Operators get buttons for everything below |
+| `/worlds` | Lists all worlds, and how many relics each has. Operators get buttons for everything below |
 | `/worlds play <world>` | The next run is in that world |
-| `/worlds reset <world>` | Starts that world over, and makes a backup first. If it's being played in, the run ends |
+| `/worlds reset <world>` | Starts that world over without its relics, and makes a backup first. If it's being played in, the run ends |
 | `/worlds backup <world>` | Makes a backup |
 | `/worlds backups` | Lists all backups |
 | `/worlds restore <backup>` | Puts a backup back. What was there becomes a backup too |
@@ -67,6 +68,38 @@ Each seed has its own world, and it stays when a run ends. The next run is in th
 | `/keep` | Any player can use this to keep the tunnel or room they're in |
 
 Backups are zip files. Nothing deletes backups or old worlds automatically, so keep an eye on the disk, especially with `/nextseed random`.
+
+## Trials and relics
+
+Players can take on trials near spawn. Each one gives a relic, an item that works in every later run in the same world.
+
+1. When a run starts, everyone gets 3 trials to choose from, and sees what each one gives. Later in a world it's 4. Use `/trials`, or the board at spawn, to vote.
+2. Only the trial that wins the vote appears, within about 300 blocks of spawn. Everyone gets a compass that points to it.
+3. Right-click the lodestone there when everyone is inside. There's only one try, but dying in a trial doesn't end the run or kill you.
+4. The land is put back afterwards. After winning or losing, there's a new set to choose from. One that was lost comes back later.
+
+Relics belong to the world they were won in. A new world starts without any, and resetting a world takes them away. Each relic can only be with one player at a time. Everyone takes the ones they want from the vault at spawn, as many as they like unless there's a limit.
+
+| Trial | Relic |
+|---|---|
+| The Headhunters | Giant Slayer, a sword that hurts big monsters more |
+| The Shooting Gallery | Endless Bow |
+| Chained | Blood Bond, a chestplate that shares damage with teammates |
+| Hold the Bell | Raid Horn, which starts a raid anywhere, once per run |
+| The Climb | Wind Boots, for jumping again in the air |
+| Phase Run | Blink Stone, for jumping 8 blocks forward in an instant |
+| Stepping Stones | Endless Pearl |
+| Ring Race | Elytra. The Hat also learns to hover, by sneaking while gliding |
+| The Heist | Backpack with 18 slots |
+| Rush Hour | Endless Lunchbox |
+| Treasure Hunt | Seeker's Compass, which finds what the objective needs |
+
+| Command | What it does |
+|---|---|
+| `/trials` | Shows the trials to choose from, or where the chosen one is. It can also give up on it, and then there's a new choice in the morning |
+| `/relics` | Shows the vault. Relics can only be taken and returned at spawn |
+| `/relics take` | Takes the relic that was just won, if nobody else did |
+| `/pouch` | Opens the charm pouch, to take out the charms you use by right-clicking |
 
 ## Settings
 
@@ -88,6 +121,7 @@ Players open the menu with the eye of ender in the lobby. It has the roles, the 
 | `/stages <on or off>` | One objective after another, or only one |
 | `/revive <on or off>` | Whether dead players can be revived |
 | `/unlocks <on or off>` | Whether roles have to be unlocked first |
+| `/relics limit <number or off>` | How many relics each player can bring into a run. Normally there's no limit |
 | `/nextseed <seed>` | The seed of the next run. If it was played before, its world is still there |
 | `/nextseed same`, `random` or `pool` | What comes after each run: the same world (normal), a new one, or one of the seeds from `/addseed` |
 | `/kys` | Ends the run and starts a new one |
@@ -102,4 +136,4 @@ Players can also use `/settings`, and these:
 
 Every command is in [plugin.yml](src/main/resources/plugin.yml).
 
-**The home base** starts with its potions in the ender chest. Someone has to put them in the dispenser before it can revive anyone. Each potion revives one player. The splash also weakens players within about 4 blocks.
+**The home base** starts with its potions in the ender chest. Someone has to put them in the dispenser before it can revive anyone. Each potion revives one player. The splash also weakens players within about 4 blocks. Revived players appear in the room. Anyone who ends up inside the reviver can get out by opening its trapdoor. Zombies can't open it, and they're too tall to fit through.
