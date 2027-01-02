@@ -667,7 +667,9 @@ public final class Trials implements Listener, TrialGame.Outcome {
     @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
     public void onHurt(EntityDamageEvent event) {
         if (current == null || !(event.getEntity() instanceof LivingEntity mob) || !Arenas.isArenaMob(mob)) return;
-        if (current.isGuest(mob)) current.onGuestHurt(mob, event);
+        // Rain hurts blazes, and nobody should win because of the weather
+        if (event.getCause() == EntityDamageEvent.DamageCause.DROWNING && !mob.isInWater()) event.setCancelled(true);
+        else if (current.isGuest(mob)) current.onGuestHurt(mob, event);
         else current.onMonsterHurt(mob, event);
     }
 }
