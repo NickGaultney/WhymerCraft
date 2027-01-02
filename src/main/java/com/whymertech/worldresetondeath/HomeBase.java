@@ -229,7 +229,8 @@ public record HomeBase(Block center) {
         set(4, 3, 0, "wall_torch[facing=west]");
     }
 
-    private void buildReviver() {
+    /** Also for practice, where there's no house around it. */
+    public void buildReviver() {
         set(0, 0, -3, "stone_bricks");
         fill(-1, 1, -3, 1, 3, -3, "stone_bricks");
         set(0, 2, -3, "air");

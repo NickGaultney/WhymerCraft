@@ -37,6 +37,7 @@ import org.bukkit.util.RayTraceResult;
 import com.whymertech.worldresetondeath.GameManager;
 import com.whymertech.worldresetondeath.Plugin;
 import com.whymertech.worldresetondeath.roles.BuilderRole;
+import com.whymertech.worldresetondeath.roles.SkillEvent;
 
 /** What happens when a Builder uses their wand. Players who fight for the role get to borrow one. */
 public class BuildingWand implements Listener {
@@ -228,6 +229,7 @@ public class BuildingWand implements Listener {
         } while (session.shape == Shape.BLUEPRINT && gameManager.isFighting(player));
         player.playSound(player.getLocation(), Sound.UI_BUTTON_CLICK, 0.5f, 1.5f);
         showPreview(player, session);
+        SkillEvent.call(player, SkillEvent.Skill.SWITCH_SHAPE);
     }
 
     // ---------------------------------------------------------------- Blueprints

@@ -133,6 +133,7 @@ public class TrapperRole extends GenericRole implements Listener {
         mob.getWorld().spawnParticle(Particle.POOF, mob.getLocation().add(0, mob.getHeight() / 2, 0), 15, 0.3, 0.3, 0.3, 0.02);
         mob.getWorld().playSound(mob.getLocation(), Sound.ENTITY_ITEM_PICKUP, 1.0f, 0.6f);
         mob.remove();
+        SkillEvent.call(player, SkillEvent.Skill.CATCH);
         return item;
     }
 

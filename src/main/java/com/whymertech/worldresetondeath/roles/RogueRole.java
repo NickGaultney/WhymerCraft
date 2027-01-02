@@ -186,6 +186,7 @@ public class RogueRole extends GenericRole implements Listener {
 
         event.setDamage(event.getDamage() * BACKSTAB);
         player.sendActionBar(Component.text("Backstab!", NamedTextColor.GOLD));
+        SkillEvent.call(player, SkillEvent.Skill.BACKSTAB);
         mob.getWorld().playSound(mob.getLocation(), Sound.ENTITY_PLAYER_ATTACK_CRIT, 1.0f, 0.6f);
         mob.getWorld().spawnParticle(Particle.CRIT, mob.getLocation().add(0, mob.getHeight() / 2, 0), 25, 0.3, 0.4, 0.3, 0.3);
     }
@@ -233,8 +234,9 @@ public class RogueRole extends GenericRole implements Listener {
      * could see through it, so instead the players who are too far away aren't told that the Rogue is there.
      */
     private void hide(Plugin plugin, Player rogue) {
-        if (hidden.add(rogue.getUniqueId()) && !rogue.hasPotionEffect(PotionEffectType.INVISIBILITY)) {
-            rogue.sendPotionEffectChange(rogue, HIDDEN_ICON); // Only an icon, so that they know it's working
+        if (hidden.add(rogue.getUniqueId())) {
+            if (!rogue.hasPotionEffect(PotionEffectType.INVISIBILITY)) rogue.sendPotionEffectChange(rogue, HIDDEN_ICON); // Only an icon, so that they know it's working
+            SkillEvent.call(rogue, SkillEvent.Skill.HIDE);
         }
 
         for (Player viewer : Bukkit.getOnlinePlayers()) {

@@ -1,14 +1,18 @@
 package com.whymertech.worldresetondeath.training;
 
 import com.destroystokyo.paper.event.player.PlayerSetSpawnEvent;
+import com.whymertech.worldresetondeath.Ambushes;
 import com.whymertech.worldresetondeath.GameManager;
 import com.whymertech.worldresetondeath.Plugin;
 import com.whymertech.worldresetondeath.listeners.LobbyItemListener;
 import com.whymertech.worldresetondeath.roles.AbilitiesResetEvent;
 import com.whymertech.worldresetondeath.roles.GenericRole;
 import com.whymertech.worldresetondeath.roles.Role;
+import com.whymertech.worldresetondeath.trials.PracticeTrial;
 import com.whymertech.worldresetondeath.trials.Relic;
 import com.whymertech.worldresetondeath.trials.Relics;
+import com.whymertech.worldresetondeath.trials.Trial;
+import com.whymertech.worldresetondeath.trials.Trials;
 import java.io.File;
 import java.io.IOException;
 import java.nio.file.Files;
@@ -22,10 +26,11 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
-import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
+import java.util.function.Supplier;
 import java.util.logging.Level;
+import java.util.stream.Collectors;
 import java.util.stream.Stream;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.event.ClickEvent;
@@ -49,7 +54,10 @@ import org.bukkit.command.CommandSender;
 import org.bukkit.command.TabExecutor;
 import org.bukkit.entity.Enemy;
 import org.bukkit.entity.Entity;
+import org.bukkit.entity.LivingEntity;
+import org.bukkit.entity.Mannequin;
 import org.bukkit.entity.Player;
+import org.bukkit.entity.Zombie;
 import org.bukkit.event.Event;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
@@ -57,15 +65,18 @@ import org.bukkit.event.Listener;
 import org.bukkit.event.block.BlockBreakEvent;
 import org.bukkit.event.block.BlockExplodeEvent;
 import org.bukkit.event.block.BlockPlaceEvent;
+import org.bukkit.event.block.BrewingStartEvent;
 import org.bukkit.event.entity.EntityChangeBlockEvent;
 import org.bukkit.event.entity.EntityDamageByEntityEvent;
 import org.bukkit.event.entity.EntityDamageEvent;
 import org.bukkit.event.entity.EntityExplodeEvent;
 import org.bukkit.event.entity.EntityPortalEvent;
+import org.bukkit.event.entity.EntityPotionEffectEvent;
 import org.bukkit.event.entity.PlayerDeathEvent;
 import org.bukkit.event.player.PlayerBedEnterEvent;
 import org.bukkit.event.player.PlayerChangedWorldEvent;
 import org.bukkit.event.player.PlayerCommandPreprocessEvent;
+import org.bukkit.event.player.PlayerFishEvent;
 import org.bukkit.event.player.PlayerInteractEntityEvent;
 import org.bukkit.event.player.PlayerInteractEvent;
 import org.bukkit.event.player.PlayerJoinEvent;
@@ -74,9 +85,10 @@ import org.bukkit.event.player.PlayerQuitEvent;
 import org.bukkit.event.player.PlayerStatisticIncrementEvent;
 import org.bukkit.event.player.PlayerTeleportEvent;
 import org.bukkit.event.world.PortalCreateEvent;
+import org.bukkit.inventory.EquipmentSlot;
 import org.bukkit.inventory.Inventory;
 import org.bukkit.inventory.ItemStack;
-import org.bukkit.util.BlockVector;
+import org.bukkit.potion.PotionEffectType;
 import org.bukkit.util.Vector;
 
 /**
@@ -87,9 +99,13 @@ public final class Training implements Listener, TabExecutor {
 
     public static final String WORLD_NAME = "training";
     static final int MOST_PLAYERS = 4;
+    /** What the one in the yard likes. Farmers do, too. */
+    public static final Material STAND_IN_FOOD = Yard.STAND_IN_FOOD;
     private static final int MOST_ROOMS = 6;
     private static final int TICKS_UNTIL_REMOVED = 60 * 20;
     private static final String FIRST_ROLE = "Adventurer";
+    private static final int BREWING_TICKS = 60;
+    private static final int FISHING_TICKS = 20;
     private static final long NOON = 6000;
     private static final long MIDNIGHT = 18000;
     /** These would take them out of their room, or change something in the run. */
@@ -98,18 +114,25 @@ public final class Training implements Listener, TabExecutor {
     private final Plugin plugin;
     private final GameManager gameManager;
     private final Relics relics;
+    private final Trials trials;
+    private final Ambushes ambushes;
     private final ControlPanel panel = new ControlPanel(this);
+    private final Lessons lessons = new Lessons(this);
     private final File folder;
     private final TrainingRoom[] rooms = new TrainingRoom[MOST_ROOMS];
     private final Map<UUID, Practice> practices = new HashMap<>();
     /** Whoever waits for a room, and where they want to start in it. */
-    private final Map<UUID, BlockVector> queue = new LinkedHashMap<>();
+    private final Map<UUID, Spot> queue = new LinkedHashMap<>();
     private World world;
+    /** Where the one stands who knows about roles, or null if they aren't in the lobby. */
+    private Supplier<Location> coach = () -> null;
 
-    public Training(Plugin plugin, GameManager gameManager, Relics relics) {
+    public Training(Plugin plugin, GameManager gameManager, Trials trials, Ambushes ambushes) {
         this.plugin = plugin;
         this.gameManager = gameManager;
-        this.relics = relics;
+        this.relics = trials.relics();
+        this.trials = trials;
+        this.ambushes = ambushes;
         this.folder = new File(plugin.getDataFolder(), "training");
     }
 
@@ -135,6 +158,7 @@ public final class Training implements Listener, TabExecutor {
 
         Bukkit.getPluginManager().registerEvents(this, plugin);
         Bukkit.getPluginManager().registerEvents(panel, plugin);
+        lessons.start();
         Bukkit.getScheduler().runTaskTimer(plugin, this::everySecond, 20, 20);
         Bukkit.getScheduler().runTaskTimer(plugin, this::keepInside, 5, 5);
         gameManager.setTraining(this);
@@ -145,8 +169,28 @@ public final class Training implements Listener, TabExecutor {
         for (Practice practice : List.copyOf(practices.values())) end(practice, false, true);
     }
 
+    public void setCoach(Supplier<Location> coach) {
+        this.coach = coach;
+    }
+
     Plugin plugin() {
         return plugin;
+    }
+
+    GameManager gameManager() {
+        return gameManager;
+    }
+
+    Trials trials() {
+        return trials;
+    }
+
+    Ambushes ambushes() {
+        return ambushes;
+    }
+
+    Lessons lessons() {
+        return lessons;
     }
 
     // ---------------------------------------------------------------- Questions about players
@@ -164,11 +208,25 @@ public final class Training implements Listener, TabExecutor {
     }
 
     public boolean isNight(Player player) {
-        return practiceOf(player).room.night;
+        return isNight(practiceOf(player));
     }
 
     public boolean isInRain(Player player) {
         return practiceOf(player).room.rain && player.getLocation().getBlock().getLightFromSky() >= 15;
+    }
+
+    private static boolean isNight(Practice practice) {
+        return practice.room.night || practice.area.isAlwaysNight();
+    }
+
+    /** Whether it makes sense to show where monsters could come from. */
+    public boolean hasDarkSpots(Player player) {
+        return practiceOf(player).area instanceof Street;
+    }
+
+    /** Someone to heal who isn't a player, or null. */
+    public LivingEntity getStandIn(Player player) {
+        return practiceOf(player).area instanceof Yard yard && yard.isReady() ? yard.standIn() : null;
     }
 
     public List<Player> othersInRoom(Player player) {
@@ -209,7 +267,16 @@ public final class Training implements Listener, TabExecutor {
         return null;
     }
 
-    private void go(Player player, BlockVector start) {
+    /** Takes them there, whether they're already in a room or not. */
+    void go(Player player, Spot spot) {
+        if (spot.trial() != null && !PracticeTrial.allowedFor(player).contains(spot.trial())) {
+            player.sendMessage(Component.text("You have to face " + spot.trial().title() + " for real.", NamedTextColor.RED));
+            return;
+        }
+        if (isIn(player)) {
+            travel(practiceOf(player), spot);
+            return;
+        }
         String problem = whyNot(player);
         if (problem != null) {
             player.sendMessage(Component.text(problem, NamedTextColor.RED));
@@ -217,16 +284,12 @@ public final class Training implements Listener, TabExecutor {
         }
         for (TrainingRoom room : rooms) {
             if (room == null || !room.owner.equals(player.getUniqueId())) continue;
-            if (room.isReady()) enterSoon(player, room, start);
-            else {
-                room.arriving.put(player.getUniqueId(), start);
-                player.sendMessage(Component.text("Your room is almost ready.", NamedTextColor.YELLOW));
-            }
+            letIn(player, room, spot);
             return;
         }
         // Not even if there's a free one, as long as others are waiting
-        if (!queue.isEmpty() || !openRoom(player, start)) {
-            queue.put(player.getUniqueId(), start);
+        if (!queue.isEmpty() || !openRoom(player, spot)) {
+            queue.put(player.getUniqueId(), spot);
             tellPlace(player);
         }
     }
@@ -237,49 +300,95 @@ public final class Training implements Listener, TabExecutor {
     }
 
     /** Returns false if there's no place for another room. */
-    private boolean openRoom(Player player, BlockVector start) {
+    private boolean openRoom(Player player, Spot spot) {
         int number = -1;
         for (int i = 0; i < MOST_ROOMS && number < 0; i++) {
             if (rooms[i] == null) number = i;
         }
         for (int i = 0; i < MOST_ROOMS && number < 0; i++) {
-            if (!rooms[i].isReady() || !rooms[i].players.isEmpty() || rooms[i].entering > 0) continue;
+            if (!rooms[i].players.isEmpty() || rooms[i].isExpected()) continue;
             rooms[i].remove(); // Someone left it a moment ago
             number = i;
         }
         if (number < 0) return false;
-        TrainingRoom room = new TrainingRoom(plugin, world, number, player.getUniqueId());
-        rooms[number] = room;
-        player.sendMessage(Component.text("Building your training room...", NamedTextColor.GRAY));
-        room.arriving.put(player.getUniqueId(), start);
-        room.build(() -> letIn(room));
+        rooms[number] = new TrainingRoom(this, world, number, player.getUniqueId());
+        letIn(player, rooms[number], spot);
         return true;
     }
 
-    private void letIn(TrainingRoom room) {
-        room.arriving.forEach((uuid, start) -> {
-            Player player = Bukkit.getPlayer(uuid);
-            if (player != null) enterSoon(player, room, start);
+    /** As soon as the part of the room that they go to is there. */
+    private void letIn(Player player, TrainingRoom room, Spot spot) {
+        Area area = room.area(spot.scene());
+        if (!area.isReady()) player.sendMessage(Component.text("Building your training room...", NamedTextColor.GRAY));
+        room.arriving.put(player.getUniqueId(), spot);
+        area.whenReady(() -> {
+            if (room.arriving.remove(player.getUniqueId(), spot) && player.isOnline()) enterSoon(player, room, spot);
         });
-        room.arriving.clear();
     }
 
     /** Players can't be moved safely in the middle of whatever they did to get here. */
-    private void enterSoon(Player player, TrainingRoom room, BlockVector start) {
+    private void enterSoon(Player player, TrainingRoom room, Spot spot) {
         room.entering++;
         Bukkit.getScheduler().runTask(plugin, () -> {
             room.entering--;
-            if (player.isOnline()) enter(player, room, start);
+            if (player.isOnline()) enter(player, room, spot);
         });
+    }
+
+    /** To another part of the room that they're in. */
+    private void travel(Practice practice, Spot spot) {
+        Player player = practice.player;
+        Area area = practice.room.area(spot.scene());
+        if (area == practice.area && isBusy(player)) return; // It would take them out of the trial
+        practice.goingTo = spot;
+        player.closeInventory();
+        if (!area.isReady()) player.sendMessage(Component.text("Building the " + spot.scene().title().toLowerCase(Locale.ROOT) + "...", NamedTextColor.GRAY));
+        area.whenReady(() -> Bukkit.getScheduler().runTask(plugin, () -> {
+            // They may have left, or gone somewhere else
+            if (practiceOf(player) == practice && practice.goingTo == spot && area.isReady()) arrive(practice, area, spot);
+        }));
+    }
+
+    private void arrive(Practice practice, Area area, Spot spot) {
+        Player player = practice.player;
+        Area before = practice.area;
+        practice.goingTo = null;
+        if (before != area) {
+            lessons.stop(practice);
+            before.onLeave(practice);
+            practice.area = area;
+        }
+        player.leaveVehicle();
+        player.setFallDistance(0);
+        player.setVelocity(new Vector());
+        player.teleport(area.standOn(spot.place(), spot.yaw()));
+        ControlPanel.giveItems(player, area.hasPanel());
+        updateSky(practice);
+        arrived(practice, spot);
+        if (before == area) return;
+        for (Player other : practice.room.playersInside()) {
+            if (other.equals(player) || practiceOf(other).area == area) continue;
+            other.sendMessage(Component.text(player.getName() + " went to the " + area.scene.title().toLowerCase(Locale.ROOT) + ". ", NamedTextColor.YELLOW)
+                .append(Component.text("[Go there too]", NamedTextColor.GREEN, TextDecoration.BOLD).clickEvent(ClickEvent.runCommand("/training " + area.scene.key()))));
+        }
+    }
+
+    private void arrived(Practice practice, Spot spot) {
+        practice.area.onArrive(practice);
+        if (practice.area instanceof Yard && spot.equals(Yard.START) && !practice.hasLearned) practice.wantsLesson = true;
+        if (practice.area instanceof TrialGround ground) {
+            if (spot.trial() != null) ground.choose(practice.player, spot.trial());
+            else if (ground.trial() == null || ground.playersInside().size() == 1) panel.openTrials(practice.player);
+        }
     }
 
     private File fileOf(UUID uuid) {
         return new File(folder, uuid + ".yml");
     }
 
-    private void enter(Player player, TrainingRoom room, BlockVector start) {
+    private void enter(Player player, TrainingRoom room, Spot spot) {
         String problem = whyNot(player);
-        if (problem == null && (rooms[room.number] != room || !room.isReady())) problem = "That room isn't there anymore.";
+        if (problem == null && (rooms[room.number] != room || !room.area(spot.scene()).isReady())) problem = "That room isn't there anymore.";
         if (problem == null && room.players.size() >= MOST_PLAYERS) problem = "That room is full.";
         if (problem != null) {
             player.sendMessage(Component.text(problem, NamedTextColor.RED));
@@ -303,20 +412,22 @@ public final class Training implements Listener, TabExecutor {
         Role runRole = gameManager.getRole(player);
         queue.remove(player.getUniqueId());
         room.invited.remove(player.getUniqueId());
-        Practice practice = new Practice(player, room, saved);
+        Practice practice = new Practice(player, room, saved, room.area(spot.scene()));
         practices.put(player.getUniqueId(), practice);
         room.players.add(player.getUniqueId());
 
         setRole(practice, runRole == null ? FIRST_ROLE : runRole.name());
-        if (!player.teleport(room.standOn(start, start.equals(Yard.START) ? 180 : 0))) {
+        if (!player.teleport(practice.area.standOn(spot.place(), spot.yaw()))) {
             end(practice, false, false);
             player.sendMessage(Component.text("That didn't work. You have all your things back.", NamedTextColor.RED));
             return;
         }
-        updateSky(player, room);
+        updateSky(practice);
         player.sendMessage(Component.text("Welcome to the training ground! ", NamedTextColor.GOLD, TextDecoration.BOLD)
-            .append(Component.text("Nothing here counts, and you can't really die. Your own things are safe. Use the control panel in your hotbar for everything, and the barrier next to it to leave.", NamedTextColor.YELLOW).decoration(TextDecoration.BOLD, false)));
-        if (start.equals(Yard.START) && room.owner.equals(player.getUniqueId())) panel.openRoles(player);
+            .append(Component.text("Nothing here counts, and you can't really die. Your own things are safe. "
+                + (practice.area.hasPanel() ? "Use the control panel in your hotbar for everything, and the barrier next to it to leave." : "Use the barrier in your hotbar to leave."), NamedTextColor.YELLOW).decoration(TextDecoration.BOLD, false)));
+        arrived(practice, spot);
+        if (spot.equals(Yard.START) && room.owner.equals(player.getUniqueId())) panel.openRoles(player);
     }
 
     private static void removeThrown(Player player) {
@@ -359,20 +470,31 @@ public final class Training implements Listener, TabExecutor {
     /** Starts over with what this role has at the start of a run. Relics stay. */
     private void setRole(Practice practice, String name) {
         Player player = practice.player;
+        lessons.stop(practice);
         new AbilitiesResetEvent(player).callEvent();
         if (practice.role != null) practice.role.resetPlayer();
         GenericRole.removeAbilities(player);
         clear(player);
         practice.role = gameManager.getRoleFromName(player, name);
-        ControlPanel.giveItems(player);
+        ControlPanel.giveItems(player, practice.area.hasPanel());
         practice.role.prepareForTraining();
         relics.check(player);
         refresh(practice);
     }
 
+    /** In a practice trial, they'd lose what they've borrowed. Returns whether that's what they're in. */
+    boolean isBusy(Player player) {
+        if (!gameManager.isFighting(player)) return false;
+        player.sendMessage(Component.text("Not in the middle of a fight.", NamedTextColor.RED));
+        return true;
+    }
+
     void changeRole(Player player, String name) {
+        if (isBusy(player)) return;
         Practice practice = practiceOf(player);
         setRole(practice, name);
+        practice.hasLearned = false;
+        practice.wantsLesson = practice.area instanceof Yard;
         GenericRole.describe(practice.role, player);
         player.playSound(player.getLocation(), Sound.ENTITY_PLAYER_LEVELUP, 0.6f, 1.4f);
     }
@@ -437,60 +559,65 @@ public final class Training implements Listener, TabExecutor {
 
     private boolean clickStand(Player player, Entity entity) {
         Practice practice = practiceOf(player);
-        Relic relic = practice == null || player.getGameMode() != GameMode.SURVIVAL ? null : practice.room.relicOf(entity);
+        Relic relic = practice == null || player.getGameMode() != GameMode.SURVIVAL || !(practice.area instanceof Yard yard) ? null : yard.relicOf(entity);
         if (relic != null) toggleRelic(player, relic);
         return relic != null;
     }
 
     // ---------------------------------------------------------------- In the room
 
-    void moveTo(Player player, BlockVector place, float yaw) {
-        player.closeInventory();
-        player.setFallDistance(0);
-        player.teleport(practiceOf(player).room.standOn(place, yaw));
-    }
-
     void updateSky(TrainingRoom room) {
-        room.playersInside().forEach(player -> updateSky(player, room));
+        room.practices().forEach(Training::updateSky);
     }
 
-    private static void updateSky(Player player, TrainingRoom room) {
-        player.setPlayerTime(room.night ? MIDNIGHT : NOON, false);
-        player.setPlayerWeather(room.rain ? WeatherType.DOWNFALL : WeatherType.CLEAR);
+    private static void updateSky(Practice practice) {
+        practice.player.setPlayerTime(isNight(practice) ? MIDNIGHT : NOON, false);
+        practice.player.setPlayerWeather(practice.room.rain ? WeatherType.DOWNFALL : WeatherType.CLEAR);
     }
 
     void startOver(Player player) {
-        TrainingRoom room = practiceOf(player).room;
-        if (!room.owner.equals(player.getUniqueId())) {
+        Practice practice = practiceOf(player);
+        if (!practice.room.owner.equals(player.getUniqueId())) {
             player.sendMessage(Component.text("Only whoever's room this is can do that.", NamedTextColor.RED));
             return;
         }
-        if (!room.isReady()) return;
-        for (Player inside : room.playersInside()) {
-            inside.closeInventory();
-            inside.setFallDistance(0);
-            inside.teleport(room.standOn(Yard.START, 180));
-            inside.sendActionBar(Component.text("Everything is being put back...", NamedTextColor.YELLOW));
+        if (!practice.area.isReady()) return;
+        if (practice.area instanceof Yard) practice.room.clearHidden();
+        buildAgain(practice.area);
+    }
+
+    /** Everyone who's there waits at the start of it. */
+    void buildAgain(Area area) {
+        List<Practice> inside = area.practicesInside();
+        for (Practice practice : inside) {
+            lessons.stop(practice);
+            area.onLeave(practice);
+            practice.player.closeInventory();
+            practice.player.setFallDistance(0);
+            practice.player.teleport(area.startLocation());
+            practice.player.sendActionBar(Component.text("Everything is being put back...", NamedTextColor.YELLOW));
         }
-        room.build(() -> {
-            room.playersInside().forEach(inside -> inside.sendActionBar(Component.text("The room is like new", NamedTextColor.GREEN)));
-            letIn(room);
-        });
+        area.build();
+        area.whenReady(() -> area.practicesInside().forEach(practice -> {
+            practice.player.sendActionBar(Component.text("The room is like new", NamedTextColor.GREEN));
+            area.onArrive(practice);
+        }));
     }
 
     private void keepInside() {
         for (Practice practice : List.copyOf(practices.values())) {
             Player player = practice.player;
-            if (!player.getWorld().equals(world) || practice.room.contains(player.getLocation())) continue;
+            // Practice trials have their own rules about that
+            if (!player.getWorld().equals(world) || gameManager.isFighting(player) || practice.area.contains(player.getLocation())) continue;
             player.setFallDistance(0);
-            player.teleport(practice.room.standOn(Yard.START, 180));
+            player.teleport(practice.area.startLocation());
         }
     }
 
     private void everySecond() {
         for (Practice practice : List.copyOf(practices.values())) {
             if (!practice.player.getWorld().equals(world)) end(practice, false, false);
-            else ControlPanel.giveItems(practice.player);
+            else ControlPanel.giveItems(practice.player, practice.area.hasPanel());
         }
         for (Player player : world.getPlayers()) {
             // Operators may look around in creative
@@ -498,8 +625,9 @@ public final class Training implements Listener, TabExecutor {
         }
         for (int i = 0; i < MOST_ROOMS; i++) {
             TrainingRoom room = rooms[i];
-            if (room == null || !room.isReady()) continue;
-            if (!room.players.isEmpty()) room.everySecond();
+            if (room == null) continue;
+            room.everySecond();
+            if (!room.players.isEmpty() || room.isExpected()) room.emptySince = Bukkit.getCurrentTick();
             else if (Bukkit.getCurrentTick() - room.emptySince > TICKS_UNTIL_REMOVED) {
                 room.remove();
                 rooms[i] = null;
@@ -539,7 +667,7 @@ public final class Training implements Listener, TabExecutor {
             player.sendMessage(Component.text(name + " hasn't invited you, or isn't there anymore.", NamedTextColor.RED));
             return;
         }
-        enterSoon(player, practice.room, Yard.START);
+        letIn(player, practice.room, practice.area.start());
     }
 
     // ---------------------------------------------------------------- Going back
@@ -554,6 +682,13 @@ public final class Training implements Listener, TabExecutor {
     public void leave(Player player) {
         Practice practice = practiceOf(player);
         if (practice != null) end(practice, true, false);
+    }
+
+    /** The same, but someone who came from the lobby ends up where they can find out more. */
+    void leaveToCoach(Player player) {
+        leave(player);
+        Location place = coach.get();
+        if (place != null && player.getWorld().equals(place.getWorld())) player.teleport(place);
     }
 
     /** The same, but for when they're moved somewhere else right after this. */
@@ -573,6 +708,8 @@ public final class Training implements Listener, TabExecutor {
      */
     private void end(Practice practice, boolean move, boolean keepFile) {
         Player player = practice.player;
+        lessons.stop(practice);
+        practice.area.onLeave(practice); // They may be in a practice trial, with things they've borrowed
         new AbilitiesResetEvent(player).callEvent(); // While they still have their practice role
         player.closeInventory();
         practice.role.resetPlayer();
@@ -644,8 +781,8 @@ public final class Training implements Listener, TabExecutor {
 
     // ---------------------------------------------------------------- Rules
 
-    /** Nobody dies. They're back at the start, like new. */
-    @EventHandler(priority = EventPriority.LOWEST)
+    /** Nobody dies. They're back at the start, like new. A practice trial takes care of it first. */
+    @EventHandler(priority = EventPriority.LOWEST, ignoreCancelled = true)
     public void onDeath(PlayerDeathEvent event) {
         Player player = event.getPlayer();
         Practice practice = practiceOf(player);
@@ -656,7 +793,7 @@ public final class Training implements Listener, TabExecutor {
             if (practiceOf(player) != practice) return;
             player.setVelocity(new Vector());
             player.setFallDistance(0);
-            player.teleport(practice.room.standOn(Yard.START, 180));
+            player.teleport(practice.area.startLocation());
             player.getActivePotionEffects().forEach(effect -> player.removePotionEffect(effect.getType()));
             practice.role.addEffects();
             refresh(practice);
@@ -710,9 +847,21 @@ public final class Training implements Listener, TabExecutor {
         if (isIn(event.getPlayer())) event.setCancelled(true);
     }
 
+    private TrainingRoom roomAt(int x) {
+        int number = Math.floorDiv(x + TrainingRoom.APART / 2, TrainingRoom.APART);
+        return number < 0 || number >= MOST_ROOMS ? null : rooms[number];
+    }
+
+    /** The part of a room that this is in, or null. */
+    private Area areaAt(Location location) {
+        TrainingRoom room = location.getWorld().equals(world) ? roomAt(location.getBlockX()) : null;
+        return room == null ? null : room.areas().stream().filter(area -> area.isReady() && area.contains(location)).findFirst().orElse(null);
+    }
+
     private boolean isFixed(Block block) {
-        return block.getWorld().equals(world) && Arrays.stream(rooms).filter(Objects::nonNull)
-            .filter(room -> room.number == Math.floorDiv(block.getX() + 256, 512)).allMatch(room -> room.isFixed(block));
+        if (!block.getWorld().equals(world)) return false;
+        TrainingRoom room = roomAt(block.getX());
+        return room == null || room.isFixed(block);
     }
 
     @EventHandler(priority = EventPriority.LOWEST, ignoreCancelled = true)
@@ -744,7 +893,12 @@ public final class Training implements Listener, TabExecutor {
     public void onClickDoor(PlayerInteractEvent event) {
         Block block = event.getClickedBlock();
         Practice practice = practiceOf(event.getPlayer());
-        if (practice == null || block == null || !event.getAction().isRightClick() || block.getType() != Material.IRON_DOOR || !practice.room.isFixed(block)) return;
+        if (practice == null || block == null || !event.getAction().isRightClick() || event.getPlayer().getGameMode() != GameMode.SURVIVAL) return;
+        boolean isExit = block.getType() == Material.IRON_DOOR && practice.room.isFixed(block);
+        if (!isExit) {
+            if (event.getHand() == EquipmentSlot.HAND && practice.area.isReady() && practice.area.onClick(practice, block)) event.setCancelled(true);
+            return;
+        }
         event.setUseInteractedBlock(Event.Result.DENY);
         event.setUseItemInHand(Event.Result.DENY);
         leaveSoon(event.getPlayer());
@@ -754,12 +908,48 @@ public final class Training implements Listener, TabExecutor {
     @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
     public void onHitDummy(EntityDamageEvent event) {
         if (!(event.getEntity() instanceof Enemy) || !event.getEntity().getWorld().equals(world)) return;
-        for (TrainingRoom room : rooms) {
-            if (room != null && room.isDummy(event.getEntity())) room.showDamage(event.getFinalDamage());
-        }
+        if (areaAt(event.getEntity().getLocation()) instanceof Yard yard && yard.isDummy(event.getEntity())) yard.showDamage(event.getFinalDamage());
+    }
+
+    /** They only lose health when it's part of the practice. */
+    @EventHandler(priority = EventPriority.LOWEST, ignoreCancelled = true)
+    public void onHurtStandIn(EntityDamageEvent event) {
+        if (event.getEntity() instanceof Mannequin && event.getEntity().getWorld().equals(world)) event.setCancelled(true);
+    }
+
+    @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
+    public void onWeaken(EntityPotionEffectEvent event) {
+        if (event.getAction() != EntityPotionEffectEvent.Action.ADDED || !event.getModifiedType().equals(PotionEffectType.WEAKNESS)) return;
+        if (!(event.getEntity() instanceof Zombie zombie) || !zombie.getWorld().equals(world)) return;
+        Area area = areaAt(zombie.getLocation());
+        // It can't be removed in the middle of this
+        if (area != null) Bukkit.getScheduler().runTask(plugin, () -> {
+            if (area.isReady() && zombie.isValid()) area.onWeakened(zombie);
+        });
+    }
+
+    /** Nobody wants to spend their practice waiting. */
+    @EventHandler(priority = EventPriority.MONITOR)
+    public void onStartBrewing(BrewingStartEvent event) {
+        if (event.getBlock().getWorld().equals(world)) event.setBrewingTime(BREWING_TICKS);
+    }
+
+    @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
+    public void onCast(PlayerFishEvent event) {
+        if (event.getState() == PlayerFishEvent.State.FISHING && isIn(event.getPlayer())) event.getHook().setWaitTime(FISHING_TICKS, 2 * FISHING_TICKS);
     }
 
     // ---------------------------------------------------------------- Commands
+
+    private static String keyOf(Trial trial) {
+        return trial.name().toLowerCase(Locale.ROOT).replace("_", "");
+    }
+
+    /** With or without "the", or null if there's no such trial. */
+    private static Trial findTrial(String name) {
+        String wanted = name.toLowerCase(Locale.ROOT).replace("_", "");
+        return Arrays.stream(Trial.values()).filter(trial -> keyOf(trial).equals(wanted) || ("the" + keyOf(trial)).equals(wanted)).findFirst().orElse(null);
+    }
 
     @Override
     public boolean onCommand(CommandSender sender, Command command, String label, String[] args) {
@@ -770,8 +960,9 @@ public final class Training implements Listener, TabExecutor {
         String action = args.length == 0 ? "" : args[0].toLowerCase(Locale.ROOT);
         switch (action) {
             case "" -> {
-                if (isIn(player)) panel.open(player);
-                else go(player, Yard.START);
+                if (!isIn(player)) go(player, Yard.START);
+                else if (practiceOf(player).area.hasPanel()) panel.open(player);
+                else player.sendMessage("Use /training leave to go back, or /training yard to try a role.");
             }
             case "leave" -> {
                 boolean wasComing = queue.remove(player.getUniqueId()) != null;
@@ -780,9 +971,12 @@ public final class Training implements Listener, TabExecutor {
                 else if (isIn(player)) leaveSoon(player);
                 else player.sendMessage("You're not in a training room.");
             }
-            case "relics" -> {
-                if (isIn(player)) moveTo(player, Yard.HALL_START, 0);
-                else go(player, Yard.HALL_START);
+            case "relics" -> go(player, Yard.HALL_START);
+            case "yard", "graveyard", "street", "first", "trials" -> go(player, Scene.find(action).start());
+            case "trial" -> {
+                Trial trial = findTrial(String.join("", Arrays.copyOfRange(args, 1, args.length)));
+                if (trial == null) player.sendMessage("Which trial? " + PracticeTrial.allowedFor(player).stream().map(Training::keyOf).collect(Collectors.joining(", ")));
+                else go(player, TrialGround.START.with(trial));
             }
             case "invite", "join" -> {
                 if (args.length != 2) return false;
@@ -805,8 +999,11 @@ public final class Training implements Listener, TabExecutor {
     @Override
     public List<String> onTabComplete(CommandSender sender, Command command, String label, String[] args) {
         if (args.length == 1) {
-            return Stream.concat(Stream.of("leave", "relics", "invite", "join"), GameManager.ROLE_NAMES.stream())
+            return Stream.concat(Stream.of("leave", "first", "yard", "relics", "graveyard", "street", "trials", "trial", "invite", "join"), GameManager.ROLE_NAMES.stream())
                 .filter(option -> option.toLowerCase(Locale.ROOT).startsWith(args[0].toLowerCase(Locale.ROOT))).toList();
+        }
+        if (args.length == 2 && args[0].equalsIgnoreCase("trial") && sender instanceof Player player) {
+            return PracticeTrial.allowedFor(player).stream().map(Training::keyOf).filter(option -> option.startsWith(args[1].toLowerCase(Locale.ROOT))).toList();
         }
         return args.length == 2 && Set.of("invite", "join").contains(args[0].toLowerCase(Locale.ROOT)) ? null : List.of(); // null means the names of players
     }

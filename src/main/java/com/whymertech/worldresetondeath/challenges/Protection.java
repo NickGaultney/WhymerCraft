@@ -62,7 +62,7 @@ public class Protection implements Listener {
 
     /** Whether the middle of one is this close, not counting height. */
     public boolean isNear(Location spot, double distance) {
-        return grounds.stream().map(Ground::center)
+        return grounds.stream().map(Ground::center).filter(center -> center.getWorld().equals(spot.getWorld()))
             .anyMatch(center -> Math.hypot(center.getX() - spot.getX(), center.getZ() - spot.getZ()) < distance);
     }
 

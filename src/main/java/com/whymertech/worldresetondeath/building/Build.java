@@ -26,6 +26,7 @@ import org.bukkit.util.BoundingBox;
 
 import com.whymertech.worldresetondeath.GameManager;
 import com.whymertech.worldresetondeath.Plugin;
+import com.whymertech.worldresetondeath.roles.SkillEvent;
 
 /** Something the wand is building right now, a few blocks at a time. */
 class Build {
@@ -84,6 +85,7 @@ class Build {
                 if (later.isEmpty() || placedInThisRound == 0) {
                     skipped += later.size();
                     finish(Component.text("Built " + placed.size() + (placed.size() == 1 ? " block." : " blocks.") + (skipped == 0 ? "" : " " + skipped + " didn't fit."), NamedTextColor.GREEN));
+                    if (!placed.isEmpty()) SkillEvent.call(player, paid == null ? SkillEvent.Skill.BUILD_SHAPE : SkillEvent.Skill.BUILD_BLUEPRINT);
                     return false;
                 }
                 todo = later;

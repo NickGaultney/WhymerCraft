@@ -126,6 +126,7 @@ public class DrownedRole extends GenericRole implements Listener {
         if (!isWet(player)) {
             wetSeconds = 0;
         } else if (++wetSeconds % SECONDS_PER_HEAL == 0) {
+            if (missingHealth(player) > 0) SkillEvent.call(player, SkillEvent.Skill.HEAL_IN_WATER);
             heal(player, 1);
         }
     }

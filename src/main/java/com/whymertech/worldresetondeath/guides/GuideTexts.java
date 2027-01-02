@@ -14,6 +14,7 @@ import com.whymertech.worldresetondeath.GameManager;
 import com.whymertech.worldresetondeath.Handicap;
 import com.whymertech.worldresetondeath.Stages;
 import com.whymertech.worldresetondeath.listeners.DeathListener;
+import com.whymertech.worldresetondeath.trials.PracticeTrial;
 import com.whymertech.worldresetondeath.trials.Relic;
 import com.whymertech.worldresetondeath.trials.Trial;
 import com.whymertech.worldresetondeath.trials.Trials;
@@ -61,6 +62,7 @@ final class GuideTexts {
         return switch (guide) {
             case GUIDE -> List.of(
                 topic("What is this?", () -> "We go into a world together to find a special item, the objective, and put it in an ender chest. If too many of us die, we lose our items and start again in the same world."),
+                command("Show me how it works", "training first"),
                 live("What do we need now?", this::objective),
                 topic("What do I do first?", () -> "Pick a role with the eye of ender in your hotbar. Then type /join to go into the world. Stay close to the others for the first night."),
                 topic("What if I die?", this::death),
@@ -71,6 +73,7 @@ final class GuideTexts {
                 topic("How do I get more roles?", () -> gameManager.areUnlocksEnabled()
                     ? "Each locked role has something to do for it during runs. After that, use /challenge in a run to fight for it. Win, and it's yours for good."
                     : "You don't have to. Everyone can pick any role right now."),
+                topic("Which ones go well together?", () -> "A Miner finds what a Blacksmith needs. A Farmer grows what a Glutton eats. A Blood Medic looks after a Barbarian, who is strongest when they're hurt. Potions from a Mad Scientist help anyone. But a Scout and The Hat are too much of the same: both are mostly good at getting around."),
                 command("Can I try one first?", "training"),
                 command("Show me the roles", "role"),
                 command("What do I have to do for each?", "unlocks"));
@@ -79,17 +82,14 @@ final class GuideTexts {
                 topic("How do I bring someone back?", this::revival),
                 topic("How much time is there?", () -> "After " + DeathListener.SECONDS_UNTIL_HUNTED / 60 + " minutes, every monster near the zombie attacks it. Until then it's safe from most things, even from daylight. Just don't hit it yourself!"),
                 topic("Is there a price?", () -> "Yes. Each time someone dies and leaves a zombie, monsters get " + percent(GameManager.MULTIPLIER_PER_DEATH) + " more health and damage for the rest of the run. Losing a trial counts as one death too."),
-                live("Who's dead right now?", this::dead));
+                live("Who's dead right now?", this::dead),
+                command("Can I practice that?", "training graveyard"));
             case CHALLENGER -> List.of(
                 topic("What are trials?", () -> "Places with a fight or a challenge, up to " + Trials.FARTHEST + " blocks from spawn. Win one and everyone gets its relic, a special item for every run in that world. Nobody really dies in there. But losing one counts as a death, so bring armor and weapons!"),
                 topic("How do we start one?", () -> "Click the lectern at spawn, or use /trials, to vote. Then follow the compass to the one we've chosen. Win or lose, we can choose another one the next morning."),
                 live("Which ones can we choose now?", this::choices),
-                topic("What about the dragon?", () -> gameManager.hasHardBosses()
-                    ? "Each crystal gives it a power, and breaking one makes the rest stronger. So choose the order well! At half its health it comes for your home base. Go back and defend it! At a quarter it flees to The End, and the island falls apart."
-                    : "It's the one you know: break the crystals, and then hit it."),
-                topic("And the Wither?", () -> gameManager.hasHardBosses()
-                    ? "It takes everyone to its arena and splits into three: a thief of potion effects, one that raises skeletons from graves, and one that shoots fast. When one dies, its ghost takes over someone's body. Splash Weakness on them, or beat them, to set them free."
-                    : "It's the one you know: soul sand, three skulls, and run."),
+                topic("Can I practice?", () -> names(PracticeTrial.forEveryone()) + ", with nothing to lose. The others have to be faced for real!"),
+                command("Practice a trial", "training trials"),
                 topic("What are role fights?", () -> gameManager.areUnlocksEnabled()
                     ? "Once you've done what a role asks for, /challenge makes an arena appear near you. Win there and you've unlocked the role. Lose, and you can try again."
                     : "Fights to unlock roles. We don't need them right now, because every role is open to everyone."));
@@ -103,6 +103,7 @@ final class GuideTexts {
             case WATCHMAN -> List.of(
                 topic("Does it get harder?", this::scaling),
                 topic("What's an ambush?", this::ambush),
+                command("Show me an ambush", "training street"),
                 topic("How do I stay safe?", () -> "Put torches around you. Hold one in your hand to see where monsters can come from: red spots are always dark, and yellow ones only at night. Use /light to change that."),
                 topic("What are augments?", () -> gameManager.getAugmentsPerDay() == 0
                     ? "A twist that changes the rules for a day. They're turned off right now."
@@ -111,6 +112,17 @@ final class GuideTexts {
                     ? "Every objective we clear gives everyone 2 extra hearts, and a curse that lasts for the rest of the run. We vote on which one, with /curse."
                     : "They come after an objective in runs with more than one. Runs have only one right now, so there aren't any."),
                 live("What's going on today?", this::today));
+            case SLAYER -> List.of(
+                topic("What about the dragon?", () -> gameManager.hasHardBosses()
+                    ? "Each crystal gives it a power, and breaking one makes the rest stronger. So choose the order well! At half its health it comes for your home base. Go back and defend it! At a quarter it flees to The End, and the island falls apart."
+                    : "It's the one you know: break the crystals, and then hit it."),
+                topic("And the Wither?", () -> gameManager.hasHardBosses()
+                    ? "It takes everyone to its arena and splits into three: a thief of potion effects, one that raises skeletons from graves, and one that shoots fast. When one dies, its ghost takes over someone's body. Splash Weakness on them, or beat them, to set them free."
+                    : "It's the one you know: soul sand, three skulls, and run."),
+                topic("How do I get ready?", () -> gameManager.hasHardBosses()
+                    ? "Enchanted diamond armor, a good bow, and plenty of food for everyone. Bring blocks for the dragon, and splash Weakness for the Wither. And let everyone come along: both are made for a team."
+                    : "Good armor, a bow and plenty of food for everyone."),
+                topic("When do we have to fight them?", () -> "When what we need comes from one of them, or when you feel like it. Ask The Guide what we need now."));
         };
     }
 
@@ -158,6 +170,13 @@ final class GuideTexts {
         Component text = Component.text("These, each with its prize:");
         for (Trial trial : choices) text = text.appendNewline().append(Component.text("- " + trial.title() + ": ")).append(name(trial.prize()));
         return text;
+    }
+
+    /** Such as "A, B or C". */
+    private static String names(List<Trial> trials) {
+        String all = trials.stream().map(Trial::title).collect(Collectors.joining(", "));
+        int last = all.lastIndexOf(", ");
+        return last < 0 ? all : all.substring(0, last) + " or " + all.substring(last + 2);
     }
 
     private static Component name(Relic relic) {

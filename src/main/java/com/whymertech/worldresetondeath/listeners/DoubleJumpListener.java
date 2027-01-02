@@ -8,6 +8,7 @@ import org.bukkit.scheduler.BukkitRunnable;
 import com.whymertech.worldresetondeath.GameManager;
 import com.whymertech.worldresetondeath.roles.Role;
 import com.whymertech.worldresetondeath.Plugin;
+import com.whymertech.worldresetondeath.roles.SkillEvent;
 
 import org.bukkit.event.player.PlayerMoveEvent;
 import org.bukkit.GameMode;
@@ -81,6 +82,7 @@ public class DoubleJumpListener implements Listener {
 
             // Play a sound or particle effect (optional)
             player.getWorld().playSound(player.getLocation(), "minecraft:entity.player.attack.strong", 1.0f, 1.0f);
+            SkillEvent.call(player, SkillEvent.Skill.DOUBLE_JUMP);
         } 
     }
 }

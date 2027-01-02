@@ -61,6 +61,11 @@ abstract class TrialGame extends Fight {
 
         /** Called when something about the place has changed that has to be undone later. */
         void onPlaceChange(TrialGame game);
+
+        /** Whether it's only for practice. Then it's always equally hard, and there's nothing to win or lose. */
+        default boolean isPractice() {
+            return false;
+        }
     }
 
     private static final int SECONDS_TO_LEAVE = 20;
@@ -134,7 +139,8 @@ abstract class TrialGame extends Fight {
 
     /** What winners hear about getting away from there. */
     protected String ending() {
-        return "This place disappears in " + SECONDS_TO_LEAVE + " seconds, and then you're back outside.";
+        return outcome.isPractice() ? "You can try again in " + SECONDS_TO_LEAVE + " seconds."
+            : "This place disappears in " + SECONDS_TO_LEAVE + " seconds, and then you're back outside.";
     }
 
     /** Called when someone in the trial clicks a block. Returns whether that did something. */
@@ -152,6 +158,10 @@ abstract class TrialGame extends Fight {
     }
 
     void onGuestDeath(Entity guest) {}
+
+    boolean hasMonster(Entity entity) {
+        return entity instanceof Mob mob && monsters.contains(mob);
+    }
 
     boolean isGuest(Entity entity) {
         return guests.contains(entity);
@@ -220,8 +230,18 @@ abstract class TrialGame extends Fight {
     }
 
     @Override
+    protected boolean isWorldThere() {
+        return outcome.isPractice() || super.isWorldThere();
+    }
+
+    @Override
     public boolean isFighting() {
         return phase == Phase.RUNNING;
+    }
+
+    /** For someone who is moved somewhere else right after this. */
+    void takeOut(Player player) {
+        removeFighter(player.getUniqueId());
     }
 
     /** Whether it can still be won. */
@@ -234,7 +254,7 @@ abstract class TrialGame extends Fight {
     /** Called when someone clicks the altar. */
     void tryToStart(Player player) {
         if (phase != Phase.WAITING) return;
-        List<Player> inside = world().getPlayers().stream().filter(gameManager::isPlaying)
+        List<Player> inside = world().getPlayers().stream().filter(gameManager::canUseAbilities)
             .filter(other -> !gameManager.isFighting(other) && place.isInRoom(other.getLocation())).toList();
         if (!inside.contains(player)) return; // They're in another fight
         for (Player other : inside) {
@@ -245,11 +265,11 @@ abstract class TrialGame extends Fight {
         }
 
         phase = Phase.RUNNING;
-        difficulty = gameManager.getTrialDifficulty(); // Stays the same until it's over
+        difficulty = outcome.isPractice() ? TrialDifficulty.NORMAL : gameManager.getTrialDifficulty(); // Stays the same until it's over
         secondsFought = 0;
         addFighters(inside);
         for (Player fighter : inside) {
-            fighter.showTitle(Title.title(Component.text(trial.title(), NamedTextColor.GOLD), Component.text("The prize: " + trial.prize().title(), NamedTextColor.YELLOW)));
+            fighter.showTitle(Title.title(Component.text(trial.title(), NamedTextColor.GOLD), Component.text(outcome.isPractice() ? "Practice" : "The prize: " + trial.prize().title(), NamedTextColor.YELLOW)));
             fighter.playSound(fighter.getLocation(), Sound.ITEM_GOAT_HORN_SOUND_0, 1, 1);
         }
         for (Enemy enemy : world().getEntitiesByClass(Enemy.class)) {
@@ -257,7 +277,8 @@ abstract class TrialGame extends Fight {
         }
         if (closesDoor()) place.close();
         tellFighters(Component.text(trial.goal(), NamedTextColor.YELLOW));
-        tellFighters(Component.text("Nobody really dies in here. But if you lose, it counts as a death, and monsters get stronger.", NamedTextColor.GRAY));
+        tellFighters(Component.text(outcome.isPractice() ? "This is only practice. Losing costs nothing."
+            : "Nobody really dies in here. But if you lose, it counts as a death, and monsters get stronger.", NamedTextColor.GRAY));
         onStart(inside);
     }
 
@@ -334,8 +355,8 @@ abstract class TrialGame extends Fight {
         switch (phase) {
             case WAITING -> {
                 for (Player player : world().getPlayers()) {
-                    if (gameManager.isPlaying(player) && place.isInRoom(player.getLocation())) {
-                        player.sendActionBar(Component.text("Right-click the lodestone when everyone is here. You only get one try", NamedTextColor.GOLD));
+                    if (gameManager.canUseAbilities(player) && place.isInRoom(player.getLocation())) {
+                        player.sendActionBar(Component.text("Right-click the lodestone when everyone is here." + (outcome.isPractice() ? "" : " You only get one try"), NamedTextColor.GOLD));
                     }
                 }
             }
@@ -385,7 +406,7 @@ abstract class TrialGame extends Fight {
     /** As much as other monsters. */
     @Override
     protected double strength() {
-        return gameManager.activeMobMultiplier();
+        return outcome.isPractice() ? 1 : gameManager.activeMobMultiplier();
     }
 
     @Override

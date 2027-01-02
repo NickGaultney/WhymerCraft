@@ -107,6 +107,7 @@ public class TrailBlazerRole extends GenericRole implements Listener {
         } finally {
             blazing = false;
         }
+        if (dugMore) SkillEvent.call(player, SkillEvent.Skill.DIG_BIG);
         if (dugMore && player.getGameMode() == GameMode.SURVIVAL) player.setExhaustion(player.getExhaustion() + EXHAUSTION);
     }
 

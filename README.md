@@ -129,7 +129,7 @@ Everything it broke at home is put back when the run ends. The island comes back
 
 ## Guides in the lobby
 
-Six characters in the lobby explain the game to new players. Right-click one to ask questions. The answers go by the current settings and run, for example what the objective is or who's dead.
+Seven characters in the lobby explain the game to new players. Right-click one to ask questions. Some of them also take players to the matching part of the training ground. The answers go by the current settings and run, for example what the objective is or who's dead.
 
 **They aren't there until an operator places them.** Stand in the lobby where one should be, look the way it should look, and use the command:
 
@@ -138,9 +138,10 @@ Six characters in the lobby explain the game to new players. Right-click one to 
 | `/guide place guide` | The Guide, for new players: what the game is and how to win. Anyone who has never played sees a trail to them |
 | `/guide place coach` | The Coach: roles |
 | `/guide place undertaker` | The Undertaker: dying and reviving |
-| `/guide place challenger` | The Challenger: trials, bosses and fights for roles |
+| `/guide place challenger` | The Challenger: trials and fights for roles |
 | `/guide place collector` | The Collector: relics |
 | `/guide place watchman` | The Watchman: nights, ambushes, augments and curses |
+| `/guide place slayer` | The Slayer: the Ender Dragon and the Wither |
 | `/guide remove <name>` | Takes one away |
 | `/guide list` | Shows where each one stands |
 
@@ -148,10 +149,14 @@ Placing one again moves it.
 
 ## Training ground
 
-With `/training`, players can try every role and relic in a room of their own. That includes roles they haven't unlocked and relics nobody has won. Nothing that happens there counts, and nobody really dies.
+With `/training`, players can try every role and relic, and a few trials, in a room of their own. That includes roles they haven't unlocked and relics nobody has won. Nothing that happens there counts, and nobody really dies.
 
 - **Who can go:** everyone who's in the lobby, and dead players while they wait. They're pulled out as soon as they're revived. Someone who's alive in the run can't, unless they're an operator.
 - **Their own things are safe.** They're saved in a file when a player goes in, and given back when they leave, log off, or the run ends. That also works after a crash. What they had in a run that has ended is gone, as always.
+- **Each role has 3 small tasks** that show what's special about it. They start when a player picks a role in the yard, and the control panel can skip them or bring them back. At the end, players see what the role is there for and what to do first. That's also on a page of the role's book.
+- **Other places**, all from the control panel: a graveyard to practice reviving, a dark street to see ambushes, a whole run in 5 minutes for new players, and trials.
+- **Practice trials** cost nothing to lose and have no prize. Everyone can practice The Headhunters, The Climb and The Heist. Operators can test all the others too, except the Treasure Hunt, which needs a whole world. Friends they've invited can join in.
+- **Nobody has to wait for teammates.** In the yard, a teammate who isn't a player can be healed by a Blood Medic or a Glutton.
 - **The control panel** in the hotbar changes the role, calls monsters, and sets how strong they are, the time of day and the rain. It also has supplies and a button for everything that has to recharge.
 - **Relics** are in the hall behind the yard. Click on a stand to take one or put it back.
 - **Friends** can be invited, up to 4 players in a room. There are 6 rooms. When they're all taken, players wait in line.
@@ -159,7 +164,13 @@ With `/training`, players can try every role and relic in a room of their own. T
 | Command | What it does |
 |---|---|
 | `/training` | Goes there, or opens the control panel |
+| `/training first` | Starts the short run for new players |
+| `/training yard` | Goes to the yard, where roles are tried |
 | `/training relics` | Goes to the relics |
+| `/training graveyard` | Goes to where reviving is practiced |
+| `/training street` | Goes to where ambushes are practiced |
+| `/training trials` | Shows the trials to practice |
+| `/training trial <name>` | Goes to one of them |
 | `/training <role>` | Changes the role in there |
 | `/training invite <player>` | Invites someone who can come right now |
 | `/training join <player>` | Goes to someone who sent an invitation |

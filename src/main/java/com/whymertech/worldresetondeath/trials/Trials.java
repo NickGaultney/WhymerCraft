@@ -7,6 +7,8 @@ import java.util.Collections;
 import java.util.List;
 import java.util.Random;
 import java.util.concurrent.ThreadLocalRandom;
+import java.util.function.Consumer;
+import java.util.function.Predicate;
 
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.event.ClickEvent;
@@ -99,6 +101,8 @@ public final class Trials implements Listener, TrialGame.Outcome {
     /** The run that everything below is for. */
     private int openGame = NO_GAME;
     private TrialGame current;
+    /** What goes on in training rooms. None of it has anything to do with the run. */
+    private final List<PracticeTrial> practices = new ArrayList<>();
     private boolean searching;
 
     public Trials(Plugin plugin, GameManager gameManager, Protection protection) {
@@ -127,16 +131,14 @@ public final class Trials implements Listener, TrialGame.Outcome {
         bloodBond.start(plugin);
         compass.start(plugin);
         gameManager.setOtherResources(backpack::count);
-        protection.alsoProtect(block -> current != null && current.isProp(block));
+        protection.alsoProtect(block -> find(game -> game.isProp(block)) != null);
         plugin.getCommand("trials").setExecutor(board);
         plugin.getCommand("trials").setTabCompleter(board);
         plugin.getCommand("relics").setExecutor(relics);
         plugin.getCommand("relics").setTabCompleter(relics);
         plugin.getCommand("pouch").setExecutor(relics);
         Bukkit.getScheduler().runTaskTimer(plugin, this::everySecond, 20, 20);
-        Bukkit.getScheduler().runTaskTimer(plugin, () -> {
-            if (current != null) current.onTick();
-        }, 1, 1);
+        Bukkit.getScheduler().runTaskTimer(plugin, () -> games().forEach(TrialGame::onTick), 1, 1);
         Bukkit.getScheduler().runTaskTimer(plugin, this::liftPlayers, PAD_CHECK_TICKS, PAD_CHECK_TICKS);
     }
 
@@ -160,6 +162,40 @@ public final class Trials implements Listener, TrialGame.Outcome {
 
     public WindBoots windBoots() {
         return windBoots;
+    }
+
+    /** The one in the run, and the ones in training rooms. */
+    private List<TrialGame> games() {
+        List<TrialGame> games = new ArrayList<>();
+        if (current != null) games.add(current);
+        practices.forEach(practice -> games.add(practice.game()));
+        return games;
+    }
+
+    /** Returns null if there's no such trial. */
+    private TrialGame find(Predicate<TrialGame> wanted) {
+        if (current != null && wanted.test(current)) return current;
+        for (PracticeTrial practice : practices) {
+            if (wanted.test(practice.game())) return practice.game();
+        }
+        return null;
+    }
+
+    private TrialGame gameOf(Player player) {
+        return find(game -> game.isFighting(player));
+    }
+
+    /** Puts a trial in a training room, for as long as someone needs it there. */
+    public PracticeTrial createPractice(Trial trial, Block spot, Consumer<Component> tell) {
+        PracticeTrial practice = new PracticeTrial(this, trial, spot, tell);
+        practices.add(practice);
+        protection.add(practice.place());
+        return practice;
+    }
+
+    void removePractice(PracticeTrial practice) {
+        practices.remove(practice);
+        protection.remove(practice.place());
     }
 
     private List<Player> playersIn(TrialPlace place) {
@@ -334,7 +370,7 @@ public final class Trials implements Listener, TrialGame.Outcome {
         }
     }
 
-    private static Course courseFor(Trial trial, long seed) {
+    static Course courseFor(Trial trial, long seed) {
         Random random = new Random(seed);
         return switch (trial) {
             case CLIMB -> Course.climb(random);
@@ -354,19 +390,19 @@ public final class Trials implements Listener, TrialGame.Outcome {
         };
     }
 
-    private TrialGame createGame(Trial trial, TrialPlace place) {
+    TrialGame createGame(Trial trial, TrialPlace place, TrialGame.Outcome outcome) {
         return switch (trial) {
-            case HEADHUNTERS -> new HeadhuntersGame(plugin, gameManager, trial, place, this);
-            case SHOOTING_GALLERY -> new GalleryGame(plugin, gameManager, trial, place, this);
-            case CHAINED -> new ChainedGame(plugin, gameManager, trial, place, this);
-            case HOLD_THE_BELL -> new BellGame(plugin, gameManager, trial, place, this);
-            case CLIMB -> new ClimbGame(plugin, gameManager, trial, (SkyPlace) place, this);
-            case PHASE_RUN -> new PhaseGame(plugin, gameManager, trial, (SkyPlace) place, this);
-            case STEPPING_STONES -> new PearlGame(plugin, gameManager, trial, (SkyPlace) place, this);
-            case RING_RACE -> new RingGame(plugin, gameManager, trial, (SkyPlace) place, this);
-            case HEIST -> new HeistGame(plugin, gameManager, trial, place, this);
-            case RUSH_HOUR -> new KitchenGame(plugin, gameManager, trial, place, this);
-            case TREASURE_HUNT -> new HuntGame(plugin, gameManager, trial, (CampPlace) place, this, protection);
+            case HEADHUNTERS -> new HeadhuntersGame(plugin, gameManager, trial, place, outcome);
+            case SHOOTING_GALLERY -> new GalleryGame(plugin, gameManager, trial, place, outcome);
+            case CHAINED -> new ChainedGame(plugin, gameManager, trial, place, outcome);
+            case HOLD_THE_BELL -> new BellGame(plugin, gameManager, trial, place, outcome);
+            case CLIMB -> new ClimbGame(plugin, gameManager, trial, (SkyPlace) place, outcome);
+            case PHASE_RUN -> new PhaseGame(plugin, gameManager, trial, (SkyPlace) place, outcome);
+            case STEPPING_STONES -> new PearlGame(plugin, gameManager, trial, (SkyPlace) place, outcome);
+            case RING_RACE -> new RingGame(plugin, gameManager, trial, (SkyPlace) place, outcome);
+            case HEIST -> new HeistGame(plugin, gameManager, trial, place, outcome);
+            case RUSH_HOUR -> new KitchenGame(plugin, gameManager, trial, place, outcome);
+            case TREASURE_HUNT -> new HuntGame(plugin, gameManager, trial, (CampPlace) place, outcome, protection);
         };
     }
 
@@ -418,7 +454,7 @@ public final class Trials implements Listener, TrialGame.Outcome {
 
     private void begin(Trial trial, TrialPlace place) {
         protection.add(place);
-        current = createGame(trial, place);
+        current = createGame(trial, place, this);
         compass.pointTo(trial, place.entrance());
     }
 
@@ -518,20 +554,26 @@ public final class Trials implements Listener, TrialGame.Outcome {
 
     /** Whether someone may use this relic where they are now. */
     boolean allows(Player player, Relic relic) {
-        return current == null || !current.place.isInRoom(player.getLocation()) || current.allows(relic);
+        TrialGame game = find(other -> other.place.isInRoom(player.getLocation()));
+        return game == null || game.allows(relic);
     }
 
     /** Takes whoever stands on the pad up to the trial. */
     private void liftPlayers() {
-        if (current == null || !(current.place instanceof SkyPlace sky) || !gameManager.isWorldReady()) return;
+        for (TrialGame game : games()) {
+            if (game.place instanceof SkyPlace sky && (game != current || gameManager.isWorldReady())) liftPlayers(game, sky);
+        }
+    }
+
+    private void liftPlayers(TrialGame game, SkyPlace sky) {
         World world = sky.pad().getWorld();
         if (world.isChunkLoaded(sky.pad().getX() >> 4, sky.pad().getZ() >> 4)) {
             world.spawnParticle(org.bukkit.Particle.END_ROD, sky.pad().getLocation().add(0.5, 4, 0.5), 6, 0.4, 3, 0.4, 0);
         }
         for (Player player : world.getPlayers()) {
-            if (!sky.isOnPad(player.getLocation()) || !gameManager.isPlaying(player) || gameManager.isFighting(player)) continue;
-            if (!current.isOpen()) continue;
-            if (current.isFighting()) {
+            if (!sky.isOnPad(player.getLocation()) || !gameManager.canUseAbilities(player) || gameManager.isFighting(player)) continue;
+            if (!game.isOpen()) continue;
+            if (game.isFighting()) {
                 player.sendActionBar(Component.text("It has already started without you", NamedTextColor.RED));
                 continue;
             }
@@ -545,53 +587,59 @@ public final class Trials implements Listener, TrialGame.Outcome {
 
     @EventHandler
     public void onClickAltar(PlayerInteractEvent event) {
-        if (current == null || event.getClickedBlock() == null || event.getAction() == Action.PHYSICAL) return;
-        if (event.getPlayer().getGameMode() == GameMode.SPECTATOR) return; // A Miner in the middle of x-ray
-        if (current.isFighting(event.getPlayer()) && event.getHand() == EquipmentSlot.HAND && current.onClick(event.getPlayer(), event.getClickedBlock())) {
+        Player player = event.getPlayer();
+        Block block = event.getClickedBlock();
+        if (block == null || event.getAction() == Action.PHYSICAL) return;
+        if (player.getGameMode() == GameMode.SPECTATOR) return; // A Miner in the middle of x-ray
+        TrialGame fight = gameOf(player);
+        if (fight != null && event.getHand() == EquipmentSlot.HAND && fight.onClick(player, block)) {
             event.setCancelled(true);
             return;
         }
         if (event.getAction() != Action.RIGHT_CLICK_BLOCK || event.getHand() != EquipmentSlot.HAND) return;
-        if (!current.place.isAltar(event.getClickedBlock()) || !gameManager.isPlaying(event.getPlayer())) return;
+        TrialGame game = find(other -> other.place.isAltar(block));
+        if (game == null || !gameManager.canUseAbilities(player)) return;
         event.setCancelled(true);
-        current.tryToStart(event.getPlayer());
+        game.tryToStart(player);
     }
 
     /** Not by opening what's only there for the trial. */
     @EventHandler(priority = EventPriority.LOW, ignoreCancelled = true)
     public void onOpen(InventoryOpenEvent event) {
-        if (current == null || !(event.getInventory().getLocation() instanceof Location location)) return;
-        boolean stations = location.getBlock().getType() != Material.ENDER_CHEST && current.place.contains(location) && current.place.isOwnBlock(location.getBlock());
-        if (stations) event.setCancelled(true);
+        if (!(event.getInventory().getLocation() instanceof Location location) || location.getBlock().getType() == Material.ENDER_CHEST) return;
+        if (find(game -> game.place.contains(location) && game.place.isOwnBlock(location.getBlock())) != null) event.setCancelled(true);
     }
 
     @EventHandler(ignoreCancelled = true)
     public void onClickGuest(PlayerInteractEntityEvent event) {
-        if (current == null || !current.isGuest(event.getRightClicked())) return;
+        TrialGame game = find(other -> other.isGuest(event.getRightClicked()));
+        if (game == null) return;
         event.setCancelled(true);
-        if (event.getHand() == EquipmentSlot.HAND && current.isFighting(event.getPlayer())) current.onClick(event.getPlayer(), event.getRightClicked());
+        if (event.getHand() == EquipmentSlot.HAND && game.isFighting(event.getPlayer())) game.onClick(event.getPlayer(), event.getRightClicked());
     }
 
     /** Treasure and so on is taken by clicking it. */
     @EventHandler(priority = EventPriority.LOW, ignoreCancelled = true)
     public void onBreak(BlockBreakEvent event) {
-        if (current != null && current.isProp(event.getBlock())) event.setCancelled(true);
+        if (find(game -> game.isProp(event.getBlock())) != null) event.setCancelled(true);
     }
 
     /** Food from the trial is for the customers. */
     @EventHandler(priority = EventPriority.LOW, ignoreCancelled = true)
     public void onEat(PlayerItemConsumeEvent event) {
-        if (current != null && current.isFighting(event.getPlayer()) && LentItems.isLent(event.getItem())) event.setCancelled(true);
+        if (LentItems.isLent(event.getItem()) && gameOf(event.getPlayer()) != null) event.setCancelled(true);
     }
 
     /** Runs first, so that nothing else notices that someone died. */
     @EventHandler(priority = EventPriority.LOWEST, ignoreCancelled = true)
     public void onDeath(PlayerDeathEvent event) {
-        if (current == null || !current.isFighting(event.getEntity())) return;
+        TrialGame game = gameOf(event.getEntity());
+        if (game == null) return;
         event.setCancelled(true);
-        event.setReviveHealth(current.defeat(event.getEntity()));
+        event.setReviveHealth(game.defeat(event.getEntity()));
     }
 
+    /** Whoever practices is already back where they were. */
     @EventHandler
     public void onQuit(PlayerQuitEvent event) {
         if (current == null) return;
@@ -602,26 +650,34 @@ public final class Trials implements Listener, TrialGame.Outcome {
 
     @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
     public void onMonsterDeath(EntityDeathEvent event) {
-        if (current == null || !Arenas.isArenaMob(event.getEntity())) return;
-        if (current.isGuest(event.getEntity())) {
+        LivingEntity entity = event.getEntity();
+        if (!Arenas.isArenaMob(entity)) return;
+        TrialGame host = find(game -> game.isGuest(entity));
+        if (host != null) {
             event.getDrops().clear();
-            current.onGuestDeath(event.getEntity());
-        } else current.onMonsterDeath(event.getEntity());
+            host.onGuestDeath(entity);
+        } else games().forEach(game -> game.onMonsterDeath(entity));
     }
 
     /** Only monsters that belong to it get to be in there, and ones a Trapper lets out of an egg. */
     @EventHandler(priority = EventPriority.LOWEST, ignoreCancelled = true)
     public void onSpawn(CreatureSpawnEvent event) {
         LivingEntity entity = event.getEntity();
-        if (current == null || !(entity instanceof Enemy) || Arenas.isArenaMob(entity) || entity.getPersistentDataContainer().has(TrapperRole.TRAPPED)) return;
-        if (!current.place.contains(event.getLocation())) return;
+        if (!(entity instanceof Enemy) || Arenas.isArenaMob(entity) || entity.getPersistentDataContainer().has(TrapperRole.TRAPPED)) return;
+        TrialGame game = find(other -> other.place.contains(event.getLocation()));
+        if (game == null) return;
         boolean partOfIt = event.getSpawnReason() == CreatureSpawnEvent.SpawnReason.SLIME_SPLIT || event.getSpawnReason() == CreatureSpawnEvent.SpawnReason.SPELL;
-        if (partOfIt && current.isFighting() && entity instanceof Mob monster) current.takeIn(monster);
+        if (partOfIt && game.isFighting() && entity instanceof Mob monster) game.takeIn(monster);
         else event.setCancelled(true);
     }
 
+    /** The trial in the sky that this is in, or null. */
+    private TrialGame skyGameAt(Entity entity) {
+        return find(game -> game.place instanceof SkyPlace sky && sky.isInRoom(entity.getLocation()));
+    }
+
     boolean isInSky(Entity entity) {
-        return current != null && current.place instanceof SkyPlace sky && sky.isInRoom(entity.getLocation());
+        return skyGameAt(entity) != null;
     }
 
     /** Falling has its own price there, and only for falling off. */
@@ -633,7 +689,9 @@ public final class Trials implements Listener, TrialGame.Outcome {
     /** These would get someone past everything. */
     @EventHandler(priority = EventPriority.LOW, ignoreCancelled = true)
     public void onGlide(EntityToggleGlideEvent event) {
-        if (event.isGliding() && isInSky(event.getEntity()) && !current.allowsGliding()) event.setCancelled(true);
+        if (!event.isGliding()) return;
+        TrialGame game = skyGameAt(event.getEntity());
+        if (game != null && !game.allowsGliding()) event.setCancelled(true);
     }
 
     @EventHandler(priority = EventPriority.LOW, ignoreCancelled = true)
@@ -647,15 +705,19 @@ public final class Trials implements Listener, TrialGame.Outcome {
     public void onThrow(ProjectileLaunchEvent event) {
         Projectile projectile = event.getEntity();
         if (!(projectile instanceof EnderPearl) && !(projectile instanceof WindCharge)) return;
-        if (!(projectile.getShooter() instanceof Player player) || !isInSky(player) || current.allowsThrowing(projectile)) return;
+        if (!(projectile.getShooter() instanceof Player player)) return;
+        TrialGame game = skyGameAt(player);
+        if (game == null || game.allowsThrowing(projectile)) return;
         event.setCancelled(true);
         player.sendActionBar(Component.text("That doesn't work here", NamedTextColor.RED));
     }
 
     @EventHandler(ignoreCancelled = true)
     public void onTarget(EntityTargetLivingEntityEvent event) {
-        if (current == null || event.getTarget() == null || !(event.getEntity() instanceof Mob monster) || !Arenas.isTrialMob(monster)) return;
-        if (!current.mayTarget(monster, event.getTarget())) event.setCancelled(true);
+        if (event.getTarget() == null || !(event.getEntity() instanceof Mob monster) || !Arenas.isTrialMob(monster)) return;
+        TrialGame game = find(other -> other.hasMonster(monster));
+        if (game == null) game = current;
+        if (game != null && !game.mayTarget(monster, event.getTarget())) event.setCancelled(true);
     }
 
     /** Shulkers would leave their post. */
@@ -666,10 +728,14 @@ public final class Trials implements Listener, TrialGame.Outcome {
 
     @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
     public void onHurt(EntityDamageEvent event) {
-        if (current == null || !(event.getEntity() instanceof LivingEntity mob) || !Arenas.isArenaMob(mob)) return;
+        if (!(event.getEntity() instanceof LivingEntity mob) || !Arenas.isArenaMob(mob)) return;
         // Rain hurts blazes, and nobody should win because of the weather
-        if (event.getCause() == EntityDamageEvent.DamageCause.DROWNING && !mob.isInWater()) event.setCancelled(true);
-        else if (current.isGuest(mob)) current.onGuestHurt(mob, event);
-        else current.onMonsterHurt(mob, event);
+        if (event.getCause() == EntityDamageEvent.DamageCause.DROWNING && !mob.isInWater()) {
+            if (!games().isEmpty()) event.setCancelled(true);
+            return;
+        }
+        TrialGame host = find(game -> game.isGuest(mob));
+        if (host != null) host.onGuestHurt(mob, event);
+        else games().forEach(game -> game.onMonsterHurt(mob, event));
     }
 }

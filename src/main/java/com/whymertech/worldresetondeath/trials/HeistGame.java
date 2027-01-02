@@ -196,7 +196,7 @@ final class HeistGame extends TrialGame {
     }
 
     private boolean isInRoomWith(LivingEntity target) {
-        return target instanceof Player player && isFighting(player) && gameManager.isPlaying(player) && place.isInRoom(player.getLocation());
+        return target instanceof Player player && isFighting(player) && gameManager.canUseAbilities(player) && place.isInRoom(player.getLocation());
     }
 
     private boolean isCatchable(Player player, Mob golem, double distance) {

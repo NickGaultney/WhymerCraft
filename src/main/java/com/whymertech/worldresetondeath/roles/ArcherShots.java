@@ -97,6 +97,7 @@ public class ArcherShots implements Listener {
         modes.put(player.getUniqueId(), all[(getMode(player).ordinal() + step) % all.length]);
         player.playSound(player.getLocation(), Sound.UI_BUTTON_CLICK, 0.5f, 1.5f);
         showMode(player);
+        SkillEvent.call(player, SkillEvent.Skill.SWITCH_SHOT);
     }
 
     @EventHandler(ignoreCancelled = true)

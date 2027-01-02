@@ -167,7 +167,7 @@ abstract class CourseGame extends TrialGame {
             if (isFighting(player)) {
                 follow(player);
                 if (!isFighting()) return;
-            } else if (gameManager.isPlaying(player) && sky.isInRoom(player.getLocation()) && player.getLocation().getY() < SkyPlace.HEIGHT - 3) {
+            } else if (gameManager.canUseAbilities(player) && sky.isInRoom(player.getLocation()) && player.getLocation().getY() < SkyPlace.HEIGHT - 3) {
                 leave(player);
             }
         }
@@ -375,7 +375,7 @@ abstract class CourseGame extends TrialGame {
     /** Only whoever is there. The others may be far below, and they'd jump after them. */
     @Override
     protected boolean isGoodTarget(LivingEntity target) {
-        return super.isGoodTarget(target) && gameManager.isPlaying((Player) target) && isNear(target, REACH, 12);
+        return super.isGoodTarget(target) && gameManager.canUseAbilities((Player) target) && isNear(target, REACH, 12);
     }
 
     @Override
@@ -411,7 +411,7 @@ abstract class CourseGame extends TrialGame {
             if (fightGoesOn) return;
             if (!super.isGoodTarget(guard.getTarget()) || isResting((Player) guard.getTarget())) {
                 // By themselves, phantoms would only notice someone who is close
-                sendAfter(guard, roams() ? pick(onlineFighters().stream().filter(player -> gameManager.isPlaying(player) && !isResting(player))) : null);
+                sendAfter(guard, roams() ? pick(onlineFighters().stream().filter(player -> gameManager.canUseAbilities(player) && !isResting(player))) : null);
             }
         });
         if (!fightGoesOn) return;

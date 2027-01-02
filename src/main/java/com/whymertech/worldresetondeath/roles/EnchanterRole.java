@@ -101,6 +101,7 @@ public class EnchanterRole extends GenericRole implements Listener {
         lastRerolls.put(player.getUniqueId(), now);
         player.setEnchantmentSeed(ThreadLocalRandom.current().nextInt());
         player.sendActionBar(Component.text("The table offers new enchantments", NamedTextColor.LIGHT_PURPLE));
+        SkillEvent.call(player, SkillEvent.Skill.NEW_OFFERS);
         player.getWorld().playSound(event.getClickedBlock().getLocation(), Sound.BLOCK_ENCHANTMENT_TABLE_USE, 1.0f, 1.2f);
     }
 

@@ -22,6 +22,7 @@ public class RoleBook {
         player.openBook(Book.book(Component.text(role.name()), Component.text("WhymerCraft"), pages(role, inLobby)));
     }
 
+    /** What it can do, and then what the team needs it for. */
     public static List<Component> pages(Role role, boolean inLobby) {
         List<Component> parts = new ArrayList<>();
         List<Integer> heights = new ArrayList<>();
@@ -29,12 +30,29 @@ public class RoleBook {
         // Lines that start with a space belong to the one before them
         role.pros().forEach(pro -> addPart(parts, heights, pro.startsWith(" ") ? pro.strip() : "+ " + pro, NamedTextColor.DARK_GREEN, null));
         role.cons().forEach(con -> addPart(parts, heights, con.startsWith(" ") ? con.strip() : "- " + con, NamedTextColor.DARK_RED, null));
-        if (inLobby) {
-            parts.add(Component.text("[All roles]", NamedTextColor.BLUE, TextDecoration.UNDERLINED).clickEvent(ClickEvent.runCommand("/role")));
-            heights.add(1);
-        }
-
         List<Component> pages = new ArrayList<>();
+        RoleCard card = RoleCard.of(role);
+        if (card == null && inLobby) addMenuLink(parts, heights);
+        addPages(pages, parts, heights);
+        if (card == null) return pages;
+
+        parts.clear();
+        heights.clear();
+        addPart(parts, heights, "Your job", NamedTextColor.DARK_BLUE, TextDecoration.BOLD);
+        addPart(parts, heights, card.job(), NamedTextColor.BLACK, null);
+        addPart(parts, heights, "What to do first", NamedTextColor.DARK_BLUE, TextDecoration.BOLD);
+        for (int i = 0; i < card.first().size(); i++) addPart(parts, heights, i + 1 + ". " + card.first().get(i), NamedTextColor.BLACK, null);
+        if (inLobby) addMenuLink(parts, heights);
+        addPages(pages, parts, heights);
+        return pages;
+    }
+
+    private static void addMenuLink(List<Component> parts, List<Integer> heights) {
+        parts.add(Component.text("[All roles]", NamedTextColor.BLUE, TextDecoration.UNDERLINED).clickEvent(ClickEvent.runCommand("/role")));
+        heights.add(1);
+    }
+
+    private static void addPages(List<Component> pages, List<Component> parts, List<Integer> heights) {
         Component page = Component.empty();
         int used = 0;
         for (int i = 0; i < parts.size(); i++) {
@@ -47,7 +65,6 @@ public class RoleBook {
             used += heights.get(i);
         }
         pages.add(page);
-        return pages;
     }
 
     private static void addPart(List<Component> parts, List<Integer> heights, String text, NamedTextColor color, TextDecoration decoration) {

@@ -297,6 +297,7 @@ public class MinerRole extends GenericRole implements Listener {
         xrays.put(player.getUniqueId(), xray);
         holdMobs(xray);
         player.setGameMode(GameMode.SPECTATOR);
+        SkillEvent.call(player, SkillEvent.Skill.FLY_THROUGH_WALLS);
 
         new BukkitRunnable() {
             private int ticks;
@@ -438,6 +439,7 @@ public class MinerRole extends GenericRole implements Listener {
         food.buffs().forEach(buff -> strengthen(player, buff));
         player.getWorld().playSound(player.getLocation(), Sound.ENTITY_GENERIC_EAT, 1.0f, 0.8f);
         item.subtract();
+        SkillEvent.call(player, SkillEvent.Skill.EAT_ORE);
     }
 
     private static boolean hasRoom(Player player, Buff buff) {
@@ -460,6 +462,7 @@ public class MinerRole extends GenericRole implements Listener {
             if (ores >= ORES_PER_LEVEL && level < buff.maxLevel()) {
                 level++;
                 ores = 0;
+                SkillEvent.call(player, SkillEvent.Skill.STACK_BUFF);
             }
             level = Math.min(level, buff.maxLevel());
             ticks = Math.min(LONGEST_BUFF, current.getDuration() + ticks);

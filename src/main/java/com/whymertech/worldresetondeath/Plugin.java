@@ -190,11 +190,12 @@ public class Plugin extends JavaPlugin implements Listener
         getServer().getPluginManager().registerEvents(roleMenu, this);
         Ambushes ambushes = new Ambushes(gameManager, augments);
         ambushes.start(this);
-        training = new Training(this, gameManager, trials.relics());
+        training = new Training(this, gameManager, trials, ambushes);
         training.start();
         getCommand("training").setExecutor(training);
         guides = new Guides(this, gameManager, trials, augments, scaler, ambushes);
         guides.start();
+        training.setCoach(guides::inFrontOfCoach);
         getCommand("guide").setExecutor(guides);
         LightView lightView = new LightView(gameManager);
         lightView.start(this);

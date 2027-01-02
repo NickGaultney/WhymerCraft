@@ -87,7 +87,8 @@ public class LightView implements TabExecutor {
 
     private boolean isUsing(Player player) {
         // Only where ambushes happen. Monsters follow other rules in the Nether and The End
-        if (!gameManager.isPlaying(player) || !player.getWorld().getName().equals(GameManager.WORLD_NAME) || gameManager.isFighting(player)) return false;
+        boolean inRun = gameManager.isPlaying(player) && player.getWorld().getName().equals(GameManager.WORLD_NAME) && !gameManager.isFighting(player);
+        if (!inRun && !(gameManager.isTraining(player) && gameManager.getTraining().hasDarkSpots(player))) return false;
         String setting = player.getPersistentDataContainer().get(SETTING, PersistentDataType.STRING);
         return setting == null ? heldLight(player) != null : setting.equals("on");
     }
