@@ -55,6 +55,11 @@ public class EnchanterRole extends GenericRole implements Listener {
         removeWeakness();
     }
 
+    @EventHandler
+    public void onAbilitiesReset(AbilitiesResetEvent event) {
+        lastRerolls.remove(event.getPlayer().getUniqueId());
+    }
+
     @Override
     public String name() {
         return "Enchanter";

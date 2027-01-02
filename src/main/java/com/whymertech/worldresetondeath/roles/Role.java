@@ -8,6 +8,12 @@ import org.bukkit.Material;
 public interface Role {
     Location getRoleSpawnLocation();
     void preparePlayer();
+
+    /** The same, but without touching the world of the run. */
+    default void prepareForTraining() {
+        preparePlayer();
+    }
+
     void resetPlayer();
     boolean canDoubleJump();
     String name();

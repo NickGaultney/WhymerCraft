@@ -1,5 +1,6 @@
 package com.whymertech.worldresetondeath.building;
 
+import com.whymertech.worldresetondeath.roles.AbilitiesResetEvent;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashMap;
@@ -108,7 +109,7 @@ public class BuildingWand implements Listener {
     }
 
     private boolean canUse(Player player, ItemStack item) {
-        if (!BuilderRole.isWand(item) || !gameManager.isPlaying(player)) return false;
+        if (!BuilderRole.isWand(item) || !gameManager.canUseAbilities(player)) return false;
         return LentItems.isLent(item) ? gameManager.isFighting(player) : gameManager.getRole(player) instanceof BuilderRole;
     }
 
@@ -120,6 +121,11 @@ public class BuildingWand implements Listener {
     public void reset(Player player) {
         Session session = sessions.remove(player.getUniqueId());
         if (session != null && session.build != null) session.build.finish(null);
+    }
+
+    @EventHandler
+    public void onAbilitiesReset(AbilitiesResetEvent event) {
+        reset(event.getPlayer());
     }
 
     @EventHandler

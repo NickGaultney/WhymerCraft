@@ -84,10 +84,14 @@ public class DifficultyScaler implements Listener {
     public String describe() {
         if (level == 0) return "Mobs are at their normal numbers and speed.";
 
-        // Minecraft applies a mob's speed twice, so this is how much faster they really move
-        double speed = 1 + level * SPEED_PER_LEVEL;
         return "Up to " + Math.round(level * SPAWNS_PER_LEVEL * 100) + "% more mobs spawn, and they move "
-            + Math.round((speed * speed - 1) * 100) + "% faster" + (level == MAX_LEVEL ? ". This is as hard as it gets." : ".");
+            + percentFaster(level) + "% faster" + (level == MAX_LEVEL ? ". This is as hard as it gets." : ".");
+    }
+
+    /** Minecraft applies a mob's speed twice, so this is how much faster they really move. */
+    public static long percentFaster(int level) {
+        double speed = 1 + level * SPEED_PER_LEVEL;
+        return Math.round((speed * speed - 1) * 100);
     }
 
     private void announce() {
@@ -113,7 +117,15 @@ public class DifficultyScaler implements Listener {
     }
 
     private void setSpeed(LivingEntity mob) {
-        if (Arenas.isArenaMob(mob)) return;
+        if (!Arenas.isArenaMob(mob)) setSpeed(mob, level);
+    }
+
+    /** What mobs are like after this many nights, without a calm start. */
+    public static int normalLevel(int nights) {
+        return Math.min(MAX_LEVEL, nights / NIGHTS_PER_LEVEL);
+    }
+
+    public static void setSpeed(LivingEntity mob, int level) {
         AugmentEffects.setModifier(mob, Attribute.MOVEMENT_SPEED, "difficulty_speed", level * SPEED_PER_LEVEL, AttributeModifier.Operation.MULTIPLY_SCALAR_1);
     }
 }

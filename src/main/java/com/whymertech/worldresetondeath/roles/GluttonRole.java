@@ -57,7 +57,7 @@ public class GluttonRole extends GenericRole implements Listener {
         Player glutton = event.getPlayer();
         ItemStack item = event.getItem();
         if (event.getAction() != Action.RIGHT_CLICK_AIR || item == null) return; // On a block it might be meant to be placed
-        if (!(gameManager.getRole(glutton) instanceof GluttonRole) || !gameManager.isPlaying(glutton)) return;
+        if (!(gameManager.getRole(glutton) instanceof GluttonRole) || !gameManager.canUseAbilities(glutton)) return;
 
         Material food = item.getType();
         if (fans(glutton, food).isEmpty()) return;

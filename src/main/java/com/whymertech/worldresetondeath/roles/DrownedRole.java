@@ -1,5 +1,6 @@
 package com.whymertech.worldresetondeath.roles;
 
+import com.whymertech.worldresetondeath.Plugin;
 import org.bukkit.event.entity.EntityDamageEvent.DamageCause;
 import org.bukkit.event.entity.EntityDamageEvent;
 import org.bukkit.event.entity.EntityDamageByEntityEvent;
@@ -117,7 +118,7 @@ public class DrownedRole extends GenericRole implements Listener {
     }
 
     private static boolean isWet(Player player) {
-        return player.isInWater() || player.isInRain();
+        return player.isInWater() || Plugin.getPlugin(Plugin.class).getGameManager().isInRain(player);
     }
 
     @Override

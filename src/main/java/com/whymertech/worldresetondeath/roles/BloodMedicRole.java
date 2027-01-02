@@ -73,7 +73,7 @@ public class BloodMedicRole extends GenericRole implements Listener {
     public void onUseRod(PlayerInteractEvent event) {
         Player medic = event.getPlayer();
         if (!event.getAction().isRightClick() || !isRoleItem(event.getItem(), HEALING_ROD)) return;
-        if (!(gameManager.getRole(medic) instanceof BloodMedicRole) || !gameManager.isPlaying(medic)) return;
+        if (!(gameManager.getRole(medic) instanceof BloodMedicRole) || !gameManager.canUseAbilities(medic)) return;
         if (medic.hasCooldown(Material.BLAZE_ROD)) return;
 
         if (!wearsHealingArmor(medic)) {

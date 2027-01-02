@@ -71,6 +71,7 @@ final class GuideTexts {
                 topic("How do I get more roles?", () -> gameManager.areUnlocksEnabled()
                     ? "Each locked role has something to do for it during runs. After that, use /challenge in a run to fight for it. Win, and it's yours for good."
                     : "You don't have to. Everyone can pick any role right now."),
+                command("Can I try one first?", "training"),
                 command("Show me the roles", "role"),
                 command("What do I have to do for each?", "unlocks"));
             case UNDERTAKER -> List.of(
@@ -91,7 +92,8 @@ final class GuideTexts {
                 topic("Who gets them?", () -> "Everyone! Each player has their own copy, even if they weren't there when it was won."),
                 topic("Where are mine?", this::vault),
                 topic("What's the charm pouch?", () -> "Small relics, called charms, go in there so they don't fill your inventory. Right-click the pouch or use /pouch to open it. Take out the ones you want to use, the others work from inside."),
-                live("Which ones do we have?", this::relics));
+                live("Which ones do we have?", this::relics),
+                command("Can I try them out?", "training relics"));
             case WATCHMAN -> List.of(
                 topic("Does it get harder?", this::scaling),
                 topic("What's an ambush?", this::ambush),

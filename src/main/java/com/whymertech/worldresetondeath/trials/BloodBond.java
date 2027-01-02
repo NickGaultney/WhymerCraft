@@ -1,5 +1,6 @@
 package com.whymertech.worldresetondeath.trials;
 
+import com.whymertech.worldresetondeath.roles.AbilitiesResetEvent;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -45,7 +46,7 @@ final class BloodBond implements Listener {
 
     @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
     public void onHurt(EntityDamageEvent event) {
-        if (!(event.getEntity() instanceof Player player) || !relics.isWearing(player, Relic.BLOOD_BOND) || !gameManager.isPlaying(player)) return;
+        if (!(event.getEntity() instanceof Player player) || !relics.isWearing(player, Relic.BLOOD_BOND) || !gameManager.canUseAbilities(player)) return;
         switch (event.getCause()) {
             case VOID, KILL, SUICIDE, WORLD_BORDER -> {
                 return;
@@ -73,8 +74,14 @@ final class BloodBond implements Listener {
         waiting[1] = waiting[0] / SECONDS;
     }
 
+    /** What's still coming belongs to where they were. */
+    @EventHandler
+    public void onAbilitiesReset(AbilitiesResetEvent event) {
+        later.remove(event.getPlayer().getUniqueId());
+    }
+
     private boolean canShare(Player player, Player other) {
-        return !other.equals(player) && gameManager.isPlaying(other) && gameManager.isFighting(other) == gameManager.isFighting(player)
+        return !other.equals(player) && gameManager.canUseAbilities(other) && gameManager.isFighting(other) == gameManager.isFighting(player)
             && other.getLocation().distance(player.getLocation()) <= REACH;
     }
 
@@ -88,7 +95,7 @@ final class BloodBond implements Listener {
     private void everySecond() {
         later.entrySet().removeIf(entry -> {
             Player player = Bukkit.getPlayer(entry.getKey());
-            if (player == null || !gameManager.isPlaying(player)) return true;
+            if (player == null || !gameManager.canUseAbilities(player)) return true;
             double[] waiting = entry.getValue();
             double now = Math.min(waiting[0], waiting[1]);
             player.setHealth(Math.max(Math.min(player.getHealth(), LAST_HEALTH), player.getHealth() - now));

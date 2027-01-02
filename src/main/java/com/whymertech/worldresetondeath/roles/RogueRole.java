@@ -225,7 +225,7 @@ public class RogueRole extends GenericRole implements Listener {
     }
 
     private boolean isSneaky(Player player) {
-        return player.isSneaking() && gameManager.isPlaying(player) && gameManager.getRole(player) instanceof RogueRole;
+        return player.isSneaking() && gameManager.canUseAbilities(player) && gameManager.getRole(player) instanceof RogueRole;
     }
 
     /**

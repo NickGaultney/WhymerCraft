@@ -100,10 +100,12 @@ public final class Relics implements Listener, TabExecutor {
 
     /** Whether someone can have relics right now. Dead players lose theirs, and between runs nobody has any. */
     private boolean canHold(Player player) {
+        if (gameManager.isTraining(player)) return true;
         return gameManager.isWorldReady() && record.isAvailable() && gameManager.playerHasJoined(player) && !gameManager.isDead(player);
     }
 
     public boolean has(Player player, Relic relic) {
+        if (gameManager.isTraining(player)) return practiced(player).contains(relic);
         return canHold(player) && record.held(player.getUniqueId()).contains(relic);
     }
 
@@ -122,7 +124,18 @@ public final class Relics implements Listener, TabExecutor {
         return Relic.of(item) == relic && (LentItems.isLent(item) ? gameManager.isFighting(player) : has(player, relic));
     }
 
+    /** The ones that someone took from their stands in practice. They have nothing to do with the run. */
+    private Set<Relic> practiced(Player player) {
+        return gameManager.getTraining().relicsOf(player);
+    }
+
+    /** Whether the world has this relic, for abilities that only need it to be won. */
+    boolean isWonFor(Player player, Relic relic) {
+        return gameManager.isTraining(player) ? has(player, relic) : record.relics().contains(relic);
+    }
+
     private List<Relic> heldBy(Player player) {
+        if (gameManager.isTraining(player)) return List.copyOf(practiced(player));
         List<Relic> won = record.relics();
         return record.held(player.getUniqueId()).stream().filter(won::contains).toList();
     }
@@ -132,8 +145,18 @@ public final class Relics implements Listener, TabExecutor {
         return record.relics();
     }
 
-    private int cleared() {
-        return gameManager.getClearedObjectives().size();
+    private int cleared(Player player) {
+        return gameManager.isTraining(player) ? gameManager.getTraining().relicStrength(player) : gameManager.getClearedObjectives().size();
+    }
+
+    private List<Relic> takenOut(Player player) {
+        return gameManager.isTraining(player) ? List.copyOf(gameManager.getTraining().charmsTakenOutBy(player)) : record.takenOut(player.getUniqueId());
+    }
+
+    private void setTakenOut(Player player, Relic relic, boolean out) {
+        if (!gameManager.isTraining(player)) record.setTakenOut(player.getUniqueId(), relic, out);
+        else if (out) gameManager.getTraining().charmsTakenOutBy(player).add(relic);
+        else gameManager.getTraining().charmsTakenOutBy(player).remove(relic);
     }
 
     // ---------------------------------------------------------------- Taking and returning
@@ -195,12 +218,12 @@ public final class Relics implements Listener, TabExecutor {
     // ---------------------------------------------------------------- The items
 
     /** Makes sure that someone has exactly the items that the record says they have. */
-    void check(Player player) {
+    public void check(Player player) {
         boolean mayHold = canHold(player);
-        if (mayHold) giveNew(player);
-        else if (gameManager.isWorldReady()) heldBy(player).forEach(relic -> record.setHeld(player.getUniqueId(), relic, false));
+        if (mayHold && !gameManager.isTraining(player)) giveNew(player);
+        else if (!mayHold && gameManager.isWorldReady()) heldBy(player).forEach(relic -> record.setHeld(player.getUniqueId(), relic, false));
         List<Relic> held = mayHold ? heldBy(player) : List.of();
-        List<Relic> out = held.isEmpty() ? List.of() : record.takenOut(player.getUniqueId());
+        List<Relic> out = held.isEmpty() ? List.of() : takenOut(player);
         Set<Relic> missing = EnumSet.noneOf(Relic.class);
         held.stream().filter(relic -> relic.kind() != Relic.Kind.CHARM || out.contains(relic)).forEach(missing::add);
         boolean needsPouch = held.stream().anyMatch(relic -> relic.kind() == Relic.Kind.CHARM);
@@ -221,10 +244,10 @@ public final class Relics implements Listener, TabExecutor {
             if (!isOwned(item)) continue;
             Relic relic = Relic.of(item);
             if (relic == null || !missing.remove(relic)) inventory.setItem(slot, null);
-            else if (!Relic.isUpToDate(item, cleared()) || item.getAmount() != 1) inventory.setItem(slot, relic.create(cleared()));
+            else if (!Relic.isUpToDate(item, cleared(player)) || item.getAmount() != 1) inventory.setItem(slot, relic.create(cleared(player)));
         }
         // Without any room, they come when there is some
-        for (Relic relic : missing) inventory.addItem(relic.create(cleared()));
+        for (Relic relic : missing) inventory.addItem(relic.create(cleared(player)));
         if (needsPouch) inventory.addItem(createPouch());
         checkArrow(player);
     }
@@ -308,7 +331,7 @@ public final class Relics implements Listener, TabExecutor {
     public void onDrop(PlayerDropItemEvent event) {
         if (!isBound(event.getItemDrop().getItemStack())) return;
         event.setCancelled(true);
-        event.getPlayer().sendActionBar(Component.text(LentItems.isLent(event.getItemDrop().getItemStack()) ? "That's only borrowed" : "Relics stay with you. Return them to the vault at spawn", NamedTextColor.RED));
+        event.getPlayer().sendActionBar(Component.text(LentItems.isLent(event.getItemDrop().getItemStack()) ? "That's only borrowed" : gameManager.isTraining(event.getPlayer()) ? "Click on its stand to put it back" : "Relics stay with you. Return them to the vault at spawn", NamedTextColor.RED));
     }
 
     private static boolean isBundle(ItemStack item) {
@@ -389,6 +412,10 @@ public final class Relics implements Listener, TabExecutor {
 
     /** Anyone can look from anywhere, but taking and returning only works at spawn. */
     void openVault(Player player) {
+        if (gameManager.isTraining(player)) {
+            player.sendMessage("The relics are on their stands here. Take them in the hall.");
+            return;
+        }
         if (!gameManager.isWorldReady() || !record.isAvailable()) {
             player.sendMessage("There's no world right now.");
             return;
@@ -419,7 +446,7 @@ public final class Relics implements Listener, TabExecutor {
             player.sendMessage("You don't have any charms.");
             return;
         }
-        List<Relic> out = record.takenOut(player.getUniqueId());
+        List<Relic> out = takenOut(player);
         Inventory menu = Bukkit.createInventory(new Menu(MenuType.POUCH, charms), (charms.size() + 8) / 9 * 9, Component.text("Charm Pouch", NamedTextColor.DARK_AQUA));
         for (int i = 0; i < charms.size(); i++) {
             Relic charm = charms.get(i);
@@ -439,8 +466,7 @@ public final class Relics implements Listener, TabExecutor {
         Relic relic = slot >= 0 && slot < relics.size() ? relics.get(slot) : null;
         if (type == MenuType.POUCH) {
             if (relic == null || !has(player, relic)) return;
-            UUID uuid = player.getUniqueId();
-            record.setTakenOut(uuid, relic, !record.takenOut(uuid).contains(relic));
+            setTakenOut(player, relic, !takenOut(player).contains(relic));
             check(player);
             openPouch(player);
             return;

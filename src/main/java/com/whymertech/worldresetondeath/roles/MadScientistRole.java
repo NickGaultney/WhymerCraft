@@ -93,7 +93,7 @@ public class MadScientistRole extends GenericRole implements Listener {
 
         event.setCancelled(true); // Don't place it
         Player player = event.getPlayer();
-        if (!(gameManager.getRole(player) instanceof MadScientistRole) || !gameManager.playerHasJoined(player) || !gameManager.isWorldReady()) return;
+        if (!(gameManager.getRole(player) instanceof MadScientistRole) || !gameManager.canUseAbilities(player)) return;
 
         BrewingStand stand = findStand(player);
         stand.setFuelLevel(FULL_FUEL);
@@ -102,11 +102,12 @@ public class MadScientistRole extends GenericRole implements Listener {
 
     /**
      * Every scientist has a real brewing stand hidden at the bottom of the spawn chunk, so that the game does
-     * the brewing. It disappears with the world when the run ends.
+     * the brewing. It disappears with the world when the run ends. In practice it's under their room.
      */
-    private static BrewingStand findStand(Player player) {
-        World world = Bukkit.getWorld(GameManager.WORLD_NAME);
-        Chunk chunk = world.getSpawnLocation().getChunk();
+    private BrewingStand findStand(Player player) {
+        boolean training = gameManager.isTraining(player);
+        World world = training ? player.getWorld() : Bukkit.getWorld(GameManager.WORLD_NAME);
+        Chunk chunk = training ? gameManager.getTraining().hiddenChunk(player) : world.getSpawnLocation().getChunk();
         world.addPluginChunkTicket(chunk.getX(), chunk.getZ(), plugin()); // Keeps brewing when nobody is near
 
         String owner = player.getUniqueId().toString();

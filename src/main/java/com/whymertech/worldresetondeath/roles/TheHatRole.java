@@ -107,6 +107,13 @@ public class TheHatRole extends GenericRole implements Listener {
         }
     }
 
+    /** There's no island in practice, so they get everything right away. */
+    @Override
+    public void prepareForTraining() {
+        super.setMaxHealth(health);
+        giveItems();
+    }
+
     /** The tools in the island's chest have Efficiency, which other roles don't get. Servers keep their own copy of the island, so it can't just be changed there. */
     private static void replaceTools(Location island, int size) {
         for (Chest chest : SkyIslands.findChests(island, size)) {

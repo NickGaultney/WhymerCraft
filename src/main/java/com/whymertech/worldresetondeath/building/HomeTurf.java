@@ -66,7 +66,7 @@ public class HomeTurf implements Listener {
 
     @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
     public void onDamage(EntityDamageEvent event) {
-        if (!(event.getEntity() instanceof Player player) || !gameManager.isPlaying(player) || gameManager.isFighting(player)) return;
+        if (!(event.getEntity() instanceof Player player) || !gameManager.canUseAbilities(player) || gameManager.isFighting(player)) return;
         switch (event.getCause()) {
             case VOID, KILL, SUICIDE, STARVATION, WORLD_BORDER -> {}
             default -> {

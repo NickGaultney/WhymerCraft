@@ -78,6 +78,12 @@ public class TrapperAllies implements Listener {
         trapper.sendActionBar(mob.name().color(NamedTextColor.GREEN).append(Component.text(" fights for you for 60 seconds")));
     }
 
+    @EventHandler
+    public void onAbilitiesReset(AbilitiesResetEvent event) {
+        Ally ally = allies.remove(event.getPlayer().getUniqueId());
+        if (ally != null && ally.mob().isValid()) MobTargets.forget(ally.mob());
+    }
+
     private static boolean canFight(Mob mob) {
         return mob instanceof Enemy || mob.getAttribute(Attribute.ATTACK_DAMAGE) != null;
     }
