@@ -36,7 +36,7 @@ final class BellGame extends WavesGame {
         List.of(EntityType.RAVAGER, EntityType.PILLAGER, EntityType.VINDICATOR, EntityType.PILLAGER),
         List.of(EntityType.EVOKER, EntityType.VINDICATOR, EntityType.PILLAGER, EntityType.VINDICATOR, EntityType.PILLAGER));
     private static final int[][] SPOTS = {{2, 0}, {-2, 2}, {-2, -2}};
-    private static final double VILLAGER_HEALTH = 50;
+    private static final double VILLAGER_HEALTH = 80;
     private static final double MOST_DAMAGE = 5;
     /** How many of them, out of 1. */
     private static final double AFTER_VILLAGERS = 0.6;
@@ -86,6 +86,8 @@ final class BellGame extends WavesGame {
         afterVillagers.removeIf(monster -> !monster.isValid());
         List<Villager> alive = alive();
         if (alive.isEmpty()) return;
+        // There's always at least one, or the villagers would be safe
+        if (afterVillagers.isEmpty()) monsters.stream().filter(Mob::isValid).findAny().ifPresent(afterVillagers::add);
         for (Mob monster : afterVillagers) {
             if (!(monster.getTarget() instanceof Villager)) sendAfter(monster, alive.get(ThreadLocalRandom.current().nextInt(alive.size())));
         }

@@ -271,6 +271,7 @@ public abstract class Fight {
         Material weapon = switch (monster.getType()) {
             case SKELETON, STRAY, BOGGED -> Material.BOW;
             case WITHER_SKELETON -> Material.STONE_SWORD;
+            case PILLAGER -> Material.CROSSBOW;
             case VINDICATOR -> Material.IRON_AXE;
             case PIGLIN_BRUTE -> Material.GOLDEN_AXE;
             default -> null;

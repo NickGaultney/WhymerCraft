@@ -50,6 +50,7 @@ final class SpotFinder extends SiteFinder<Block> {
             for (int z = -1; z <= 1; z++) {
                 Block ground = ground(middle.getWorld(), middle.getX() + x, middle.getZ() + z);
                 if (ground == null || ground.getY() != middle.getY()) return null;
+                if (!ground.getRelative(0, 1, 0).isPassable() || !ground.getRelative(0, 2, 0).isPassable()) return null; // Low leaves
             }
         }
         return middle;
