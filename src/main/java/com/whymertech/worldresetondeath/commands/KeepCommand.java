@@ -33,7 +33,7 @@ public class KeepCommand implements CommandExecutor {
         int blocks = gameManager.getWorlds().keepOpen(player.getLocation().getBlock(), MOST_BLOCKS);
         player.sendMessage(blocks == 0
             ? Component.text("Nothing was dug out here, or it already stays. Stand in the tunnel or room you want to keep.", NamedTextColor.RED)
-            : Component.text("This place stays open in later runs: " + blocks + (blocks == 1 ? " block." : " blocks.") + " Its ores won't come back either.", NamedTextColor.GREEN));
+            : Component.text("This place stays open in later runs: " + blocks + (blocks == 1 ? " block." : " blocks.") + " Ores grow back in every run, but not where they'd be in the way.", NamedTextColor.GREEN));
         return true;
     }
 }

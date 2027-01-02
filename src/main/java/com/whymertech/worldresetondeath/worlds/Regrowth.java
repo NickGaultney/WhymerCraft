@@ -15,6 +15,7 @@ import java.util.Set;
  * <ul>
  * <li>anywhere close to something a player has built</li>
  * <li>the way between two of those places, and the way out of each</li>
+ * <li>what players have asked to keep</li>
  * </ul>
  * Ores come back even there, as long as they're in a wall, floor or ceiling and not in the way.
  */
@@ -46,13 +47,16 @@ final class Regrowth {
     }
 
     /** Returns the holes that should be filled in. */
-    static Set<Long> plan(Map<Long, Hole> holes, Map<Long, Kind> placed) {
-        return new Regrowth(holes, placed).plan();
+    static Set<Long> plan(Map<Long, Hole> holes, Map<Long, Kind> placed, Set<Long> kept) {
+        return new Regrowth(holes, placed).plan(kept);
     }
 
-    private Set<Long> plan() {
+    private Set<Long> plan(Set<Long> kept) {
         Deque<Long> edge = openBuiltPlaces();
         connect(edge);
+        for (long cell : kept) {
+            if (holes.containsKey(cell)) open.add(cell);
+        }
 
         Set<Long> filled = new HashSet<>(holes.keySet());
         filled.removeAll(open);
