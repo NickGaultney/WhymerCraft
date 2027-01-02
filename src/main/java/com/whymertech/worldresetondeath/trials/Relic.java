@@ -30,7 +30,7 @@ public enum Relic {
     BLOOD_BOND("Blood Bond", Kind.ARMOR, Material.IRON_CHESTPLATE,
         "Teammates within 30 blocks take half of your damage, but it never brings them below 2 hearts. Alone, that half comes slowly, over 5 seconds."),
     RAID_HORN("Raid Horn", Kind.CHARM, Material.GOAT_HORN,
-        "Once per run, right-click to start a raid right where you are. The evoker in the last wave drops a totem."),
+        "Once per run for the whole team, right-click to start a raid right where you are. The evoker in the last wave drops a totem."),
     BLINK_STONE("Blink Stone", Kind.CHARM, Material.ECHO_SHARD,
         "Right-click to jump 8 blocks forward in an instant, straight through monsters. Every 10 seconds."),
     ENDLESS_PEARL("Endless Pearl", Kind.CHARM, Material.ENDER_PEARL,

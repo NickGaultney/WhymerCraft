@@ -95,7 +95,7 @@ commands:
     usage: /trials
   relics:
     description: See the relics of this world, or choose how many of them each player can bring into a run
-    usage: /relics [take | limit <number | off>]
+    usage: /relics [limit <number | off>]
   pouch:
     description: Open your pouch of charms
     usage: /pouch

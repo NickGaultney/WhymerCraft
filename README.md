@@ -78,14 +78,14 @@ Players can take on trials near spawn. Each one gives a relic, an item that work
 3. Right-click the lodestone there when everyone is inside. There's only one try, but dying in a trial doesn't end the run or kill you.
 4. The land is put back afterwards. After winning or losing, there's a new set to choose from. One that was lost comes back later.
 
-Relics belong to the world they were won in. A new world starts without any, and resetting a world takes them away. Each relic can only be with one player at a time. Everyone takes the ones they want from the vault at spawn, as many as they like unless there's a limit.
+Relics belong to the world they were won in. A new world starts without any, and resetting a world takes them away. Every player in the world has their own copy of each one, even if they weren't there when it was won. A new relic comes to everyone right away, or when they're revived or join. In later runs, and after dying, everyone takes theirs from the vault at spawn, as many as they like unless there's a limit.
 
 | Trial | Relic |
 |---|---|
 | The Headhunters | Giant Slayer, a sword that hurts big monsters more |
 | The Shooting Gallery | Endless Bow |
 | Chained | Blood Bond, a chestplate that shares damage with teammates |
-| Hold the Bell | Raid Horn, which starts a raid anywhere, once per run |
+| Hold the Bell | Raid Horn, which starts a raid anywhere, once per run for the whole team |
 | The Climb | Wind Boots, for jumping again in the air |
 | Phase Run | Blink Stone, for jumping 8 blocks forward in an instant |
 | Stepping Stones | Endless Pearl |
@@ -98,7 +98,6 @@ Relics belong to the world they were won in. A new world starts without any, and
 |---|---|
 | `/trials` | Shows the trials to choose from, or where the chosen one is. It can also give up on it, and then there's a new choice in the morning |
 | `/relics` | Shows the vault. Relics can only be taken and returned at spawn |
-| `/relics take` | Takes the relic that was just won, if nobody else did |
 | `/pouch` | Opens the charm pouch, to take out the charms you use by right-clicking |
 
 ## Settings
