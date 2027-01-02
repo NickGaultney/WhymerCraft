@@ -4,6 +4,8 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 
+import net.kyori.adventure.text.Component;
+import net.kyori.adventure.text.format.NamedTextColor;
 import org.bukkit.WorldType;
 import org.bukkit.command.Command;
 import org.bukkit.command.CommandSender;
@@ -48,6 +50,9 @@ public class NextSeedCommand implements TabExecutor {
         }
 
         sender.sendMessage(seedManager.describeNextSeed());
+        if (args.length == 1 && findMode(args[0]) == SeedManager.Mode.RANDOM) {
+            sender.sendMessage(Component.text("Relics stay in the world they were won in. With a new world every run, you start without any each time.", NamedTextColor.YELLOW));
+        }
         return true;
     }
 

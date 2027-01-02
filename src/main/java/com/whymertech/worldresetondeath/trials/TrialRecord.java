@@ -8,7 +8,6 @@ import java.util.UUID;
 import org.bukkit.configuration.ConfigurationSection;
 import org.bukkit.configuration.file.YamlConfiguration;
 
-import com.whymertech.worldresetondeath.worlds.WorldInfo;
 import com.whymertech.worldresetondeath.worlds.WorldKeeper;
 
 /**
@@ -70,11 +69,6 @@ final class TrialRecord {
         wonNow.add(relic);
         setList(RUN + "won", wonNow);
         set(RELICS + relic.name(), 1);
-    }
-
-    static int countRelics(WorldInfo info) {
-        ConfigurationSection relics = info.yaml().getConfigurationSection("relics");
-        return relics == null ? 0 : relics.getKeys(false).size();
     }
 
     /** How many objectives were ever cleared in this world. */
@@ -168,6 +162,23 @@ final class TrialRecord {
 
     void setHolder(Relic relic, UUID player) {
         set(RUN + "held." + relic.name(), player == null ? null : player.toString());
+    }
+
+    /** What's in the backpack, or null for nothing. */
+    String backpack() {
+        return yaml().getString(RUN + "backpack");
+    }
+
+    void setBackpack(String contents) {
+        set(RUN + "backpack", contents);
+    }
+
+    boolean isHornUsed() {
+        return yaml().getBoolean(RUN + "hornUsed");
+    }
+
+    void setHornUsed() {
+        set(RUN + "hornUsed", true);
     }
 
     /** Charms that someone has taken out of the pouch. */

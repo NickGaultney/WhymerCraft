@@ -7,6 +7,7 @@ import java.util.List;
 import java.util.Locale;
 
 import org.bukkit.WorldType;
+import org.bukkit.configuration.ConfigurationSection;
 import org.bukkit.configuration.file.YamlConfiguration;
 
 import com.whymertech.worldresetondeath.SeedManager;
@@ -108,6 +109,12 @@ public final class WorldInfo {
 
     public void setPosition(String name, List<Integer> position) {
         yaml.set("places." + name, position);
+    }
+
+    /** How many relics were won in this world. */
+    public int countRelics() {
+        ConfigurationSection relics = yaml.getConfigurationSection("relics");
+        return relics == null ? 0 : relics.getKeys(false).size();
     }
 
     public YamlConfiguration yaml() {

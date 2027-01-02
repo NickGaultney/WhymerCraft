@@ -189,13 +189,18 @@ public abstract class Fight {
         removeFighter(player.getUniqueId());
     }
 
+    /** Whether someone is still where the fight is. */
+    protected boolean isStillIn(Player player) {
+        return ground().contains(player.getLocation());
+    }
+
     /** Takes out everyone who isn't there anymore. */
     protected void removeWhoLeft() {
         for (UUID uuid : List.copyOf(fighters.keySet())) {
             Player player = Bukkit.getPlayer(uuid);
             // A Miner using x-ray can fly through the walls, but always ends up where they started
             if (player != null && player.getGameMode() == GameMode.SPECTATOR && !gameManager.isDead(player)) continue;
-            if (player == null || !gameManager.isPlaying(player) || !ground().contains(player.getLocation())) {
+            if (player == null || !gameManager.isPlaying(player) || !isStillIn(player)) {
                 if (player != null) player.sendMessage(Component.text("You left the fight.", NamedTextColor.RED));
                 removeFighter(uuid);
             }
@@ -209,7 +214,7 @@ public abstract class Fight {
         monsters.removeIf(monster -> !monster.isValid());
         for (Mob monster : monsters) {
             if (!ground().contains(monster.getLocation())) monster.teleport(findSpawn());
-            if (!(monster.getTarget() instanceof Player target) || !isFighting(target)) sendAfter(monster, pickFighter());
+            if (!isGoodTarget(monster.getTarget())) sendAfter(monster, pickTarget());
         }
     }
 
@@ -220,7 +225,7 @@ public abstract class Fight {
             if (entity instanceof AbstractCubeMob cube) cube.setSize(2); // It splits into small ones, which don't split again
         });
         monsters.add(monster);
-        sendAfter(monster, pickFighter());
+        sendAfter(monster, pickTarget());
         return monster;
     }
 
@@ -238,10 +243,19 @@ public abstract class Fight {
         boss.getEquipment().setHelmet(null);
     }
 
-    private static void sendAfter(Mob monster, Player player) {
-        monster.setTarget(player);
+    /** Who a monster that isn't after anyone goes after. */
+    protected LivingEntity pickTarget() {
+        return pickFighter();
+    }
+
+    protected boolean isGoodTarget(LivingEntity target) {
+        return target instanceof Player player && isFighting(player);
+    }
+
+    protected static void sendAfter(Mob monster, LivingEntity target) {
+        monster.setTarget(target);
         // Piglins choose who to attack themselves, but they don't forget a grudge
-        if (monster instanceof PiglinAbstract) monster.setMemory(MemoryKey.ANGRY_AT, player == null ? null : player.getUniqueId());
+        if (monster instanceof PiglinAbstract) monster.setMemory(MemoryKey.ANGRY_AT, target == null ? null : target.getUniqueId());
     }
 
     /** Makes a monster part of the fight, which also keeps augments, curses and so on away from it. */

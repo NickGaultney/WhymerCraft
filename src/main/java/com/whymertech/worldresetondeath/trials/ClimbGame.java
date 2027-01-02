@@ -23,6 +23,11 @@ final class ClimbGame extends CourseGame {
     }
 
     @Override
+    protected Relic borrowed() {
+        return Relic.WIND_BOOTS;
+    }
+
+    @Override
     protected void lend(Player player) {
         lendArmor(player, EquipmentSlot.FEET, Relic.WIND_BOOTS);
         player.sendMessage(Component.text("You can borrow the Wind Boots. Press jump again in the air for the blue blocks. It works every 3 seconds.", NamedTextColor.GOLD));

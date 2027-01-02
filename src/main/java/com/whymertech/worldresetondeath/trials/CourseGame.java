@@ -37,12 +37,15 @@ abstract class CourseGame extends TrialGame {
     /** Gives them what they need for it. */
     protected abstract void lend(Player player);
 
-    /** Whether everything is done that has to be done before the last platform counts. */
-    protected boolean mayFinish(Player player) {
-        return true;
-    }
-
     protected void onPutBack(Player player) {}
+
+    /** The one that it lends. */
+    protected abstract Relic borrowed();
+
+    @Override
+    boolean allows(Relic relic) {
+        return relic == borrowed();
+    }
 
     @Override
     protected void onStart(List<Player> players) {
@@ -95,7 +98,7 @@ abstract class CourseGame extends TrialGame {
         player.teleport(sky.exit());
     }
 
-    private void follow(Player player) {
+    protected void follow(Player player) {
         Location location = player.getLocation();
         List<Course.Platform> platforms = course().platforms();
         int point = savedPoint(player);
@@ -105,17 +108,21 @@ abstract class CourseGame extends TrialGame {
         }
         for (int next = platforms.size() - 1; next > point; next--) {
             if (!sky.isOn(platforms.get(next), location)) continue;
-            if (next == platforms.size() - 1) {
-                if (!mayFinish(player)) return;
-                tellFighters(Component.text(player.getName() + " made it, with " + time(secondsLeft) + " left!", NamedTextColor.GREEN));
-                win();
-                return;
-            }
-            saved.put(player.getUniqueId(), next);
-            player.playSound(location, Sound.ENTITY_PLAYER_LEVELUP, 1, 1.5f);
-            player.sendActionBar(Component.text("Saved! You come back here when you fall", NamedTextColor.GREEN));
+            if (next == platforms.size() - 1) finish(player);
+            else save(player, next);
             return;
         }
+    }
+
+    protected void finish(Player player) {
+        tellFighters(Component.text(player.getName() + " made it, with " + time(secondsLeft) + " left!", NamedTextColor.GREEN));
+        win();
+    }
+
+    protected void save(Player player, int point) {
+        saved.put(player.getUniqueId(), point);
+        player.playSound(player.getLocation(), Sound.ENTITY_PLAYER_LEVELUP, 1, 1.5f);
+        player.sendActionBar(Component.text("Saved! You come back here when you fall", NamedTextColor.GREEN));
     }
 
     protected void putBack(Player player) {

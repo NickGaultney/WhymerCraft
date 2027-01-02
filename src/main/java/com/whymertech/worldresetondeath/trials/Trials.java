@@ -31,19 +31,24 @@ import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
 import org.bukkit.event.Listener;
 import org.bukkit.event.block.Action;
+import org.bukkit.event.block.BlockBreakEvent;
 import org.bukkit.event.entity.CreatureSpawnEvent;
 import org.bukkit.event.entity.EntityDamageEvent;
 import org.bukkit.event.entity.EntityDeathEvent;
 import org.bukkit.event.entity.EntityToggleGlideEvent;
 import org.bukkit.event.entity.PlayerDeathEvent;
 import org.bukkit.event.entity.ProjectileLaunchEvent;
+import org.bukkit.event.inventory.InventoryOpenEvent;
+import org.bukkit.event.player.PlayerInteractEntityEvent;
 import org.bukkit.event.player.PlayerInteractEvent;
+import org.bukkit.event.player.PlayerItemConsumeEvent;
 import org.bukkit.event.player.PlayerQuitEvent;
 import org.bukkit.inventory.EquipmentSlot;
 
 import com.whymertech.worldresetondeath.GameManager;
 import com.whymertech.worldresetondeath.Plugin;
 import com.whymertech.worldresetondeath.Stages;
+import com.whymertech.worldresetondeath.building.LentItems;
 import com.whymertech.worldresetondeath.challenges.ArenaFinder;
 import com.whymertech.worldresetondeath.challenges.Arenas;
 import com.whymertech.worldresetondeath.challenges.Land;
@@ -75,6 +80,11 @@ public final class Trials implements Listener, TrialGame.Outcome {
     private final TrialRecord record;
     private final Relics relics;
     private final WindBoots windBoots;
+    private final Hover hover;
+    private final BloodBond bloodBond;
+    private final Backpack backpack;
+    private final RaidHorn horn;
+    private final Seeker seeker;
     private final TrialBoard board;
     private final TrialCompass compass;
     private final SpawnStands stands;
@@ -91,17 +101,25 @@ public final class Trials implements Listener, TrialGame.Outcome {
         this.protection = protection;
         this.record = new TrialRecord(worlds);
         this.relics = new Relics(gameManager, record);
-        this.windBoots = new WindBoots(gameManager, relics);
+        this.hover = new Hover(gameManager, record, this);
+        this.windBoots = new WindBoots(gameManager, relics, hover::isHovering);
+        this.bloodBond = new BloodBond(gameManager, relics);
+        this.backpack = new Backpack(record);
+        this.horn = new RaidHorn(gameManager, record);
+        this.seeker = new Seeker(gameManager);
         this.board = new TrialBoard(gameManager, this, record);
         this.compass = new TrialCompass(gameManager);
         this.stands = new SpawnStands(gameManager, board::open, relics::openVault);
     }
 
     public void start() {
-        for (Listener listener : List.of(this, board, stands, new GiantSlayer(relics))) Bukkit.getPluginManager().registerEvents(listener, plugin);
+        for (Listener listener : List.of(this, board, stands, new GiantSlayer(relics), backpack, new Charms(gameManager, this, relics, backpack, horn, seeker))) Bukkit.getPluginManager().registerEvents(listener, plugin);
         relics.start(plugin);
         windBoots.start(plugin);
+        hover.start(plugin);
+        bloodBond.start(plugin);
         compass.start(plugin);
+        gameManager.setOtherResources(backpack::count);
         plugin.getCommand("trials").setExecutor(board);
         plugin.getCommand("relics").setExecutor(relics);
         plugin.getCommand("relics").setTabCompleter(relics);
@@ -120,6 +138,8 @@ public final class Trials implements Listener, TrialGame.Outcome {
             if (current.place instanceof SkyPlace sky) playersIn(sky).forEach(player -> player.teleport(sky.exit()));
         }
         stands.removeAll();
+        hover.stopAll();
+        backpack.save();
     }
 
     public Relics relics() {
@@ -143,6 +163,9 @@ public final class Trials implements Listener, TrialGame.Outcome {
             stands.removeAll();
             searching = false;
             openGame = NO_GAME;
+            backpack.forget();
+            horn.stop();
+            seeker.forget();
         }
         if (!gameManager.isWorldReady() || !record.isAvailable()) return;
         if (openGame == NO_GAME) open();
@@ -152,6 +175,7 @@ public final class Trials implements Listener, TrialGame.Outcome {
 
         countObjectives();
         stands.everySecond();
+        horn.everySecond();
         if (record.chosen() != null) {
             if (current == null && !searching) search(record.chosen());
         } else if (record.choices().isEmpty() && gameManager.nightsPassed() >= record.nextDay()) {
@@ -170,6 +194,8 @@ public final class Trials implements Listener, TrialGame.Outcome {
         if (saved != null && goesOn && record.chosen().name().equals(saved.getString("trial"))) {
             TrialPlace place = load(record.chosen(), saved);
             place.build(false); // The server may have stopped with the door closed, or before the world was saved
+            place.save(saved); // What it had put somewhere during the last try is gone
+            record.setPlace(saved);
             begin(record.chosen(), place);
         } else if (saved != null) {
             putLandBack(saved); // The server stopped before this could happen, or it's from a backup
@@ -255,6 +281,9 @@ public final class Trials implements Listener, TrialGame.Outcome {
                 Course course = courseFor(trial, seed);
                 new SkyFinder(gameManager, worlds, protection, course.radius() + 1).find(spawn, pad -> found(trial, pad == null ? null : new SkyPlace(pad, seed, course)));
             }
+            case SURFACE -> searchOnSurface(trial, spawn);
+            case CAMP -> new SpotFinder(gameManager, worlds, protection, NEAREST, FARTHEST, spot -> !protection.isNear(spot, DISTANCE_BETWEEN))
+                .find(spawn, camp -> found(trial, camp == null ? null : CampPlace.create(camp)));
             case UNDERGROUND -> {
                 // In a superflat world there's no ground to dig in
                 if (spawn.getY() - RoomPlace.USUAL_DEPTH * 2 < world.getMinHeight()) searchOnSurface(trial, spawn);
@@ -287,6 +316,9 @@ public final class Trials implements Listener, TrialGame.Outcome {
         Random random = new Random(seed);
         return switch (trial) {
             case CLIMB -> Course.climb(random);
+            case PHASE_RUN -> Course.phaseRun(random);
+            case STEPPING_STONES -> Course.steppingStones(random);
+            case RING_RACE -> Course.ringRace(random);
             default -> throw new IllegalArgumentException(trial + " isn't in the sky");
         };
     }
@@ -295,14 +327,24 @@ public final class Trials implements Listener, TrialGame.Outcome {
         World world = Bukkit.getWorld(GameManager.WORLD_NAME);
         return switch (trial.place()) {
             case SKY -> SkyPlace.load(saved, world, seed -> courseFor(trial, seed));
-            case UNDERGROUND -> RoomPlace.load(saved, world, trial.look(), trial.extras());
+            case CAMP -> CampPlace.load(saved, world);
+            case UNDERGROUND, SURFACE -> RoomPlace.load(saved, world, trial.look(), trial.extras());
         };
     }
 
     private TrialGame createGame(Trial trial, TrialPlace place) {
         return switch (trial) {
             case HEADHUNTERS -> new HeadhuntersGame(plugin, gameManager, trial, place, this);
+            case SHOOTING_GALLERY -> new GalleryGame(plugin, gameManager, trial, place, this);
+            case CHAINED -> new ChainedGame(plugin, gameManager, trial, place, this);
+            case HOLD_THE_BELL -> new BellGame(plugin, gameManager, trial, place, this);
             case CLIMB -> new ClimbGame(plugin, gameManager, trial, (SkyPlace) place, this);
+            case PHASE_RUN -> new PhaseGame(plugin, gameManager, trial, (SkyPlace) place, this);
+            case STEPPING_STONES -> new PearlGame(plugin, gameManager, trial, (SkyPlace) place, this);
+            case RING_RACE -> new RingGame(plugin, gameManager, trial, (SkyPlace) place, this);
+            case HEIST -> new HeistGame(plugin, gameManager, trial, place, this);
+            case RUSH_HOUR -> new KitchenGame(plugin, gameManager, trial, place, this);
+            case TREASURE_HUNT -> new HuntGame(plugin, gameManager, trial, (CampPlace) place, this, protection);
         };
     }
 
@@ -343,7 +385,8 @@ public final class Trials implements Listener, TrialGame.Outcome {
         int distance = (int) Math.hypot(entrance.getX() - spawn.getX(), entrance.getZ() - spawn.getZ());
         String where = switch (trial.place()) {
             case SKY -> ". A glowing pad there takes you up.";
-            case UNDERGROUND -> ((RoomPlace) place).depth() == 0 ? "." : ". A staircase leads down to it.";
+            case UNDERGROUND, SURFACE -> ((RoomPlace) place).depth() == 0 ? "." : ". A staircase leads down to it.";
+            case CAMP -> ". The hunt starts at the camp there.";
         };
         Bukkit.broadcast(Component.text(trial.title() + " has appeared " + distance + " blocks from spawn, at " + entrance.getX() + " " + entrance.getY() + " " + entrance.getZ() + where, NamedTextColor.GOLD));
         Bukkit.broadcast(Component.text("Everyone in the run has a compass that points to it.", NamedTextColor.YELLOW));
@@ -382,6 +425,7 @@ public final class Trials implements Listener, TrialGame.Outcome {
                 }
             }
         }
+        CampPlace.removeChests(saved, world);
         List<Integer> sky = saved.getIntegerList("sky");
         if (!sky.isEmpty()) {
             int radius = sky.get(3);
@@ -419,7 +463,19 @@ public final class Trials implements Listener, TrialGame.Outcome {
             .append(Component.text("It goes back in the shuffle, so you may see it again later.", NamedTextColor.GRAY)));
     }
 
+    @Override
+    public void onPlaceChange(TrialGame game) {
+        ConfigurationSection saved = record.place();
+        game.place.save(saved);
+        record.setPlace(saved);
+    }
+
     // ---------------------------------------------------------------- What happens in there
+
+    /** Whether someone may use this relic where they are now. */
+    boolean allows(Player player, Relic relic) {
+        return current == null || !current.place.isInRoom(player.getLocation()) || current.allows(relic);
+    }
 
     /** Takes whoever stands on the pad up to the trial. */
     private void liftPlayers() {
@@ -445,10 +501,42 @@ public final class Trials implements Listener, TrialGame.Outcome {
 
     @EventHandler
     public void onClickAltar(PlayerInteractEvent event) {
-        if (current == null || event.getAction() != Action.RIGHT_CLICK_BLOCK || event.getHand() != EquipmentSlot.HAND) return;
+        if (current == null || event.getClickedBlock() == null || event.getAction() == Action.PHYSICAL) return;
+        if (current.isFighting(event.getPlayer()) && event.getHand() == EquipmentSlot.HAND && current.onClick(event.getPlayer(), event.getClickedBlock())) {
+            event.setCancelled(true);
+            return;
+        }
+        if (event.getAction() != Action.RIGHT_CLICK_BLOCK || event.getHand() != EquipmentSlot.HAND) return;
         if (!current.place.isAltar(event.getClickedBlock()) || !gameManager.isPlaying(event.getPlayer())) return;
         event.setCancelled(true);
         current.tryToStart(event.getPlayer());
+    }
+
+    /** Not by opening what's only there for the trial. */
+    @EventHandler(priority = EventPriority.LOW, ignoreCancelled = true)
+    public void onOpen(InventoryOpenEvent event) {
+        if (current == null || !(event.getInventory().getLocation() instanceof Location location)) return;
+        boolean stations = location.getBlock().getType() != Material.ENDER_CHEST && current.place.contains(location) && current.place.isOwnBlock(location.getBlock());
+        if (stations) event.setCancelled(true);
+    }
+
+    @EventHandler(ignoreCancelled = true)
+    public void onClickGuest(PlayerInteractEntityEvent event) {
+        if (current == null || !current.isGuest(event.getRightClicked())) return;
+        event.setCancelled(true);
+        if (event.getHand() == EquipmentSlot.HAND && current.isFighting(event.getPlayer())) current.onClick(event.getPlayer(), event.getRightClicked());
+    }
+
+    /** Treasure and so on is taken by clicking it. */
+    @EventHandler(priority = EventPriority.LOW, ignoreCancelled = true)
+    public void onBreak(BlockBreakEvent event) {
+        if (current != null && current.isProp(event.getBlock())) event.setCancelled(true);
+    }
+
+    /** Food from the trial is for the customers. */
+    @EventHandler(priority = EventPriority.LOW, ignoreCancelled = true)
+    public void onEat(PlayerItemConsumeEvent event) {
+        if (current != null && current.isFighting(event.getPlayer()) && LentItems.isLent(event.getItem())) event.setCancelled(true);
     }
 
     /** Runs first, so that nothing else notices that someone died. */
@@ -469,7 +557,11 @@ public final class Trials implements Listener, TrialGame.Outcome {
 
     @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
     public void onMonsterDeath(EntityDeathEvent event) {
-        if (current != null && Arenas.isArenaMob(event.getEntity())) current.onMonsterDeath(event.getEntity());
+        if (current == null || !Arenas.isArenaMob(event.getEntity())) return;
+        if (current.isGuest(event.getEntity())) {
+            event.getDrops().clear();
+            current.onGuestDeath(event.getEntity());
+        } else current.onMonsterDeath(event.getEntity());
     }
 
     /** Only monsters that belong to it get to be in there, and ones a Trapper lets out of an egg. */
@@ -483,14 +575,14 @@ public final class Trials implements Listener, TrialGame.Outcome {
         else event.setCancelled(true);
     }
 
-    private boolean isInSky(Entity entity) {
+    boolean isInSky(Entity entity) {
         return current != null && current.place instanceof SkyPlace sky && sky.isInRoom(entity.getLocation());
     }
 
     /** Falling only costs time there. */
     @EventHandler(priority = EventPriority.LOW, ignoreCancelled = true)
     public void onFall(EntityDamageEvent event) {
-        if (event.getCause() == EntityDamageEvent.DamageCause.FALL && event.getEntity() instanceof Player && isInSky(event.getEntity())) event.setCancelled(true);
+        if ((event.getCause() == EntityDamageEvent.DamageCause.FALL || event.getCause() == EntityDamageEvent.DamageCause.FLY_INTO_WALL) && event.getEntity() instanceof Player && isInSky(event.getEntity())) event.setCancelled(true);
     }
 
     /** These would get someone past everything. */
@@ -510,6 +602,8 @@ public final class Trials implements Listener, TrialGame.Outcome {
 
     @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
     public void onHurt(EntityDamageEvent event) {
-        if (current != null && event.getEntity() instanceof LivingEntity mob && Arenas.isArenaMob(mob)) current.onMonsterHurt(mob, event);
+        if (current == null || !(event.getEntity() instanceof LivingEntity mob) || !Arenas.isArenaMob(mob)) return;
+        if (current.isGuest(mob)) current.onGuestHurt(mob, event);
+        else current.onMonsterHurt(mob, event);
     }
 }

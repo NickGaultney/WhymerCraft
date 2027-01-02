@@ -59,6 +59,7 @@ import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ThreadLocalRandom;
+import java.util.function.Consumer;
 
 public class GameManager {
 
@@ -77,6 +78,7 @@ public class GameManager {
 
     private static final DateTimeFormatter LOG_TIME = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm");
 
+    private Consumer<Map<Material, Integer>> otherResources = total -> {};
     private final Plugin plugin;
     private final SeedManager seedManager;
     private final ObjectiveManager objectiveManager;
@@ -461,6 +463,11 @@ public class GameManager {
         saveGameLog();
     }
 
+    /** For things that are kept somewhere else than with a player or in the world. */
+    public void setOtherResources(Consumer<Map<Material, Integer>> otherResources) {
+        this.otherResources = otherResources;
+    }
+
     /** Adds up what everyone had at the end of the run. Nobody got to what was saved before if nobody went in. */
     private void saveResources() {
         if (!hasBeenEntered()) return;
@@ -480,6 +487,7 @@ public class GameManager {
             }
         }
         KeptResources.countWorlds(worlds, gameWorlds(), total);
+        otherResources.accept(total);
         KeptResources.share(total, getSavedResources()).forEach((type, amount) -> gameLog.set("saved_resources." + type.name(), amount));
     }
 

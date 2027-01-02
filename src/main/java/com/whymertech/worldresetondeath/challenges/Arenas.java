@@ -62,7 +62,7 @@ import com.whymertech.worldresetondeath.worlds.WorldKeeper;
  */
 public class Arenas implements Listener {
 
-    static final NamespacedKey ARENA_MOB = new NamespacedKey(Plugin.PLUGIN_NAMESPACE, "arena_mob");
+    public static final NamespacedKey ARENA_MOB = new NamespacedKey(Plugin.PLUGIN_NAMESPACE, "arena_mob");
     static final NamespacedKey ARENA_BOSS = new NamespacedKey(Plugin.PLUGIN_NAMESPACE, "arena_boss");
     private static final NamespacedKey COMPASS = new NamespacedKey(Plugin.PLUGIN_NAMESPACE, "arena_compass");
     private static final int DISTANCE_BETWEEN = 64;

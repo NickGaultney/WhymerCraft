@@ -5,6 +5,7 @@ import java.util.HashSet;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
+import java.util.function.Predicate;
 
 import net.kyori.adventure.util.TriState;
 import org.bukkit.Bukkit;
@@ -40,7 +41,10 @@ public final class WindBoots implements Listener {
     /** Whoever could fly if it weren't for {@link #onJump}. The game only tells us about the second jump if they can. */
     private final Set<UUID> allowed = new HashSet<>();
 
-    WindBoots(GameManager gameManager, Relics relics) {
+    private final Predicate<Player> isHovering;
+
+    WindBoots(GameManager gameManager, Relics relics, Predicate<Player> isHovering) {
+        this.isHovering = isHovering;
         this.gameManager = gameManager;
         this.relics = relics;
     }
@@ -67,6 +71,10 @@ public final class WindBoots implements Listener {
     @SuppressWarnings("deprecation") // What the client says is good enough for this
     private void everyTick(Player player) {
         UUID uuid = player.getUniqueId();
+        if (isHovering.test(player)) {
+            allowed.remove(uuid);
+            return;
+        }
         if (player.isOnGround()) usedOwnJump.remove(uuid);
         boolean survival = player.getGameMode() == GameMode.SURVIVAL;
         boolean allow = survival && !player.isGliding() && isReady(player) && (!canJumpAnyway(player) || usedOwnJump.contains(uuid)) && relics.isWearing(player, Relic.WIND_BOOTS);

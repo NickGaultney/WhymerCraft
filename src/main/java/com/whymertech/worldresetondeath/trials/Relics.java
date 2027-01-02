@@ -61,6 +61,8 @@ import com.whymertech.worldresetondeath.building.LentItems;
 public final class Relics implements Listener, TabExecutor {
 
     private static final NamespacedKey POUCH = new NamespacedKey(Plugin.PLUGIN_NAMESPACE, "charm_pouch");
+    private static final NamespacedKey ARROW = new NamespacedKey(Plugin.PLUGIN_NAMESPACE, "endless_arrow");
+    private static final NamespacedKey BOUND = new NamespacedKey(Plugin.PLUGIN_NAMESPACE, "bound");
     public static final int MOST_RELICS = 20;
     private static final int ROWS = 6;
     private static final int TAKE_ALL_SLOT = 49;
@@ -233,6 +235,7 @@ public final class Relics implements Listener, TabExecutor {
         // Without any room, they come when there is some
         for (Relic relic : missing) inventory.addItem(relic.create(cleared()));
         if (needsPouch) inventory.addItem(createPouch());
+        checkArrow(player);
     }
 
     private static boolean isOwned(ItemStack item) {
@@ -255,9 +258,46 @@ public final class Relics implements Listener, TabExecutor {
         return item != null && !item.isEmpty() && item.getPersistentDataContainer().has(POUCH);
     }
 
+    /** The one arrow that the endless bow needs, or the game wouldn't let them shoot. */
+    private static ItemStack createArrow() {
+        ItemStack arrow = new ItemStack(Material.ARROW);
+        arrow.editMeta(meta -> {
+            meta.displayName(Component.text("Endless Arrow", NamedTextColor.AQUA).decoration(TextDecoration.ITALIC, false));
+            meta.setLore(Lore.wrap(ChatColor.GRAY, "", "Belongs to the Endless Bow."));
+            meta.setMaxStackSize(1);
+            meta.getPersistentDataContainer().set(ARROW, PersistentDataType.BOOLEAN, true);
+        });
+        return arrow;
+    }
+
+    private static boolean isArrow(ItemStack item) {
+        return item != null && !item.isEmpty() && item.getPersistentDataContainer().has(ARROW);
+    }
+
+    private void checkArrow(Player player) {
+        PlayerInventory inventory = player.getInventory();
+        boolean needed = Arrays.stream(inventory.getContents()).anyMatch(item -> isUsable(player, item, Relic.ENDLESS_BOW));
+        if (isArrow(player.getItemOnCursor())) {
+            if (needed) return;
+            player.setItemOnCursor(null);
+        }
+        for (int slot = 0; slot < inventory.getSize(); slot++) {
+            if (!isArrow(inventory.getItem(slot))) continue;
+            if (!needed) inventory.setItem(slot, null);
+            needed = false;
+        }
+        if (needed) inventory.addItem(createArrow());
+    }
+
     /** Whether this has to stay with the player who has it. */
     static boolean isBound(ItemStack item) {
-        return Relic.isRelic(item) || isPouch(item);
+        return Relic.isRelic(item) || isPouch(item) || isArrow(item) || item != null && !item.isEmpty() && item.getPersistentDataContainer().has(BOUND);
+    }
+
+    /** Makes something else stay with whoever has it too. */
+    static ItemStack bind(ItemStack item) {
+        item.editMeta(meta -> meta.getPersistentDataContainer().set(BOUND, PersistentDataType.BOOLEAN, true));
+        return item;
     }
 
     // ---------------------------------------------------------------- Keeping them with their player
@@ -277,7 +317,7 @@ public final class Relics implements Listener, TabExecutor {
     public void onDrop(PlayerDropItemEvent event) {
         if (!isBound(event.getItemDrop().getItemStack())) return;
         event.setCancelled(true);
-        event.getPlayer().sendActionBar(Component.text("Relics stay with you. Return them to the vault at spawn", NamedTextColor.RED));
+        event.getPlayer().sendActionBar(Component.text(LentItems.isLent(event.getItemDrop().getItemStack()) ? "That's only borrowed" : "Relics stay with you. Return them to the vault at spawn", NamedTextColor.RED));
     }
 
     private static boolean isBundle(ItemStack item) {
@@ -458,7 +498,7 @@ public final class Relics implements Listener, TabExecutor {
     @Override
     public List<String> onTabComplete(CommandSender sender, Command command, String label, String[] args) {
         if (!command.getName().equals("relics")) return List.of();
-        List<String> options = args.length == 1 ? List.of("limit") : args.length == 2 && args[0].equalsIgnoreCase("limit") ? List.of("off", "3", "5") : List.of();
+        List<String> options = args.length == 1 ? List.of("take", "limit") : args.length == 2 && args[0].equalsIgnoreCase("limit") ? List.of("off", "3", "5") : List.of();
         return options.stream().filter(option -> option.startsWith(args[args.length - 1].toLowerCase())).toList();
     }
 }
