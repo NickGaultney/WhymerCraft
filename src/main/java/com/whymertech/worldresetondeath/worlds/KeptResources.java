@@ -26,7 +26,7 @@ import org.bukkit.inventory.ItemStack;
 
 import io.papermc.paper.block.TileStateInventoryHolder;
 
-/** The handicap that saves some of what players have mined for their next run. Amounts are in nuggets until they're handed out. */
+/** The handicap that saves some of what players mine for all of their next runs. What they have is counted in nuggets, and what's saved in items. */
 public final class KeptResources {
 
     private static final int SLOTS = 27;
@@ -74,8 +74,16 @@ public final class KeptResources {
         }
     }
 
-    public static Map<Material, Integer> share(Map<Material, Integer> total, int percent) {
-        return Resources.share(total, percent);
+    /**
+     * @param saved what the run started with
+     * @param total what there was at the end of it, in nuggets
+     * @return what the next run starts with
+     */
+    public static Map<Material, Integer> add(Map<Material, Integer> saved, Map<Material, Integer> total, int percent) {
+        Map<Material, Integer> sum = new EnumMap<>(Material.class);
+        sum.putAll(saved);
+        Resources.share(Resources.withoutSaved(total, saved), percent).forEach((resource, amount) -> sum.merge(resource, amount, Integer::sum));
+        return sum;
     }
 
     /**

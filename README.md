@@ -178,7 +178,7 @@ Players open the menu with the eye of ender in the lobby. It has the roles, the 
 | `/handicap calm <nights>` | No augments or extra difficulty for the first nights |
 | `/handicap respawn <nights>` | Everyone respawns for the first nights |
 | `/handicap base <potions>` | A home base at spawn that can revive dead players. `off` to turn it off |
-| `/handicap resources <percent>` | That much of everyone's ores, metals, gems, coal and redstone is in a chest near spawn in the next run. `off` to turn it off |
+| `/handicap resources <percent>` | When a run ends, that much of the ores, metals, gems, coal and redstone everyone found in it is added to what every next run starts with, in a chest near spawn. What was saved before always stays. `off` to turn it off and start over |
 | `/handicap <player> respawn on` | One player always respawns |
 | `/handicap <player> damage <percent>` | One player takes less damage |
 | `/minerspawn underground` or `spawn` | Where Miners start |

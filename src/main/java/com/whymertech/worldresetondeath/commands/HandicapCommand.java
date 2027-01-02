@@ -73,7 +73,7 @@ public class HandicapCommand implements TabExecutor {
                 + (now + later > 0 ? " " + handicap.description(now > 0 ? now : later) : ""));
         }
         sender.sendMessage("Home base (" + BASE + "): " + describeBase(gameManager.getHomeBasePotions()) + " in this run, " + describeBase(gameManager.getHomeBasePotionsForNewRuns()) + " for new runs.");
-        sender.sendMessage("Saved resources (" + RESOURCES + "): " + (gameManager.getSavedResources() == 0 ? "off" : gameManager.getSavedResources() + "% of what everyone mined goes to the next run") + ".");
+        sender.sendMessage("Saved resources (" + RESOURCES + "): " + (gameManager.getSavedResources() == 0 ? "off" : gameManager.getSavedResources() + "% of what everyone mines is added to what every next run starts with") + ".");
         var players = gameManager.getPlayerHandicaps().values();
         sender.sendMessage("Players with a handicap: " + (players.isEmpty() ? "none" : ""));
         players.forEach(player -> sender.sendMessage("- " + player.name() + ": " + player.describe()));
@@ -109,7 +109,7 @@ public class HandicapCommand implements TabExecutor {
         int percent = value.equalsIgnoreCase("off") ? 0 : value.equalsIgnoreCase("on") ? DEFAULT_RESOURCES : parse(value.replace("%", ""), 100);
         if (percent < 0) return false;
         gameManager.setSavedResources(percent);
-        Bukkit.broadcastMessage("Handicap: Saved resources " + (percent == 0 ? "are now off." : "are now " + percent + "%. When a run ends, that much of everyone's ores, metals, gems, coal and redstone is in a chest at the next start."));
+        Bukkit.broadcastMessage("Handicap: Saved resources " + (percent == 0 ? "are now off. What was saved is gone when this run ends." : "are now " + percent + "%. When a run ends, that much of the ores, metals, gems, coal and redstone everyone found in it is added to what every next run starts with."));
         return true;
     }
 

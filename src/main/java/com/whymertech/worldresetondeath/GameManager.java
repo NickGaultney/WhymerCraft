@@ -461,7 +461,7 @@ public class GameManager {
 
     // ---------------------------------------------------------------- Saved resources
 
-    /** How much of what players have mined they get back in the next run, in percent. */
+    /** How much of what players mine in a run is added to what every next run starts with, in percent. */
     public int getSavedResources() {
         return gameLog.getInt("handicaps.resources", 0);
     }
@@ -477,11 +477,21 @@ public class GameManager {
         this.otherResources = otherResources;
     }
 
-    /** Adds up what everyone had at the end of the run. Nobody got to what was saved before if nobody went in. */
+    /** What the current run started with, or will start with if nobody went in yet. It never gets less, unless the handicap is off. */
+    private Map<Material, Integer> readSavedResources() {
+        Map<Material, Integer> resources = new EnumMap<>(Material.class);
+        var saved = gameLog.getConfigurationSection("saved_resources");
+        if (saved != null) saved.getKeys(false).forEach(type -> resources.put(Material.valueOf(type), saved.getInt(type)));
+        return resources;
+    }
+
+    /** Adds a part of what everyone found in this run to what the next run starts with. */
     private void saveResources() {
         if (!hasBeenEntered()) return;
-        gameLog.set("saved_resources", null);
-        if (getSavedResources() == 0) return;
+        if (getSavedResources() == 0) {
+            gameLog.set("saved_resources", null);
+            return;
+        }
 
         Map<Material, Integer> total = new EnumMap<>(Material.class);
         KeptResources.count(objectiveManager.getGlobalInventory(), total);
@@ -497,7 +507,7 @@ public class GameManager {
         }
         KeptResources.countWorlds(worlds, gameWorlds(), total);
         otherResources.accept(total);
-        KeptResources.share(total, getSavedResources()).forEach((type, amount) -> gameLog.set("saved_resources." + type.name(), amount));
+        KeptResources.add(readSavedResources(), total, getSavedResources()).forEach((type, amount) -> gameLog.set("saved_resources." + type.name(), amount));
     }
 
     /** Remembers what someone who leaves carries, because nobody can look in their inventory until they're back. */
@@ -511,17 +521,13 @@ public class GameManager {
     }
 
     private void handOutSavedResources() {
-        var saved = gameLog.getConfigurationSection("saved_resources");
-        if (saved == null) return;
-        Map<Material, Integer> resources = new EnumMap<>(Material.class);
-        saved.getKeys(false).forEach(type -> resources.put(Material.valueOf(type), saved.getInt(type)));
-        gameLog.set("saved_resources", null);
+        Map<Material, Integer> resources = readSavedResources();
         if (resources.isEmpty()) return;
 
         Location spawn = getGameSpawnLocation();
         List<Block> chests = KeptResources.putDown(worlds, resources, homeBase == null ? null : homeBase.chest(), spawn);
         Block chest = chests.isEmpty() ? spawn.getBlock() : chests.getFirst();
-        Component message = Component.text("Saved from the last run: " + KeptResources.describe(resources) + ". It's in " + (chests.size() > 1 ? chests.size() + " chests" : "a chest")
+        Component message = Component.text("Saved from earlier runs: " + KeptResources.describe(resources) + ". It's in " + (chests.size() > 1 ? chests.size() + " chests" : "a chest")
             + " near spawn, at " + chest.getX() + " " + chest.getY() + " " + chest.getZ() + ".", NamedTextColor.AQUA);
         Bukkit.broadcast(message);
     }
