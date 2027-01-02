@@ -94,8 +94,8 @@ commands:
     description: Choose where the characters stand that explain the game in the lobby
     usage: /guide <place <name> | remove <name> | list>
   training:
-    description: Try roles and relics in a room of your own, without risking anything
-    usage: /training [leave | relics | <role> | invite <player> | join <player>]
+    description: Try roles, relics and trials in a room of your own, without risking anything
+    usage: /training [leave | first | yard | relics | graveyard | street | trials | trial <name> | <role> | invite <player> | join <player>]
   spawn:
     description: Show where spawn is and point towards it
     usage: /spawn

@@ -343,6 +343,7 @@ public class FarmerRole extends GenericRole implements Listener {
         block.setBlockData(crop);
         block.getWorld().playSound(block.getLocation(), Sound.ITEM_CROP_PLANT, 1.0f, 1.0f);
         player.swingMainHand();
+        SkillEvent.call(player, SkillEvent.Skill.HARVEST);
     }
 
     public void startGreenThumb(Plugin plugin) {
@@ -414,6 +415,7 @@ public class FarmerRole extends GenericRole implements Listener {
         location.getWorld().playSound(location, Sound.BLOCK_GRASS_PLACE, 1.0f, 0.8f);
         scarecrows.add(scarecrow);
         drawMonsters();
+        SkillEvent.call(player, SkillEvent.Skill.PLACE_SCARECROW);
         Bukkit.getScheduler().runTaskLater(Bukkit.getPluginManager().getPlugin("worldresetondeath"), () -> {
             scarecrows.remove(scarecrow);
             for (Entity entity : scarecrow.getNearbyEntities(2 * SCARECROW_RADIUS, 2 * SCARECROW_RADIUS, 2 * SCARECROW_RADIUS)) {

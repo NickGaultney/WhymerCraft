@@ -8,6 +8,7 @@ import net.kyori.adventure.text.format.NamedTextColor;
 import org.bukkit.Material;
 import org.bukkit.Particle;
 import org.bukkit.Sound;
+import org.bukkit.entity.LivingEntity;
 import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
@@ -71,6 +72,7 @@ public class GluttonRole extends GenericRole implements Listener {
         glutton.getWorld().playSound(glutton.getLocation(), Sound.ENTITY_GENERIC_EAT, 1.0f, 1.0f);
         heal(glutton, HEALS_SELF);
         healFans(glutton, food);
+        SkillEvent.call(glutton, SkillEvent.Skill.EAT_FAVORITE);
     }
 
     /** Eating something normally counts too. If nobody likes it, this tells them what somebody does like. */
@@ -79,34 +81,41 @@ public class GluttonRole extends GenericRole implements Listener {
         Player glutton = event.getPlayer();
         if (!event.getItem().getType().isEdible() || !(gameManager.getRole(glutton) instanceof GluttonRole)) return;
         heal(glutton, HEALS_SELF);
-        if (healFans(glutton, event.getItem().getType())) return;
+        SkillEvent.call(glutton, SkillEvent.Skill.EAT_MEAL);
+        if (healFans(glutton, event.getItem().getType())) {
+            SkillEvent.call(glutton, SkillEvent.Skill.EAT_FAVORITE);
+            return;
+        }
 
-        List<Player> teammates = gameManager.getTeammates(glutton);
+        List<LivingEntity> teammates = gameManager.getPatients(glutton);
         if (teammates.isEmpty()) return;
-        Player teammate = teammates.get(ThreadLocalRandom.current().nextInt(teammates.size()));
-        glutton.sendActionBar(Component.text(teammate.getName() + "'s favorite food: ", NamedTextColor.YELLOW)
-            .append(Component.translatable(gameManager.getRole(teammate).favoriteFood().translationKey(), NamedTextColor.GOLD)));
+        LivingEntity teammate = teammates.get(ThreadLocalRandom.current().nextInt(teammates.size()));
+        String name = nameOf(teammate);
+        glutton.sendActionBar(Component.text(Character.toUpperCase(name.charAt(0)) + name.substring(1) + "'s favorite food: ", NamedTextColor.YELLOW)
+            .append(Component.translatable(gameManager.favoriteFoodOf(teammate).translationKey(), NamedTextColor.GOLD)));
+        SkillEvent.call(glutton, SkillEvent.Skill.FIND_FAVORITE);
     }
 
     /** Teammates whose favorite food this is. */
-    private List<Player> fans(Player glutton, Material food) {
-        return gameManager.getTeammates(glutton).stream()
-            .filter(player -> gameManager.getRole(player).favoriteFood() == food).toList();
+    private List<LivingEntity> fans(Player glutton, Material food) {
+        return gameManager.getPatients(glutton).stream().filter(teammate -> gameManager.favoriteFoodOf(teammate) == food).toList();
     }
 
     private boolean healFans(Player glutton, Material food) {
-        List<Player> fans = fans(glutton, food);
-        for (Player fan : fans) {
+        List<LivingEntity> fans = fans(glutton, food);
+        for (LivingEntity fan : fans) {
             heal(fan, HEALS);
             fan.getWorld().spawnParticle(Particle.HEART, fan.getEyeLocation(), 6, 0.5, 0.3, 0.5);
-            fan.playSound(fan.getLocation(), Sound.ENTITY_PLAYER_BURP, 1.0f, 1.0f);
-            fan.sendActionBar(Component.text(glutton.getName() + " ate your favorite food and healed you", NamedTextColor.GREEN));
-            glutton.sendActionBar(Component.text("You healed " + fan.getName(), NamedTextColor.GREEN));
+            if (fan instanceof Player player) {
+                player.playSound(player.getLocation(), Sound.ENTITY_PLAYER_BURP, 1.0f, 1.0f);
+                player.sendActionBar(Component.text(glutton.getName() + " ate your favorite food and healed you", NamedTextColor.GREEN));
+            }
+            glutton.sendActionBar(Component.text("You healed " + nameOf(fan), NamedTextColor.GREEN));
         }
         if (fans.isEmpty()) return false;
 
-        for (Player teammate : gameManager.getTeammates(glutton)) {
-            glutton.setCooldown(gameManager.getRole(teammate).favoriteFood(), FAVORITE_TICKS);
+        for (LivingEntity teammate : gameManager.getPatients(glutton)) {
+            glutton.setCooldown(gameManager.favoriteFoodOf(teammate), FAVORITE_TICKS);
         }
         return true;
     }

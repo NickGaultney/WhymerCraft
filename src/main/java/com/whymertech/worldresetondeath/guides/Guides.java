@@ -134,6 +134,15 @@ public final class Guides implements Listener, TabExecutor {
         }
     }
 
+    /** Where someone stands who talks to The Coach, or null if they aren't in the lobby. */
+    public Location inFrontOfCoach() {
+        Location coach = places.get(Guide.COACH);
+        if (coach == null) return null;
+        Location place = coach.clone().add(coach.getDirection().multiply(2));
+        if (!place.getBlock().isPassable() || !place.clone().add(0, 1, 0).getBlock().isPassable()) return null;
+        return place.setDirection(coach.toVector().subtract(place.toVector()));
+    }
+
     private void removeCharacter(Guide guide) {
         Character character = characters.remove(guide);
         if (character != null) character.remove();

@@ -76,6 +76,7 @@ public class TrapperAllies implements Listener {
         }
         allies.put(lastUser, new Ally(mob, lastUser, Bukkit.getCurrentTick() + FIGHTS_FOR));
         trapper.sendActionBar(mob.name().color(NamedTextColor.GREEN).append(Component.text(" fights for you for 60 seconds")));
+        SkillEvent.call(trapper, SkillEvent.Skill.LET_OUT);
     }
 
     @EventHandler

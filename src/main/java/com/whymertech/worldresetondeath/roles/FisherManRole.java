@@ -297,7 +297,9 @@ public class FisherManRole extends GenericRole implements Listener {
             Role playRole = super.gameManager.getRole(player);
             // Check if the player has the fisherman role
             if (playRole instanceof FisherManRole) {
-                ItemStack drop = rollDrop(useBait(event), countCatch(player));
+                boolean baited = useBait(event);
+                if (baited) SkillEvent.call(player, SkillEvent.Skill.FISH_WITH_BAIT);
+                ItemStack drop = rollDrop(baited, countCatch(player));
                 if (drop != null) unluckyCatches.remove(player.getUniqueId());
                 if (drop != null && event.getCaught() instanceof Item caught) {
                     caught.setItemStack(drop);
@@ -339,7 +341,7 @@ public class FisherManRole extends GenericRole implements Listener {
     public void onReelIn(PlayerFishEvent event) {
         if (event.getState() != PlayerFishEvent.State.CAUGHT_ENTITY) return;
         Player player = event.getPlayer();
-        if (!(event.getCaught() instanceof LivingEntity caught) || !(caught instanceof Mob || caught instanceof Player)) return;
+        if (!(event.getCaught() instanceof LivingEntity caught) || !(caught instanceof Mob || gameManager.getPatients(player).contains(caught))) return;
         if (!(gameManager.getRole(player) instanceof FisherManRole) || !gameManager.canUseAbilities(player) || Arenas.isBoss(caught)) return;
         if (caught instanceof Player teammate && (teammate.isSneaking() || !gameManager.canUseAbilities(teammate))) return;
         if (caught.getLocation().distance(player.getLocation()) > REEL_RANGE) return;
@@ -351,6 +353,7 @@ public class FisherManRole extends GenericRole implements Listener {
         }
         lastReels.put(player.getUniqueId(), Bukkit.getCurrentTick());
 
+        SkillEvent.call(player, SkillEvent.Skill.YANK);
         // The game gives its own small pull right after this
         player.getWorld().playSound(player.getLocation(), Sound.ENTITY_FISHING_BOBBER_RETRIEVE, 1.0f, 0.6f);
         caught.leaveVehicle();
@@ -572,6 +575,7 @@ public class FisherManRole extends GenericRole implements Listener {
         FishHook hook = player.getFishHook();
         if (hook != null && mob.equals(hook.getHookedEntity()) && gameManager.getRole(player) instanceof FisherManRole) {
             event.setDamage(event.getDamage() * HOOKED_DAMAGE);
+            SkillEvent.call(player, SkillEvent.Skill.HIT_ON_HOOK);
         }
     }
 

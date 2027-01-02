@@ -13,6 +13,7 @@ import org.bukkit.attribute.Attribute;
 import org.bukkit.attribute.AttributeInstance;
 import org.bukkit.attribute.AttributeModifier;
 import org.bukkit.enchantments.Enchantment;
+import org.bukkit.entity.LivingEntity;
 import org.bukkit.entity.Player;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.meta.EnchantmentStorageMeta;
@@ -221,12 +222,16 @@ public class GenericRole implements Role {
         }
     }
 
-    protected static double missingHealth(Player player) {
-        return player.getAttribute(Attribute.MAX_HEALTH).getValue() - player.getHealth();
+    protected static double missingHealth(LivingEntity entity) {
+        return entity.getAttribute(Attribute.MAX_HEALTH).getValue() - entity.getHealth();
     }
 
-    protected static void heal(Player player, double amount) {
-        player.setHealth(player.getHealth() + Math.min(amount, missingHealth(player)));
+    protected static void heal(LivingEntity entity, double amount) {
+        entity.setHealth(entity.getHealth() + Math.min(amount, missingHealth(entity)));
+    }
+
+    protected static String nameOf(LivingEntity teammate) {
+        return teammate instanceof Player ? teammate.getName() : "your teammate";
     }
 
     /** Creates an item that does something special for a role. It can't be used in crafting. */

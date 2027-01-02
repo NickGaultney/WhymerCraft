@@ -12,6 +12,7 @@ import org.bukkit.Material;
 import org.bukkit.Particle;
 import org.bukkit.Sound;
 import org.bukkit.enchantments.Enchantment;
+import org.bukkit.entity.LivingEntity;
 import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.Listener;
@@ -78,11 +79,12 @@ public class BloodMedicRole extends GenericRole implements Listener {
 
         if (!wearsHealingArmor(medic)) {
             tell(medic, "You need to wear all of your healing armor", NamedTextColor.RED);
+            SkillEvent.call(medic, SkillEvent.Skill.HEAL_WITHOUT_ARMOR);
             return;
         }
 
-        Player patient = gameManager.getTeammates(medic).stream()
-            .filter(player -> missingHealth(player) > 0)
+        LivingEntity patient = gameManager.getPatients(medic).stream()
+            .filter(teammate -> missingHealth(teammate) > 0)
             .max(Comparator.comparingDouble(GenericRole::missingHealth)).orElse(null);
         if (patient == null) {
             tell(medic, "Nobody needs healing", NamedTextColor.YELLOW);
@@ -98,10 +100,12 @@ public class BloodMedicRole extends GenericRole implements Listener {
         medic.playSound(medic.getLocation(), Sound.ENTITY_PLAYER_HURT, 0.6f, 1.0f);
         heal(patient, HEALS);
         patient.getWorld().spawnParticle(Particle.HEART, patient.getEyeLocation(), 6, 0.5, 0.3, 0.5);
-        patient.playSound(patient.getLocation(), Sound.BLOCK_AMETHYST_BLOCK_CHIME, 1.0f, 1.0f);
-
-        tell(medic, "You healed " + patient.getName(), NamedTextColor.GREEN);
-        tell(patient, medic.getName() + " healed you", NamedTextColor.GREEN);
+        tell(medic, "You healed " + nameOf(patient), NamedTextColor.GREEN);
+        if (patient instanceof Player player) {
+            player.playSound(player.getLocation(), Sound.BLOCK_AMETHYST_BLOCK_CHIME, 1.0f, 1.0f);
+            tell(player, medic.getName() + " healed you", NamedTextColor.GREEN);
+        }
+        SkillEvent.call(medic, SkillEvent.Skill.HEAL_TEAMMATE);
     }
 
     @EventHandler(ignoreCancelled = true)

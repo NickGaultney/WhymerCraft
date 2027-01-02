@@ -29,6 +29,6 @@ final class VoidGenerator extends ChunkGenerator {
 
     @Override
     public Location getFixedSpawnLocation(World world, Random random) {
-        return new Location(world, 0.5, TrainingRoom.HEIGHT + 1, 0.5); // Looking for a safe place would take forever
+        return new Location(world, 0.5, Area.HEIGHT + 1, 0.5); // Looking for a safe place would take forever
     }
 }

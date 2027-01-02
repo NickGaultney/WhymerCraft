@@ -11,6 +11,7 @@ import org.bukkit.block.BlockFace;
 import org.bukkit.configuration.ConfigurationSection;
 import org.bukkit.configuration.InvalidConfigurationException;
 import org.bukkit.configuration.file.YamlConfiguration;
+import org.bukkit.entity.LivingEntity;
 import org.bukkit.entity.Player;
 import org.bukkit.potion.PotionEffect;
 
@@ -768,6 +769,18 @@ public class GameManager {
         return Bukkit.getOnlinePlayers().stream()
             .filter(other -> !other.equals(player) && isPlaying(other) && getRole(other) != null)
             .map(Player.class::cast).toList();
+    }
+
+    /** Everyone that a role can help. Whoever practices also has someone who stands there in place of another player. */
+    public List<LivingEntity> getPatients(Player player) {
+        List<LivingEntity> patients = new ArrayList<>(getTeammates(player));
+        LivingEntity standIn = isTraining(player) ? training.getStandIn(player) : null;
+        if (standIn != null) patients.add(standIn);
+        return patients;
+    }
+
+    public Material favoriteFoodOf(LivingEntity teammate) {
+        return teammate instanceof Player player ? getRole(player).favoriteFood() : Training.STAND_IN_FOOD;
     }
 
     /** Whether anyone has ever been in the current run, even if they've left it again. */

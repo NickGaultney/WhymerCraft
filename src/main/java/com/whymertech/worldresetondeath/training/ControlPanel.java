@@ -5,6 +5,8 @@ import com.whymertech.worldresetondeath.Lore;
 import com.whymertech.worldresetondeath.MenuIcon;
 import com.whymertech.worldresetondeath.Plugin;
 import com.whymertech.worldresetondeath.listeners.LobbyItemListener;
+import com.whymertech.worldresetondeath.trials.PracticeTrial;
+import com.whymertech.worldresetondeath.trials.Trial;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -37,7 +39,7 @@ import org.bukkit.persistence.PersistentDataType;
 /** The two items that everyone has in a training room, and the menus behind them. */
 final class ControlPanel implements Listener {
 
-    private enum Page { MAIN, ROLES, INVITE, SUPPLIES }
+    private enum Page { MAIN, ROLES, INVITE, TRIALS }
 
     private record Menu(Page page, List<Runnable> actions) implements InventoryHolder {
         @Override
@@ -98,11 +100,22 @@ final class ControlPanel implements Listener {
         return item == null || item.isEmpty() ? null : item.getPersistentDataContainer().get(KEY, PersistentDataType.STRING);
     }
 
-    /** Puts both where they belong. Whatever is there instead goes somewhere else, if there's room. */
-    static void giveItems(Player player) {
+    /**
+     * Puts both where they belong. Whatever is there instead goes somewhere else, if there's room.
+     *
+     * @param hasPanel whether they get more than the one to leave
+     */
+    static void giveItems(Player player, boolean hasPanel) {
         PlayerInventory inventory = player.getInventory();
-        put(inventory, PANEL_SLOT, PANEL, () -> createItem(Material.COMPARATOR, PANEL, "Control Panel", "Right-click to change your role, call monsters and everything else."));
+        if (hasPanel) put(inventory, PANEL_SLOT, PANEL, () -> createItem(Material.COMPARATOR, PANEL, "Control Panel", "Right-click to change your role, call monsters and everything else."));
+        else take(inventory, PANEL);
         put(inventory, LEAVE_SLOT, LEAVE, () -> createItem(Material.BARRIER, LEAVE, "Back to where you were", "Right-click to leave. You get everything back that you had before."));
+    }
+
+    private static void take(PlayerInventory inventory, String id) {
+        for (int slot = 0; slot < inventory.getSize(); slot++) {
+            if (id.equals(idOf(inventory.getItem(slot)))) inventory.setItem(slot, null);
+        }
     }
 
     private static void put(PlayerInventory inventory, int place, String id, Supplier<ItemStack> item) {
@@ -171,30 +184,57 @@ final class ControlPanel implements Listener {
         }
     }
 
+    /** Whether one of the menus is in the way of everything else. */
+    static boolean isOpenFor(Player player) {
+        return player.getOpenInventory().getTopInventory().getHolder(false) instanceof Menu;
+    }
+
     void open(Player player) {
         Practice practice = training.practiceOf(player);
+        Area area = practice.area;
         TrainingRoom room = practice.room;
         Builder menu = new Builder(Page.MAIN, "Control Panel");
 
         menu.button(0, LobbyItemListener.icons().getOrDefault(training.menuName(practice.role), Material.PLAYER_HEAD), "Role: " + training.menuName(practice.role),
             "Click to change it. Ones you haven't unlocked work here too.", () -> openRoles(player));
-        menu.button(1, Material.CHEST, "Supplies", "Food, tools and everything else that you may need to try something.", () -> openSupplies(player));
-        menu.button(2, Material.NETHER_STAR, "Relics", "Go to the hall with every relic. Click on a stand to take one or put it back.", () -> training.moveTo(player, Yard.HALL_START, 0));
-        menu.button(3, Material.FEATHER, "High platform", "Go 30 blocks up, to jump or fly from there.", () -> training.moveTo(player, Yard.PLATFORM, 0));
-        menu.button(5, Material.GOLDEN_APPLE, "Full health and food", "", () -> training.refresh(practice));
-        menu.button(6, Material.CLOCK, "No more waiting", "Everything that you have to wait for is ready again.", () -> training.makeReady(player));
+        menu.button(1, Material.CHEST, "Supplies", "Food, tools and everything else that you may need to try something.", () -> {
+            if (!training.isBusy(player)) openSupplies(player);
+        });
+        menu.button(2, Material.NETHER_STAR, "Relics", "Go to the hall with every relic. Click on a stand to take one or put it back.", () -> training.go(player, Yard.HALL_START));
+        menu.button(3, Material.FEATHER, "High platform", "Go 30 blocks up, to jump or fly from there.", () -> training.go(player, Yard.PLATFORM));
+        menu.button(5, Material.GOLDEN_APPLE, "Full health and food", "", () -> {
+            if (!training.isBusy(player)) training.refresh(practice);
+        });
+        menu.button(6, Material.CLOCK, "No more waiting", "Everything that you have to wait for is ready again.", () -> {
+            if (!training.isBusy(player)) training.makeReady(player);
+        });
         boolean isOwner = room.owner.equals(player.getUniqueId());
         menu.button(7, Material.TNT, "Start the room over", isOwner ? "Everything in it is like new again. Takes a few seconds." : "Only whoever's room this is can do that.", () -> training.startOver(player));
         menu.button(8, Material.PLAYER_HEAD, "Invite someone", "Up to " + Training.MOST_PLAYERS + " players can be in a room.", () -> openInvite(player));
 
-        for (int i = 0; i < MONSTER_SLOTS.length; i++) {
-            EntityType type = MONSTER_ORDER.get(i);
-            menu.button(MONSTER_SLOTS[i], MONSTERS.get(type), nameOf(type), "Click to call " + (room.monsterCount == 1 ? "one." : room.monsterCount + " of them."), () -> {
-                if (!room.spawn(type)) player.sendActionBar(Component.text("There are too many monsters already", NamedTextColor.RED));
+        menu.button(10, Material.TARGET, "Role yard", "Something to try for every role.", () -> training.go(player, Yard.START));
+        menu.button(11, Material.ROTTEN_FLESH, "Graveyard", "Practice how to bring someone back who's dead.", () -> training.go(player, Graveyard.START));
+        menu.button(12, Material.TORCH, "Night street", "See where ambushes come from, and keep them away with light.", () -> training.go(player, Street.START));
+        menu.button(13, Material.LEATHER_BOOTS, "First steps", "A whole run in 5 minutes, for someone new.", () -> training.go(player, FirstSteps.START));
+        menu.button(14, Material.TRIDENT, "Practice a trial", "Nothing to lose, and nothing to win.", () -> openTrials(player));
+        if (area instanceof Yard) {
+            boolean learning = practice.lesson != null;
+            menu.button(16, Material.WRITABLE_BOOK, learning ? "Skip the tasks" : "Show me the tasks", learning ? "Just try whatever you want. You can come back to them here." : "3 things to try with your role.", () -> {
+                player.closeInventory();
+                if (learning) training.lessons().stop(practice);
+                else training.lessons().begin(practice);
             });
         }
-        menu.button(33, Material.ARMOR_STAND, "Dummy", "Stands still, and shows how much damage you do.", room::putDummy);
-        menu.button(34, Material.STRUCTURE_VOID, "Remove all monsters", "", room::removeMonsters);
+
+        // A trial brings its own
+        for (int i = 0; i < MONSTER_SLOTS.length && !(area instanceof TrialGround); i++) {
+            EntityType type = MONSTER_ORDER.get(i);
+            menu.button(MONSTER_SLOTS[i], MONSTERS.get(type), nameOf(type), "Click to call " + (room.monsterCount == 1 ? "one." : room.monsterCount + " of them."), () -> {
+                if (!area.spawn(type)) player.sendActionBar(Component.text("There are too many monsters already", NamedTextColor.RED));
+            });
+        }
+        if (area instanceof Yard yard) menu.button(33, Material.ARMOR_STAND, "Dummy", "Stands still, and shows how much damage you do.", yard::putDummy);
+        if (!(area instanceof TrialGround)) menu.button(34, Material.STRUCTURE_VOID, "Remove all monsters", "", area::removeMonsters);
 
         menu.button(37, count(Material.BONE, "Monsters at once: " + room.monsterCount, "From 1 to 5.", room.monsterCount), () -> {
             room.monsterCount = room.monsterCount % 5 + 1;
@@ -202,7 +242,7 @@ final class ControlPanel implements Listener {
         });
         menu.button(38, Material.SKELETON_SKULL, "Monsters are like on night " + nightOf(room), strength(room), () -> {
             room.nights = NIGHTS[(indexOfNight(room) + 1) % NIGHTS.length];
-            room.updateMonsters();
+            area.updateMonsters();
             open(player);
         });
         menu.button(39, room.night ? Material.BLACK_BED : Material.SUNFLOWER, room.night ? "It's night" : "It's day", "Click to change it.", () -> {
@@ -266,6 +306,18 @@ final class ControlPanel implements Listener {
             i++;
         }
         menu.button(45, Material.COMPARATOR, "Back to the control panel", "", () -> open(player));
+        player.openInventory(menu.inventory);
+    }
+
+    void openTrials(Player player) {
+        Builder menu = new Builder(Page.TRIALS, "Practice a trial");
+        int i = 0;
+        for (Trial trial : PracticeTrial.allowedFor(player)) {
+            menu.button(10 + i / 7 * 9 + i % 7, trial.prize().material(), trial.title(), trial.goal() + " Good to have: " + trial.bring() + ".", () -> training.go(player, TrialGround.START.with(trial)));
+            i++;
+        }
+        menu.button(45, Material.COMPARATOR, "Back to the control panel", "", () -> open(player));
+        menu.button(49, Material.PAPER, "What about the others?", "These work like in a run. Every other trial has to be faced for real.", () -> {});
         player.openInventory(menu.inventory);
     }
 

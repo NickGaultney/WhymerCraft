@@ -72,6 +72,7 @@ public class BarbarianRole extends GenericRole implements Listener {
         if (!isRoleItem(player.getInventory().getItemInMainHand(), LIFE_DRAIN_SWORD)) return;
         if (!(gameManager.getRole(player) instanceof BarbarianRole)) return;
 
+        if (missingHealth(player) > 0) SkillEvent.call(player, SkillEvent.Skill.DRAIN_LIFE);
         heal(player, Math.min(event.getFinalDamage(), target.getHealth()) * LIFE_DRAIN);
     }
 

@@ -88,6 +88,11 @@ public abstract class Fight {
 
     protected abstract World world();
 
+    /** The run may end in the middle of a fight, and then everyone is moved somewhere else. */
+    protected boolean isWorldThere() {
+        return gameManager.isWorldReady();
+    }
+
     // ---------------------------------------------------------------- Who's in it
 
     public boolean isFighting(Player player) {
@@ -99,7 +104,7 @@ public abstract class Fight {
     }
 
     protected List<Player> fightersNear(Location location, double radius) {
-        return onlineFighters().stream().filter(gameManager::isPlaying)
+        return onlineFighters().stream().filter(gameManager::canUseAbilities)
             .filter(player -> player.getLocation().distanceSquared(location) <= radius * radius).toList();
     }
 
@@ -112,7 +117,7 @@ public abstract class Fight {
     }
 
     protected Player pickFighter() {
-        List<Player> players = onlineFighters().stream().filter(gameManager::isPlaying).toList();
+        List<Player> players = onlineFighters().stream().filter(gameManager::canUseAbilities).toList();
         return players.isEmpty() ? null : players.get(ThreadLocalRandom.current().nextInt(players.size()));
     }
 
@@ -169,7 +174,7 @@ public abstract class Fight {
         boolean over = !isFighting();
         // Players can't be moved until the death event is over
         Bukkit.getScheduler().runTask(plugin, () -> {
-            if (!player.isOnline() || !gameManager.isWorldReady()) return;
+            if (!player.isOnline() || !isWorldThere()) return;
             player.teleport(exit);
             player.setFireTicks(0);
             player.setFreezeTicks(0);
@@ -200,7 +205,7 @@ public abstract class Fight {
             Player player = Bukkit.getPlayer(uuid);
             // A Miner using x-ray can fly through the walls, but always ends up where they started
             if (player != null && player.getGameMode() == GameMode.SPECTATOR && !gameManager.isDead(player)) continue;
-            if (player == null || !gameManager.isPlaying(player) || !isStillIn(player)) {
+            if (player == null || !gameManager.canUseAbilities(player) || !isStillIn(player)) {
                 if (player != null) player.sendMessage(Component.text("You left the fight.", NamedTextColor.RED));
                 removeFighter(uuid);
             }

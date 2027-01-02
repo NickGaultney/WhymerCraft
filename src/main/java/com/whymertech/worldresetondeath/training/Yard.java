@@ -4,8 +4,14 @@ import com.whymertech.worldresetondeath.trials.Relic;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Random;
+import net.kyori.adventure.text.Component;
+import net.kyori.adventure.text.format.NamedTextColor;
 import org.bukkit.Axis;
+import org.bukkit.Bukkit;
+import org.bukkit.Location;
 import org.bukkit.Material;
+import org.bukkit.attribute.Attribute;
+import org.bukkit.block.Block;
 import org.bukkit.block.BlockFace;
 import org.bukkit.block.data.Ageable;
 import org.bukkit.block.data.Bisected;
@@ -15,13 +21,17 @@ import org.bukkit.block.data.Orientable;
 import org.bukkit.block.data.type.Farmland;
 import org.bukkit.block.data.type.Lantern;
 import org.bukkit.block.data.type.Leaves;
+import org.bukkit.entity.Display;
+import org.bukkit.entity.Entity;
+import org.bukkit.entity.Husk;
+import org.bukkit.entity.Interaction;
+import org.bukkit.entity.ItemDisplay;
+import org.bukkit.entity.Mannequin;
+import org.bukkit.inventory.ItemStack;
 import org.bukkit.util.BlockVector;
 
-/**
- * What a training room looks like: a yard with something for every role, and a hall with the relics behind it. Places are
- * counted from the corner of the yard, and 0 is the height of the grass.
- */
-final class Yard {
+/** A yard with something for every role, and a hall with the relics behind it. */
+final class Yard extends Area {
 
     /** The yard is this long and wide. */
     static final int SIZE = 48;
@@ -31,12 +41,20 @@ final class Yard {
     static final int TOP = 43;
 
     /** Where players start, looking at the yard. */
-    static final BlockVector START = new BlockVector(23, 1, 42);
-    static final BlockVector HALL_START = new BlockVector(23, 1, 50);
-    static final BlockVector PLATFORM = new BlockVector(16, 31, 3);
+    static final Spot START = new Spot(Scene.YARD, 23, 1, 42, Spot.NORTH);
+    static final Spot HALL_START = new Spot(Scene.YARD, 23, 1, 50, Spot.SOUTH);
+    static final Spot PLATFORM = new Spot(Scene.YARD, 16, 31, 3, Spot.SOUTH);
     static final BlockVector EXIT = new BlockVector(SIZE, 1, 42);
     static final BlockVector MONSTERS = new BlockVector(23, 1, 22);
     static final BlockVector DUMMY = new BlockVector(20, 1, 37);
+    static final BlockVector STAND_IN = new BlockVector(27, 1, 37);
+    /** In the middle of the water. */
+    static final BlockVector POND = new BlockVector(8, 0, 8);
+
+    static final double DUMMY_HEALTH = 1000;
+    /** What the stand-in likes. Farmers do, too. */
+    static final Material STAND_IN_FOOD = Material.CARROT;
+    private static final double STAND_IN_MAY_MOVE = 4;
 
     private static final int HALL_WEST = 9;
     private static final int HALL_EAST = 38;
@@ -48,36 +66,37 @@ final class Yard {
     private static final Material[] ORES = {Material.COAL_ORE, Material.COPPER_ORE, Material.IRON_ORE, Material.GOLD_ORE, Material.REDSTONE_ORE,
         Material.LAPIS_ORE, Material.DIAMOND_ORE, Material.EMERALD_ORE, Material.NETHER_QUARTZ_ORE, Material.NETHER_GOLD_ORE};
 
-    private static final int WIDTH = SIZE + 2;
-    private static final int LENGTH = END + 2;
-    /** Every block from the lowest layer up, with null for air. */
-    private static BlockData[] blocks;
-
-    private Yard() {}
-
-    static int count() {
-        return WIDTH * LENGTH * (TOP - BOTTOM + 1);
-    }
-
-    static BlockVector place(int index) {
-        return new BlockVector(index % WIDTH - 1, index / (WIDTH * LENGTH) + BOTTOM, index / WIDTH % LENGTH - 1);
-    }
-
-    static BlockData block(int index) {
-        return blocks[index];
-    }
-
     /** Drawing it takes a moment, so that happens before anyone plays. */
-    static void prepare() {
-        if (blocks == null) blocks = draw();
+    private static final Blueprint BLUEPRINT = draw();
+
+    private final List<Interaction> stands = new ArrayList<>();
+    private Husk dummy;
+    private Mannequin standIn;
+
+    Yard(TrainingRoom room) {
+        super(room, Scene.YARD);
     }
 
-    static boolean contains(double x, double y, double z) {
-        return x >= 0 && x < SIZE && z >= 0 && z < END && y > BOTTOM && y < TOP;
+    static void prepare() {} // Loading this class was enough
+
+    @Override
+    Blueprint blueprint() {
+        return BLUEPRINT;
     }
 
-    /** What nobody can change: the walls around it, the bottom, and the hall. */
-    static boolean isFixed(int x, int y, int z) {
+    @Override
+    Spot start() {
+        return START;
+    }
+
+    @Override
+    BlockVector monsterSpot() {
+        return MONSTERS;
+    }
+
+    /** The walls around it, the bottom, and the hall. */
+    @Override
+    boolean isFixed(int x, int y, int z) {
         return x < 0 || x >= SIZE || z < 0 || z >= SIZE || y <= BOTTOM || y >= TOP;
     }
 
@@ -98,14 +117,128 @@ final class Yard {
         return 21;
     }
 
-    // ---------------------------------------------------------------- Drawing it
+    // ---------------------------------------------------------------- What's in it
 
-    private static int index(int x, int y, int z) {
-        return x + 1 + (z + 1) * WIDTH + (y - BOTTOM) * WIDTH * LENGTH;
+    @Override
+    void furnish() {
+        stands.clear();
+        dummy = null;
+        label(EXIT, -0.6, 2.6, "Back to the lobby", NamedTextColor.YELLOW);
+        label(new BlockVector(23, 1, SIZE), 0.5, 3.4, "Relics", NamedTextColor.AQUA);
+        label(new BlockVector(30, 1, 27), 0, 1.2, "25 blocks to the targets", NamedTextColor.WHITE);
+        label(new BlockVector(31, 1, 16), 0, 1.2, "Spread Shot: aim at the middle target", NamedTextColor.YELLOW);
+        Relic[] relics = Relic.values();
+        for (int i = 0; i < Math.min(relics.length, stands()); i++) {
+            Relic relic = relics[i];
+            Location middle = standOn(stand(i), 0);
+            add(world().spawn(middle.clone().add(0, 1.5, 0), ItemDisplay.class, display -> {
+                display.setPersistent(false);
+                display.setItemStack(new ItemStack(relic.material()));
+                display.setBillboard(Display.Billboard.VERTICAL);
+                display.setItemDisplayTransform(ItemDisplay.ItemDisplayTransform.GROUND);
+            }));
+            label(stand(i), 0, 2.1, relic.title(), NamedTextColor.AQUA);
+            stands.add(add(world().spawn(middle, Interaction.class, interaction -> {
+                interaction.setPersistent(false);
+                interaction.setInteractionWidth(1.1f);
+                interaction.setInteractionHeight(2);
+                interaction.setResponsive(true);
+            })));
+        }
+        putStandIn();
     }
 
-    private static BlockData[] draw() {
-        Drawing drawing = new Drawing(new BlockData[count()]);
+    @Override
+    void onRemove() {
+        stands.clear();
+        dummy = null;
+        standIn = null;
+    }
+
+    /** The relic whose stand this is, or null. */
+    Relic relicOf(Entity entity) {
+        int index = entity instanceof Interaction ? stands.indexOf(entity) : -1;
+        return index < 0 ? null : Relic.values()[index];
+    }
+
+    /** One that stands still and says how hard it's hit. */
+    void putDummy() {
+        if (dummy != null) dummy.remove();
+        dummy = world().spawn(standOn(DUMMY, 180), Husk.class, false, husk -> {
+            husk.setPersistent(false);
+            husk.setAdult();
+            husk.setAI(false);
+            husk.setSilent(true);
+            husk.setCanPickupItems(false);
+            husk.getEquipment().clear();
+            husk.getAttribute(Attribute.MAX_HEALTH).setBaseValue(DUMMY_HEALTH);
+            husk.setHealth(DUMMY_HEALTH);
+            husk.customName(Component.text("Hit me!", NamedTextColor.YELLOW));
+            husk.setCustomNameVisible(true);
+        });
+    }
+
+    boolean isDummy(Entity entity) {
+        return entity.equals(dummy);
+    }
+
+    @Override
+    boolean isFurniture(Entity entity) {
+        return isDummy(entity) || super.isFurniture(entity);
+    }
+
+    /** @param damage how much health it loses */
+    void showDamage(double damage) {
+        Husk hit = dummy;
+        hit.customName(Component.text(Math.round(damage * 10) / 10.0 + " damage", NamedTextColor.RED)
+            .append(Component.text(" (" + Math.round(damage * 5) / 10.0 + " hearts)", NamedTextColor.GRAY)));
+        Bukkit.getScheduler().runTask(room.plugin, () -> {
+            if (hit.isValid()) hit.setHealth(DUMMY_HEALTH);
+        });
+    }
+
+    /** Someone to help, for whoever practices alone. */
+    private void putStandIn() {
+        if (standIn != null) standIn.remove();
+        standIn = StandIn.create(standOn(STAND_IN, 180), "Teammate");
+    }
+
+    Mannequin standIn() {
+        return standIn;
+    }
+
+    void hurtStandIn() {
+        if (standIn == null || !standIn.isValid()) putStandIn();
+        standIn.setHealth(6);
+        StandIn.showHealth(standIn);
+    }
+
+    @Override
+    void everySecond() {
+        if (dummy != null && !dummy.isValid()) putDummy();
+        if (standIn == null || !standIn.isValid()) putStandIn();
+        // A Fisherman may have pulled it somewhere
+        if (standIn.isOnGround() && standIn.getLocation().distance(standOn(STAND_IN, 180)) > STAND_IN_MAY_MOVE) standIn.teleport(standOn(STAND_IN, 180));
+        StandIn.showHealth(standIn);
+        grow();
+    }
+
+    /** Nothing grows on its own here, because then everything else would change too. */
+    private void grow() {
+        List<BlockVector> field = field();
+        for (int i = 0; i < 3; i++) {
+            Block block = at(field.get(random.nextInt(field.size())));
+            if (!(block.getBlockData() instanceof Ageable crop) || crop.getAge() == crop.getMaximumAge()) continue;
+            crop.setAge(crop.getAge() + 1);
+            block.setBlockData(crop);
+        }
+    }
+
+    // ---------------------------------------------------------------- Drawing it
+
+    private static Blueprint draw() {
+        Blueprint blueprint = new Blueprint(new BlockVector(-1, BOTTOM, -1), new BlockVector(SIZE, TOP, END));
+        Drawing drawing = new Drawing(blueprint);
         drawing.ground();
         drawing.walls();
         drawing.water();
@@ -116,26 +249,21 @@ final class Yard {
         drawing.targets();
         drawing.house();
         drawing.hall();
-        return drawing.blocks;
+        return blueprint;
     }
 
-    private record Drawing(BlockData[] blocks) {
+    private record Drawing(Blueprint blueprint) {
 
         private void set(int x, int y, int z, BlockData data) {
-            blocks[index(x, y, z)] = data;
+            blueprint.set(x, y, z, data);
         }
 
         private void set(int x, int y, int z, Material type) {
-            set(x, y, z, type.isAir() ? null : type.createBlockData());
+            blueprint.set(x, y, z, type);
         }
 
         private void box(int x1, int y1, int z1, int x2, int y2, int z2, Material type) {
-            BlockData data = type.isAir() ? null : type.createBlockData();
-            for (int x = x1; x <= x2; x++) {
-                for (int y = y1; y <= y2; y++) {
-                    for (int z = z1; z <= z2; z++) set(x, y, z, data);
-                }
-            }
+            blueprint.box(x1, y1, z1, x2, y2, z2, type);
         }
 
         private void ground() {
@@ -153,14 +281,7 @@ final class Yard {
         }
 
         private void walls() {
-            box(-1, TOP, -1, SIZE, TOP, END, Material.BARRIER);
-            for (int y = BOTTOM + 1; y < TOP; y++) {
-                Material type = y <= 0 ? Material.BEDROCK : y <= 3 ? Material.STONE_BRICKS : Material.BARRIER;
-                box(-1, y, -1, SIZE, y, -1, type);
-                box(-1, y, END, SIZE, y, END, type);
-                box(-1, y, -1, -1, y, END, type);
-                box(SIZE, y, -1, SIZE, y, END, type);
-            }
+            blueprint.walls(3, Material.STONE_BRICKS);
             for (Bisected.Half half : Bisected.Half.values()) {
                 BlockData door = Material.IRON_DOOR.createBlockData(data -> {
                     ((Bisected) data).setHalf(half);
@@ -214,7 +335,7 @@ final class Yard {
         }
 
         private void tower() {
-            int top = PLATFORM.getBlockY() - 1;
+            int top = PLATFORM.place().getBlockY() - 1;
             for (int x : new int[] {14, 18}) {
                 for (int z : new int[] {1, 4}) box(x, 1, z, x, top, z, Material.OAK_LOG);
             }
@@ -247,6 +368,7 @@ final class Yard {
                 set(x, 2, 2, Material.TARGET);
             }
             box(28, 0, 27, 32, 0, 27, Material.WHITE_CONCRETE); // 25 blocks away
+            box(29, 0, 16, 33, 0, 16, Material.YELLOW_CONCRETE); // Where a Spread Shot can hit all three
         }
 
         private void house() {

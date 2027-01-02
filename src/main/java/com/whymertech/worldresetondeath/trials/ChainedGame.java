@@ -87,7 +87,7 @@ final class ChainedGame extends WavesGame {
     @Override
     void onTick() {
         if (!isFighting()) return;
-        List<Player> players = onlineFighters().stream().filter(gameManager::isPlaying).toList();
+        List<Player> players = onlineFighters().stream().filter(gameManager::canUseAbilities).toList();
         double change = players.stream().mapToDouble(this::change).sum();
         if (golem != null && golem.isValid()) {
             change += change(golem);
