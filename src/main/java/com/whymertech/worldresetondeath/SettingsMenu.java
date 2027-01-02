@@ -104,7 +104,7 @@ public class SettingsMenu implements Listener, CommandExecutor {
                     if (potions() != HomeBase.OFF) game.setHomeBase(Math.clamp(potions() + steps, 0, HomeBase.MOST_POTIONS));
                 }),
             new Setting(14, false, () -> Material.RAW_IRON, "Saved resources", player -> game.getSavedResources() == 0 ? "off" : game.getSavedResources() + "%",
-                player -> "When a run ends, this much of everyone's ores, metals, gems, coal and redstone is in a chest at the next start.", COUNT,
+                player -> "When a run ends, this much of the ores, metals, gems, coal and redstone everyone found in it is added to what every next run starts with. Off starts over.", COUNT,
                 (player, steps) -> game.setSavedResources(Math.clamp(game.getSavedResources() + steps * RESOURCES_STEP, 0, 100))),
 
             new Setting(19, false, () -> Material.ENCHANTED_BOOK, "Augments", player -> game.getAugmentsPerDay() == 0 ? "off" : game.getAugmentsPerDay() + " a day",

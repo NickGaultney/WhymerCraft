@@ -48,6 +48,10 @@ final class Resources {
         WORTH.put(Material.COPPER_NUGGET, new Worth(Material.COPPER_INGOT, 1));
     }
 
+    /** What resources become in a furnace. */
+    private static final Map<Material, Material> SMELTED = Map.of(Material.RAW_IRON, Material.IRON_INGOT, Material.RAW_GOLD, Material.GOLD_INGOT,
+        Material.RAW_COPPER, Material.COPPER_INGOT, Material.ANCIENT_DEBRIS, Material.NETHERITE_SCRAP);
+
     private Resources() {}
 
     private static void add(Material item, Material block, Material... ores) {
@@ -79,6 +83,28 @@ final class Resources {
                 count(container.getInventory(), total);
             }
         }
+    }
+
+    /**
+     * What's left without what the run started with. Otherwise that would be saved again in every run.
+     *
+     * @param total in nuggets
+     * @param saved in whole items
+     */
+    static Map<Material, Integer> withoutSaved(Map<Material, Integer> total, Map<Material, Integer> saved) {
+        Map<Material, Integer> found = new EnumMap<>(Material.class);
+        found.putAll(total);
+        Map<Material, Integer> missing = new EnumMap<>(Material.class);
+        saved.forEach((resource, amount) -> missing.put(resource, take(found, resource, amount * PER_ITEM)));
+        SMELTED.forEach((raw, smelted) -> take(found, smelted, missing.getOrDefault(raw, 0)));
+        return found;
+    }
+
+    /** Returns how much there wasn't enough for. */
+    private static int take(Map<Material, Integer> from, Material resource, int amount) {
+        int taken = Math.min(amount, from.getOrDefault(resource, 0));
+        if (taken > 0) from.merge(resource, -taken, Integer::sum);
+        return amount - taken;
     }
 
     /** Takes a percentage of it, and turns it from nuggets into whole items. */
