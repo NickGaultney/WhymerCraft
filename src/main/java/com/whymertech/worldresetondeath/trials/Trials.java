@@ -61,7 +61,9 @@ import com.whymertech.worldresetondeath.challenges.ArenaFinder;
 import com.whymertech.worldresetondeath.challenges.Arenas;
 import com.whymertech.worldresetondeath.challenges.Land;
 import com.whymertech.worldresetondeath.challenges.Protection;
+import com.whymertech.worldresetondeath.listeners.MeleeDamageListener;
 import com.whymertech.worldresetondeath.roles.TrapperRole;
+import com.whymertech.worldresetondeath.roles.UndeadRole;
 import com.whymertech.worldresetondeath.worlds.WorldKeeper;
 
 /**
@@ -724,6 +726,14 @@ public final class Trials implements Listener, TrialGame.Outcome {
     @EventHandler(ignoreCancelled = true)
     public void onTeleport(EntityTeleportEvent event) {
         if (event.getEntity() instanceof Shulker && Arenas.isTrialMob(event.getEntity())) event.setCancelled(true);
+    }
+
+    /** Players can't hurt each other there, whether it has started or not. */
+    @EventHandler(priority = EventPriority.LOWEST, ignoreCancelled = true)
+    public void onHurtTeammate(EntityDamageEvent event) {
+        if (!(event.getEntity() instanceof Player player) || !(event.getDamageSource().getCausingEntity() instanceof Player attacker) || attacker.equals(player)) return;
+        if (MeleeDamageListener.isMagic(event) && gameManager.getRole(player) instanceof UndeadRole) return; // That heals them
+        if (find(game -> game.isFighting(player) || game.place.isInRoom(player.getLocation())) != null) event.setCancelled(true);
     }
 
     @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)

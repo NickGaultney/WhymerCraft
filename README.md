@@ -77,7 +77,7 @@ Players can take on trials near spawn. Each one gives a relic, an item that work
 
 1. When a run starts, everyone gets 3 trials to choose from, and sees what each one gives. Later in a world it's 4. Use `/trials`, or the board at spawn, to vote.
 2. Only the trial that wins the vote appears, within about 300 blocks of spawn. Everyone gets a compass that points to it.
-3. Right-click the lodestone there when everyone is inside. There's only one try. Whoever is defeated is put back outside, and doesn't leave a zombie behind.
+3. Right-click the lodestone there when everyone is inside. There's only one try. Whoever is defeated is put back outside, and doesn't leave a zombie behind. Players can't hurt each other in there.
 4. The land is put back afterwards. After winning or losing, there's a new set to choose from in the morning. One that was lost comes back later.
 
 Losing a trial counts as one death, however it was lost and however many players were defeated: monsters get 25% more health and damage for the rest of the run. The next day also has one more augment than usual. Giving up before it starts, a server restart, or the run ending doesn't count as losing.
