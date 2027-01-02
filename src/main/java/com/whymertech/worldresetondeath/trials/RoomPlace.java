@@ -215,11 +215,11 @@ record RoomPlace(ArenaBlueprint room, int depth, Map<BlockVector, Material> extr
         if (first && depth > 0) clearWayOut();
     }
 
-    /** Plants and leaves in front of the door. They're not worth putting back. */
+    /** Plants and leaves in front of the door, also above someone who has to step up. They're not worth putting back. */
     private void clearWayOut() {
         Block outside = stairs().getRelative(room.door(), STAIRS_RADIUS + 1).getRelative(0, depth, 0);
         for (Block column : List.of(outside, exit().getBlock().getRelative(0, -1, 0))) {
-            for (int y = 1; y <= 2; y++) {
+            for (int y = 1; y <= 3; y++) {
                 Block block = column.getRelative(0, y, 0);
                 if (block.isReplaceable() && !block.isLiquid() || Tag.LEAVES.isTagged(block.getType())) block.setType(Material.AIR);
             }
