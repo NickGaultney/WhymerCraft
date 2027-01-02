@@ -36,14 +36,14 @@ public class MobDamageListener implements Listener {
     @EventHandler
     public void onExplosionPrime(ExplosionPrimeEvent event) {
 
-        if (event.getEntity() instanceof Enemy && !Arenas.isArenaMob(event.getEntity())) {
+        if (event.getEntity() instanceof Enemy && !Arenas.isArenaMob(event.getEntity()) && GameManager.isGameWorld(event.getEntity().getWorld())) {
             event.setRadius(event.getRadius() * (float) gameManager.activeMobMultiplier());
         }
     }
 
     @EventHandler
     public void onEntityDamageByEntity(EntityDamageByEntityEvent event) {
-        if (gameManager.activeMobMultiplier() == 1.0) return;
+        if (gameManager.activeMobMultiplier() == 1.0 || !GameManager.isGameWorld(event.getEntity().getWorld())) return;
         
         Entity damager = event.getDamager();
         if (damager instanceof Projectile projectile && projectile.getShooter() instanceof Entity shooter) {
@@ -57,7 +57,7 @@ public class MobDamageListener implements Listener {
 
     @EventHandler
     public void onCreatureSpawn(CreatureSpawnEvent event) {
-        if (gameManager.activeMobMultiplier() == 1.0 || event.getEntity().getPersistentDataContainer().has(TrapperRole.TRAPPED) || Arenas.isArenaMob(event.getEntity())) return;
+        if (gameManager.activeMobMultiplier() == 1.0 || !GameManager.isGameWorld(event.getEntity().getWorld()) || event.getEntity().getPersistentDataContainer().has(TrapperRole.TRAPPED) || Arenas.isArenaMob(event.getEntity())) return;
 
         int deathCount = (int) (gameManager.activeMobMultiplier() / 0.25) - 4;
 

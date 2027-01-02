@@ -1,5 +1,6 @@
 package com.whymertech.worldresetondeath.roles;
 
+import com.whymertech.worldresetondeath.Plugin;
 import org.bukkit.inventory.EquipmentSlot;
 import org.bukkit.event.entity.EntityRegainHealthEvent;
 import org.bukkit.event.entity.EntityDamageEvent;
@@ -38,7 +39,6 @@ public class UndeadRole extends GenericRole implements Listener {
     public double health = 20.0;
 
     private static final double NIGHT_DAMAGE = 2;
-    private static final int SUNSET = 12300;
     /** A new leather helmet lasts about 9 minutes in the sun, which is nearly a whole day. */
     private static final int SECONDS_PER_HELMET_DAMAGE = 10;
 
@@ -168,8 +168,7 @@ public class UndeadRole extends GenericRole implements Listener {
     }
 
     private static boolean isInSun(Player player) {
-        boolean isDaytime = Bukkit.getWorld(GameManager.WORLD_NAME).getTime() < SUNSET;
-        return isDaytime && player.getLocation().getBlock().getLightFromSky() >= 15;
+        return !Plugin.getPlugin(Plugin.class).getGameManager().isNight(player) && player.getLocation().getBlock().getLightFromSky() >= 15;
     }
 
     /** Only by something that can wear out, so not by a pumpkin. */
@@ -190,7 +189,7 @@ public class UndeadRole extends GenericRole implements Listener {
     public void onNightHit(EntityDamageByEntityEvent event) {
         if (!(event.getDamager() instanceof Player player) || !MeleeDamageListener.isMelee(event)) return;
         if (!(gameManager.getRole(player) instanceof UndeadRole) || Arenas.isArenaMob(event.getEntity())) return;
-        if (player.getWorld().getName().equals(GameManager.WORLD_NAME) && player.getWorld().getTime() >= SUNSET) {
+        if ((player.getWorld().getName().equals(GameManager.WORLD_NAME) || gameManager.isTraining(player)) && gameManager.isNight(player)) {
             event.setDamage(event.getDamage() * NIGHT_DAMAGE);
         }
     }

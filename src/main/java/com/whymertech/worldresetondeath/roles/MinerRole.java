@@ -274,7 +274,7 @@ public class MinerRole extends GenericRole implements Listener {
     }
 
     private void startXray(Player player) {
-        if (!gameManager.playerHasJoined(player) || player.getGameMode() != GameMode.SURVIVAL) return;
+        if (!gameManager.canUseAbilities(player)) return;
         int sinceLast = Bukkit.getCurrentTick() - lastXrayEnds.getOrDefault(player.getUniqueId(), -XRAY_RECHARGE);
         if (sinceLast < XRAY_RECHARGE) {
             if (sinceLast >= RECAST_DELAY) { // They may still be holding the button from when they ended it
@@ -382,6 +382,13 @@ public class MinerRole extends GenericRole implements Listener {
 
     @EventHandler
     public void onPlayerQuit(PlayerQuitEvent event) {
+        endXray(event.getPlayer());
+        lastXrayEnds.remove(event.getPlayer().getUniqueId());
+        oresEaten.remove(event.getPlayer().getUniqueId());
+    }
+
+    @EventHandler
+    public void onAbilitiesReset(AbilitiesResetEvent event) {
         endXray(event.getPlayer());
         lastXrayEnds.remove(event.getPlayer().getUniqueId());
         oresEaten.remove(event.getPlayer().getUniqueId());

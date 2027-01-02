@@ -331,7 +331,7 @@ public class FarmerRole extends GenericRole implements Listener {
         Block block = event.getClickedBlock();
         Material seed = SEEDS.get(block.getType());
         if (seed == null || !(block.getBlockData() instanceof Ageable crop) || crop.getAge() < crop.getMaximumAge()) return;
-        if (!gameManager.isPlaying(player) || !(gameManager.getRole(player) instanceof FarmerRole)) return;
+        if (!gameManager.canUseAbilities(player) || !(gameManager.getRole(player) instanceof FarmerRole)) return;
 
         event.setCancelled(true);
         boolean planted = false;
@@ -351,7 +351,7 @@ public class FarmerRole extends GenericRole implements Listener {
     public void startGreenThumb(Plugin plugin) {
         Bukkit.getScheduler().runTaskTimer(plugin, () -> {
             for (Player player : Bukkit.getOnlinePlayers()) {
-                if (gameManager.isPlaying(player) && gameManager.getRole(player) instanceof FarmerRole) growCrops(player.getLocation());
+                if (gameManager.canUseAbilities(player) && gameManager.getRole(player) instanceof FarmerRole) growCrops(player.getLocation());
             }
         }, 20, 20);
         Bukkit.getScheduler().runTaskTimer(plugin, this::drawMonsters, 10, 10);
@@ -396,7 +396,7 @@ public class FarmerRole extends GenericRole implements Listener {
         Player player = event.getPlayer();
         if (event.getAction() != Action.RIGHT_CLICK_BLOCK || event.useInteractedBlock() == Event.Result.DENY) return;
         if (event.getClickedBlock().getType().isInteractable() && !player.isSneaking()) return;
-        if (!gameManager.isPlaying(player) || !(gameManager.getRole(player) instanceof FarmerRole) || player.hasCooldown(Material.CARVED_PUMPKIN)) return;
+        if (!gameManager.canUseAbilities(player) || !(gameManager.getRole(player) instanceof FarmerRole) || player.hasCooldown(Material.CARVED_PUMPKIN)) return;
 
         Block place = event.getClickedBlock().getRelative(event.getBlockFace());
         if (!place.isPassable()) return;

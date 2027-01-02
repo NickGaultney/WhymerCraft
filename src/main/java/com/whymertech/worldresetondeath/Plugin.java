@@ -1,5 +1,6 @@
 package com.whymertech.worldresetondeath;
 
+import com.whymertech.worldresetondeath.training.Training;
 import com.whymertech.worldresetondeath.commands.MinerSpawnCommand;
 import com.whymertech.worldresetondeath.listeners.HandicapListener;
 import com.whymertech.worldresetondeath.roles.EnchanterRole;
@@ -76,6 +77,7 @@ public class Plugin extends JavaPlugin implements Listener
     private Arenas arenas;
     private Trials trials;
     private Guides guides;
+    private Training training;
     private BuildingWand wand;
     Utils utils = new Utils(this);
 
@@ -183,6 +185,9 @@ public class Plugin extends JavaPlugin implements Listener
         getServer().getPluginManager().registerEvents(roleMenu, this);
         Ambushes ambushes = new Ambushes(gameManager, augments);
         ambushes.start(this);
+        training = new Training(this, gameManager, trials.relics());
+        training.start();
+        getCommand("training").setExecutor(training);
         guides = new Guides(this, gameManager, trials, augments, scaler, ambushes);
         guides.start();
         getCommand("guide").setExecutor(guides);
@@ -239,7 +244,7 @@ public class Plugin extends JavaPlugin implements Listener
     private void updateRoles() {
         for (Player player : getServer().getOnlinePlayers()) {
             Role role = gameManager.getRole(player);
-            if (role == null || !gameManager.isPlaying(player)) continue;
+            if (role == null || !gameManager.canUseAbilities(player)) continue;
             if (role.hasHalfInventory()) HalfInventory.lock(player);
             role.everySecond();
         }
@@ -247,6 +252,11 @@ public class Plugin extends JavaPlugin implements Listener
 
     @Override
     public void onDisable() {
+        if (training != null) {
+            // First, so that the rest only sees what players really have
+            getServer().getOnlinePlayers().stream().filter(training::isIn).forEach(wand::reset); // Or they'd get practice blocks back
+            training.shutDown();
+        }
         if (objectiveManager != null) {
             objectiveManager.saveChest();
         }

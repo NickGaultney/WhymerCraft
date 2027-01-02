@@ -137,7 +137,7 @@ public class ArcherShots implements Listener {
                 ItemStack usedBow = bow.clone();
                 for (int i = 1; i < VOLLEY_ARROWS; i++) {
                     Bukkit.getScheduler().runTaskLater(Bukkit.getPluginManager().getPlugin("worldresetondeath"), () -> {
-                        if (!player.isOnline() || !gameManager.isPlaying(player)) return;
+                        if (!player.isOnline() || !gameManager.canUseAbilities(player)) return;
                         shootExtra(player, usedBow, mode, direction(player, 0).multiply(speed), critical);
                         player.getWorld().playSound(player.getLocation(), Sound.ENTITY_ARROW_SHOOT, 0.8f, 1.2f);
                     }, (long) i * VOLLEY_INTERVAL);

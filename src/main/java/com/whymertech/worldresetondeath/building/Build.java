@@ -74,7 +74,7 @@ class Build {
 
     /** Returns false once it's done. */
     boolean tick() {
-        if (!gameManager.isPlaying(player) || gameManager.isFighting(player) != startedInFight) {
+        if (!gameManager.canUseAbilities(player) || gameManager.isFighting(player) != startedInFight) {
             finish(null);
             return false;
         }
@@ -163,7 +163,8 @@ class Build {
 
     /** Ends it, whether it's done or not, and gives back what wasn't used. */
     void finish(Component message) {
-        boolean sameRun = gameManager.isWorldReady() && gameNumber == gameManager.getGameNumber() && gameManager.playerHasJoined(player);
+        boolean sameRun = gameManager.isTraining(player)
+            || gameManager.isWorldReady() && gameNumber == gameManager.getGameNumber() && gameManager.playerHasJoined(player);
         if (paid != null) {
             if (sameRun) paid.forEach((type, amount) -> Supplies.give(player, type, amount, false));
             paid.clear();

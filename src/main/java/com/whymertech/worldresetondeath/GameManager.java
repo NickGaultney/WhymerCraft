@@ -1,5 +1,6 @@
 package com.whymertech.worldresetondeath;
 
+import com.whymertech.worldresetondeath.training.Training;
 import org.bukkit.OfflinePlayer;
 import org.bukkit.*;
 import org.bukkit.advancement.Advancement;
@@ -71,6 +72,8 @@ public class GameManager {
     public static final List<String> ROLE_NAMES = List.of("Drowned", "TheHat", "Adventurer", "Farmer", "Miner", "Rogue", "Archer", "Fisherman", "Blacksmith", "Enchanter", "Undead",
         "Barbarian", "MadScientist", "BloodMedic", "Scout", "TrailBlazer", "Trapper", "Glutton", "Builder");
     private static final long TICKS_PER_DAY = 24000;
+    /** The time of day when the sun is gone. */
+    private static final long SUNSET = 13000;
     public static final long RECREATE_DELAY = 100L; // 5 second delay
 
     /** One line of the game history. Fields that were never recorded are null. */
@@ -105,6 +108,7 @@ public class GameManager {
     private final List<Curse> curses = new ArrayList<>();
     public Material objectiveMaterial;
     private final Set<UUID> arenaFighters = new HashSet<>();
+    private Training training;
     private HomeBase homeBase;
     private final WorldKeeper worlds;
 
@@ -672,13 +676,44 @@ public class GameManager {
         return gameLog.getBoolean(playerPath(player.getUniqueId(), "joined"), false);
     }
 
+    public void setTraining(Training training) {
+        this.training = training;
+    }
+
+    /** Where players practice, which has nothing to do with the run. */
+    public Training getTraining() {
+        return training;
+    }
+
+    public boolean isTraining(Player player) {
+        return training != null && training.isIn(player);
+    }
+
+    /**
+     * Whether roles and relics work for this player right now. That's also the case while they practice, so anything that
+     * counts for the run has to ask {@link #isPlaying} instead.
+     */
+    public boolean canUseAbilities(Player player) {
+        return isTraining(player) ? player.getGameMode() == GameMode.SURVIVAL && !player.isDead() : isPlaying(player);
+    }
+
+    /** Whether it's night where this player is. Each training room has its own time. */
+    public boolean isNight(Player player) {
+        return isTraining(player) ? training.isNight(player) : Bukkit.getWorld(WORLD_NAME).getTime() >= SUNSET;
+    }
+
+    public boolean isInRain(Player player) {
+        return isTraining(player) ? training.isInRain(player) : player.isInRain();
+    }
+
     /** Whether this player is alive and in the run right now. */
     public boolean isPlaying(Player player) {
         return player.getGameMode() == GameMode.SURVIVAL && !player.isDead() && isGameWorld(player.getWorld()) && playerHasJoined(player);
     }
 
-    /** Everyone else who is alive and in the run. */
+    /** Everyone else who is alive and in the run, or who practices together with this player. */
     public List<Player> getTeammates(Player player) {
+        if (isTraining(player)) return training.othersInRoom(player);
         return Bukkit.getOnlinePlayers().stream()
             .filter(other -> !other.equals(player) && isPlaying(other) && getRole(other) != null)
             .map(Player.class::cast).toList();
@@ -723,6 +758,7 @@ public class GameManager {
 
     public void resetPlayer(Player player) {
         if (player == null) return;
+        if (isTraining(player)) training.giveBack(player);
 
         Role playerRole = getRole(player);
         if (playerRole != null) {
@@ -784,6 +820,7 @@ public class GameManager {
 
         Player player = Bukkit.getPlayer(uuid);
         if (player != null) {
+            if (isTraining(player)) training.leave(player);
             PlayerStats.countRevival(player);
             returnToSurvival(player, location);
         }
@@ -966,7 +1003,7 @@ public class GameManager {
     }
 
     /** Tells runs apart, even if the log was lost and they're counted from 1 again. */
-    private int getRunId() {
+    public int getRunId() {
         return gameLog.getInt(gamePath("id"), worlds.info() != null ? worlds.info().run() : gameNumber);
     }
 
@@ -1016,6 +1053,7 @@ public class GameManager {
         resetFailed = false;
 
         plugin.getLogger().info("Preparing to reset world...");
+        if (training != null) training.giveEverythingBack(); // Some of what they have may be saved for the next run
 
         // Anything that could go wrong here has to do so before the old worlds are unloaded
         try {
@@ -1119,6 +1157,7 @@ public class GameManager {
     }
 
     public Role getRole(Player player) {
+        if (isTraining(player)) return training.getRole(player);
         Role role = roleCache.get(player.getUniqueId());
         if (role == null) {
             role = getRoleFromName(player, gameLog.getString(playerPath(player.getUniqueId(), "role"), ""));

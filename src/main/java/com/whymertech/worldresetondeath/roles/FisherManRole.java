@@ -326,6 +326,13 @@ public class FisherManRole extends GenericRole implements Listener {
         return unluckyCatches.merge(player.getUniqueId(), 1, Integer::sum) >= LUCKY_CATCH;
     }
 
+    @EventHandler
+    public void onAbilitiesReset(AbilitiesResetEvent event) {
+        unluckyCatches.remove(event.getPlayer().getUniqueId());
+        lastReels.remove(event.getPlayer().getUniqueId());
+        pulled.remove(event.getPlayer().getUniqueId());
+    }
+
     // ---------------------------------------------------------------- Reeling in players and mobs
 
     @EventHandler(ignoreCancelled = true)
@@ -333,8 +340,8 @@ public class FisherManRole extends GenericRole implements Listener {
         if (event.getState() != PlayerFishEvent.State.CAUGHT_ENTITY) return;
         Player player = event.getPlayer();
         if (!(event.getCaught() instanceof LivingEntity caught) || !(caught instanceof Mob || caught instanceof Player)) return;
-        if (!(gameManager.getRole(player) instanceof FisherManRole) || !gameManager.isPlaying(player) || Arenas.isBoss(caught)) return;
-        if (caught instanceof Player teammate && (teammate.isSneaking() || !gameManager.isPlaying(teammate))) return;
+        if (!(gameManager.getRole(player) instanceof FisherManRole) || !gameManager.canUseAbilities(player) || Arenas.isBoss(caught)) return;
+        if (caught instanceof Player teammate && (teammate.isSneaking() || !gameManager.canUseAbilities(teammate))) return;
         if (caught.getLocation().distance(player.getLocation()) > REEL_RANGE) return;
 
         int ready = lastReels.getOrDefault(player.getUniqueId(), -REEL_COOLDOWN) + REEL_COOLDOWN - Bukkit.getCurrentTick();
@@ -573,9 +580,9 @@ public class FisherManRole extends GenericRole implements Listener {
         Bukkit.getScheduler().runTaskTimer(plugin, () -> {
             for (Player player : Bukkit.getOnlinePlayers()) {
                 if (!(gameManager.getRole(player) instanceof FisherManRole)) continue;
-                if (player.getGameMode() != GameMode.SURVIVAL || !GameManager.isGameWorld(player.getWorld())) continue;
+                if (!gameManager.canUseAbilities(player)) continue;
 
-                setSpeedBonus(player, FAR_FROM_WATER, player.isInRain() || isNearWater(player.getLocation()) ? 0 : FAR_FROM_WATER_SLOWDOWN);
+                setSpeedBonus(player, FAR_FROM_WATER, gameManager.isInRain(player) || isNearWater(player.getLocation()) ? 0 : FAR_FROM_WATER_SLOWDOWN);
             }
         }, 20, 20);
     }

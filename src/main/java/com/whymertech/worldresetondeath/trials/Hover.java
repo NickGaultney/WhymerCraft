@@ -1,5 +1,6 @@
 package com.whymertech.worldresetondeath.trials;
 
+import com.whymertech.worldresetondeath.roles.AbilitiesResetEvent;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
@@ -40,7 +41,7 @@ public final class Hover implements Listener {
     private static final float USUAL_SPEED = 0.1f;
 
     private final GameManager gameManager;
-    private final TrialRecord record;
+    private final Relics relics;
     private final Trials trials;
     /** When each of them has to stop. */
     private final Map<UUID, Integer> until = new HashMap<>();
@@ -48,9 +49,9 @@ public final class Hover implements Listener {
     private final Set<UUID> spent = new HashSet<>();
     private final Map<UUID, Integer> readyAt = new HashMap<>();
 
-    Hover(GameManager gameManager, TrialRecord record, Trials trials) {
+    Hover(GameManager gameManager, Relics relics, Trials trials) {
         this.gameManager = gameManager;
-        this.record = record;
+        this.relics = relics;
         this.trials = trials;
     }
 
@@ -64,8 +65,8 @@ public final class Hover implements Listener {
     }
 
     private boolean canHover(Player player) {
-        return gameManager.isPlaying(player) && gameManager.getRole(player) instanceof TheHatRole && !gameManager.isFighting(player)
-            && !trials.isInSky(player) && record.relics().contains(Relic.ELYTRA);
+        return gameManager.canUseAbilities(player) && gameManager.getRole(player) instanceof TheHatRole && !gameManager.isFighting(player)
+            && !trials.isInSky(player) && relics.isWonFor(player, Relic.ELYTRA);
     }
 
     @EventHandler(ignoreCancelled = true)
@@ -143,6 +144,13 @@ public final class Hover implements Listener {
     @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
     public void onHurt(EntityDamageEvent event) {
         if (event.getFinalDamage() > 0 && event.getEntity() instanceof Player player && isHovering(player)) stop(player, true);
+    }
+
+    @EventHandler
+    public void onAbilitiesReset(AbilitiesResetEvent event) {
+        stop(event.getPlayer(), false);
+        spent.remove(event.getPlayer().getUniqueId());
+        readyAt.remove(event.getPlayer().getUniqueId());
     }
 
     @EventHandler

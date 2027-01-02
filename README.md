@@ -32,6 +32,7 @@ The files in the repository's `server` folder are an old copy from 1 January 202
 | `plugins/worldresetondeath/death_log.yml` | Who ended how many runs |
 | `plugins/worldresetondeath/seedFile.yml` | Seeds for new runs |
 | `plugins/worldresetondeath/guides.yml` | Where the guides stand in the lobby |
+| `plugins/worldresetondeath/training` | The items of everyone who's in the training ground right now. Without it, they'd lose them |
 | `plugins/worldresetondeath/worlds/saved` | Every world that isn't being played in right now |
 | `plugins/worldresetondeath/worlds/backups` | Backups of worlds |
 | The rest of `plugins/worldresetondeath` | Blueprints and arenas |
@@ -119,6 +120,27 @@ Six characters in the lobby explain the game to new players. Right-click one to 
 | `/guide list` | Shows where each one stands |
 
 Placing one again moves it.
+
+## Training ground
+
+With `/training`, players can try every role and relic in a room of their own. That includes roles they haven't unlocked and relics nobody has won. Nothing that happens there counts, and nobody really dies.
+
+- **Who can go:** everyone who's in the lobby, and dead players while they wait. They're pulled out as soon as they're revived. Someone who's alive in the run can't, unless they're an operator.
+- **Their own things are safe.** They're saved in a file when a player goes in, and given back when they leave, log off, or the run ends. That also works after a crash. What they had in a run that has ended is gone, as always.
+- **The control panel** in the hotbar changes the role, calls monsters, and sets how strong they are, the time of day and the rain. It also has supplies and a button for everything that has to recharge.
+- **Relics** are in the hall behind the yard. Click on a stand to take one or put it back.
+- **Friends** can be invited, up to 4 players in a room. There are 6 rooms. When they're all taken, players wait in line.
+
+| Command | What it does |
+|---|---|
+| `/training` | Goes there, or opens the control panel |
+| `/training relics` | Goes to the relics |
+| `/training <role>` | Changes the role in there |
+| `/training invite <player>` | Invites someone who can come right now |
+| `/training join <player>` | Goes to someone who sent an invitation |
+| `/training leave` | Goes back |
+
+It's a world of its own, called `training`. There's nothing in it to keep, because rooms are built again every time. The last things that each player got back stay in `plugins/worldresetondeath/training/given-back`, in case something went wrong.
 
 ## Settings
 

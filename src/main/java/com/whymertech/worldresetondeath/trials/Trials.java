@@ -103,7 +103,7 @@ public final class Trials implements Listener, TrialGame.Outcome {
         this.protection = protection;
         this.record = new TrialRecord(worlds);
         this.relics = new Relics(gameManager, record);
-        this.hover = new Hover(gameManager, record, this);
+        this.hover = new Hover(gameManager, relics, this);
         this.windBoots = new WindBoots(gameManager, relics, hover::isHovering);
         this.bloodBond = new BloodBond(gameManager, relics);
         this.backpack = new Backpack(record);

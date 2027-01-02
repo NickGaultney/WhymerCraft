@@ -1,5 +1,6 @@
 package com.whymertech.worldresetondeath.trials;
 
+import com.whymertech.worldresetondeath.roles.AbilitiesResetEvent;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.Map;
@@ -86,6 +87,12 @@ public final class WindBoots implements Listener {
         } else if (allowed.remove(uuid) && survival) {
             stop(player);
         }
+    }
+
+    @EventHandler
+    public void onAbilitiesReset(AbilitiesResetEvent event) {
+        readyAt.remove(event.getPlayer().getUniqueId());
+        usedOwnJump.remove(event.getPlayer().getUniqueId());
     }
 
     private void stop(Player player) {

@@ -76,7 +76,7 @@ final class Charms implements Listener {
         // Opening a chest or a door goes first, like with any other item
         boolean opens = event.getAction() == Action.RIGHT_CLICK_BLOCK && event.getClickedBlock().getType().isInteractable() && !player.isSneaking();
         event.setUseItemInHand(Event.Result.DENY);
-        if (opens || !gameManager.isPlaying(player) || !relics.isUsable(player, item, relic)) return;
+        if (opens || !gameManager.canUseAbilities(player) || !relics.isUsable(player, item, relic)) return;
         if (!trials.allows(player, relic)) {
             player.sendActionBar(Component.text("That doesn't work here", NamedTextColor.RED));
             return;
@@ -96,15 +96,18 @@ final class Charms implements Listener {
             }
             case ENDLESS_LUNCHBOX -> eat(player) ? LUNCH_SECONDS : 0;
             case BACKPACK -> {
-                backpack.open(player);
+                if (gameManager.isTraining(player)) player.openInventory(gameManager.getTraining().backpackOf(player));
+                else backpack.open(player);
                 yield 0;
             }
             case RAID_HORN -> {
-                horn.blow(player);
+                if (gameManager.isTraining(player)) player.sendMessage(Component.text("In a run, this starts a raid right where you are. Only once per run, so warn the others first!", NamedTextColor.YELLOW));
+                else horn.blow(player);
                 yield 0;
             }
             case SEEKERS_COMPASS -> {
-                seeker.search(player, item);
+                if (gameManager.isTraining(player)) player.sendMessage(Component.text("There's nothing to find here. In a run, it points to the nearest place that has what you need.", NamedTextColor.YELLOW));
+                else seeker.search(player, item);
                 yield 1;
             }
             default -> 0;

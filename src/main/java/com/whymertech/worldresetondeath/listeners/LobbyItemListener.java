@@ -1,5 +1,7 @@
 package com.whymertech.worldresetondeath.listeners;
 
+import java.util.Map;
+import java.util.LinkedHashMap;
 import com.whymertech.worldresetondeath.SettingsMenu;
 import org.bukkit.event.Listener;
 
@@ -63,6 +65,13 @@ public class LobbyItemListener implements Listener {
         new MenuRole(Material.EGG, ChatColor.RED, "Trapper"),
         new MenuRole(Material.PUMPKIN_PIE, ChatColor.GREEN, "Glutton"),
         new MenuRole(Material.BRICKS, ChatColor.BLUE, "Builder"));
+    /** What each role looks like in menus, in the order that they're shown. */
+    public static Map<String, Material> icons() {
+        Map<String, Material> icons = new LinkedHashMap<>();
+        MENU_ROLES.forEach(role -> icons.put(role.name(), role.icon()));
+        return icons;
+    }
+
     private static final MenuRole RANDOM = new MenuRole(Material.NETHER_STAR, ChatColor.LIGHT_PURPLE, "Random");
     private static final MenuRole RANDOM_NO_REPEATS = new MenuRole(Material.END_CRYSTAL, ChatColor.LIGHT_PURPLE, "Random No Repeats");
 
