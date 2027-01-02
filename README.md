@@ -106,6 +106,21 @@ Relics belong to the world they were won in. A new world starts without any, and
 | `/relics` | Shows the vault. Relics can only be taken and returned at spawn |
 | `/pouch` | Opens the charm pouch, to take out the charms you use by right-clicking |
 
+## Duelists
+
+Duelists are characters out in the world who offer a duel for a prize. They don't attack anyone. For now there's only one, The Ash Knight, who fights with fire and gives 4 blaze rods. They don't come by themselves yet: an operator has to call them.
+
+1. Right-click a duelist to see the prize, what's in the pot, and what it costs to try: 4 iron ingots or 8 cooked meat. It's taken right away.
+2. After a countdown of 5 seconds, it's one on one in a ring of 32 blocks across. Nobody else can hurt or help either of them. Blocks can't be placed or broken in there, and leaving the ring for 5 seconds loses the duel.
+3. The winner gets the prize, their stake, and the pot, and the duelist leaves. A lost stake goes in the pot, so a teammate can win it back.
+
+Every player gets one try. Losing isn't a death, and doesn't make monsters stronger. After 5 minutes it's a draw, and the stake goes back. That also happens when the server restarts or the run ends during a duel. Logging off counts as losing. Duelists get stronger with deaths and cleared objectives, like other monsters, and leave the next morning.
+
+| Command | What it does |
+|---|---|
+| `/duels` | Shows which duelists are around, where they are, and what there is to win |
+| `/duels spawn ash_knight rookie` | Operators only. Calls one to where you stand. If they're already around, they move, and everyone can try again |
+
 ## Bosses
 
 The Ender Dragon and the Wither are much harder than in ordinary Minecraft. Operators can turn that off with `/bosses normal`, or on the settings page. A run that was already going on when this was installed keeps the ordinary ones.

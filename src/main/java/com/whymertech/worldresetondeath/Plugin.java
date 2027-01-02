@@ -2,6 +2,7 @@ package com.whymertech.worldresetondeath;
 
 import com.whymertech.worldresetondeath.training.Training;
 import com.whymertech.worldresetondeath.commands.MinerSpawnCommand;
+import com.whymertech.worldresetondeath.duelists.Duels;
 import com.whymertech.worldresetondeath.listeners.HandicapListener;
 import com.whymertech.worldresetondeath.roles.EnchanterRole;
 import com.whymertech.worldresetondeath.roles.DrownedRole;
@@ -78,6 +79,7 @@ public class Plugin extends JavaPlugin implements Listener
     private Unlocks unlocks;
     private Arenas arenas;
     private Trials trials;
+    private Duels duels;
     private Bosses bosses;
     private Guides guides;
     private Training training;
@@ -114,6 +116,8 @@ public class Plugin extends JavaPlugin implements Listener
         new FeatListener(unlocks, arenas).start(this);
         trials = new Trials(this, gameManager, protection);
         trials.start();
+        duels = new Duels(this, gameManager, protection);
+        duels.start();
         wand.start(); // After the arenas, because those decide first about clicks on their altar
         unlocks.onReady(arenas::onFeatDone);
 
@@ -271,6 +275,7 @@ public class Plugin extends JavaPlugin implements Listener
         if (arenas != null) {
             arenas.shutDown();
             trials.shutDown();
+            duels.shutDown();
             wand.shutDown();
             unlocks.save();
             gameManager.getWorlds().shutDown();

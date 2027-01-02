@@ -82,6 +82,7 @@ final class BloodBond implements Listener {
 
     private boolean canShare(Player player, Player other) {
         return !other.equals(player) && gameManager.canUseAbilities(other) && gameManager.isFighting(other) == gameManager.isFighting(player)
+            && !gameManager.isDueling(player) && !gameManager.isDueling(other)
             && other.getLocation().distance(player.getLocation()) <= REACH;
     }
 

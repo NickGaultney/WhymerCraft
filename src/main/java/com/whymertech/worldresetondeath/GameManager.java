@@ -64,6 +64,7 @@ import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ThreadLocalRandom;
 import java.util.function.Consumer;
+import java.util.function.Predicate;
 
 public class GameManager {
 
@@ -85,6 +86,7 @@ public class GameManager {
     private static final DateTimeFormatter LOG_TIME = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm");
 
     private Consumer<Map<Material, Integer>> otherResources = total -> {};
+    private Predicate<Player> duelCheck = player -> false;
     private final Plugin plugin;
     private final SeedManager seedManager;
     private final ObjectiveManager objectiveManager;
@@ -485,8 +487,8 @@ public class GameManager {
     }
 
     /** For things that are kept somewhere else than with a player or in the world. */
-    public void setOtherResources(Consumer<Map<Material, Integer>> otherResources) {
-        this.otherResources = otherResources;
+    public void addOtherResources(Consumer<Map<Material, Integer>> more) {
+        otherResources = otherResources.andThen(more);
     }
 
     /** What the current run started with, or will start with if nobody went in yet. It never gets less, unless the handicap is off. */
@@ -747,6 +749,15 @@ public class GameManager {
         return gameLog.getBoolean(playerPath(player.getUniqueId(), "joined"), false);
     }
 
+    public void setDuelCheck(Predicate<Player> duelCheck) {
+        this.duelCheck = duelCheck;
+    }
+
+    /** Whether this player is in a duel, where nobody can help them. */
+    public boolean isDueling(Player player) {
+        return duelCheck.test(player);
+    }
+
     public void setTraining(Training training) {
         this.training = training;
     }
@@ -785,8 +796,9 @@ public class GameManager {
     /** Everyone else who is alive and in the run, or who practices together with this player. */
     public List<Player> getTeammates(Player player) {
         if (isTraining(player)) return training.othersInRoom(player);
+        if (isDueling(player)) return List.of();
         return Bukkit.getOnlinePlayers().stream()
-            .filter(other -> !other.equals(player) && isPlaying(other) && getRole(other) != null)
+            .filter(other -> !other.equals(player) && isPlaying(other) && getRole(other) != null && !isDueling(other))
             .map(Player.class::cast).toList();
     }
 

@@ -102,6 +102,9 @@ commands:
   trials:
     description: Vote for the next trial, or look at the one you've chosen and get a compass to it
     usage: /trials [difficulty <easy | normal | hard>]
+  duels:
+    description: See which duelists are around, where they are and what they offer
+    usage: /duels, or for operators /duels spawn <duelist> <level>
   relics:
     description: See the relics of this world, or choose how many of them each player can bring into a run
     usage: /relics [limit <number | off>]
