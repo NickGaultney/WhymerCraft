@@ -68,9 +68,11 @@ public class Augments {
         currentDay = day;
 
         int perDay = gameManager.isActive(Handicap.CALM) ? 0 : gameManager.getAugmentsPerDay();
-        if (!isNewDay && current.size() == perDay) return;
+        boolean hasExtra = perDay > 0 && gameManager.hasExtraAugment(day);
+        if (!isNewDay && current.size() == perDay + (hasExtra ? 1 : 0)) return;
 
         current = perDay == 0 ? List.of() : withoutCurses(pick(game, day, perDay), game, day);
+        if (hasExtra) current = withOneMore(current, day == 0 ? List.of() : pick(game, day - 1, perDay), game, day);
         effects.applyToAllMobs();
         if (isNewMorning && !current.isEmpty()) {
             GameManager.gameWorlds().forEach(world -> world.getPlayers().forEach(this::announce));
@@ -113,6 +115,19 @@ public class Augments {
             if (result.size() == picked.size()) break;
             if (result.stream().allMatch(other::fitsWith)) result.add(other);
         }
+        return List.copyOf(result);
+    }
+
+    /** On top of the usual ones, so that those stay the same. */
+    private List<Augment> withOneMore(List<Augment> today, List<Augment> yesterday, int game, int day) {
+        List<Augment> permanent = gameManager.getCurses().stream().map(Curse::augment).toList();
+        List<Augment> others = new ArrayList<>(List.of(Augment.values()));
+        others.removeAll(permanent);
+        others.removeAll(today);
+        others.removeAll(yesterday);
+        Collections.shuffle(others, new Random(game * 7919L - day));
+        List<Augment> result = new ArrayList<>(today);
+        others.stream().filter(other -> today.stream().allMatch(other::fitsWith)).findFirst().ifPresent(result::add);
         return List.copyOf(result);
     }
 

@@ -1,5 +1,8 @@
 package com.whymertech.worldresetondeath.trials;
 
+import org.bukkit.entity.Phantom;
+import org.bukkit.entity.Mob;
+import org.bukkit.entity.EntityType;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -18,10 +21,12 @@ import com.whymertech.worldresetondeath.Plugin;
 /** From platform to platform with pearls. They don't last long once someone is on them. */
 final class PearlGame extends CourseGame {
 
-    private static final int SECONDS = 240;
-    private static final int CRACKS = 7;
-    private static final int GONE = 11;
-    private static final int BACK = 15;
+    private static final int SECONDS = 120;
+    private static final int CRACKS = 4;
+    /** Long enough to miss once. The first throw is possible after about 3 seconds, and the next one after 7. */
+    private static final int GONE = 8;
+    private static final int BACK = 12;
+    private static final int PHANTOMS = 2;
 
     /** How many seconds ago someone got on each platform. */
     private final Map<Integer, Integer> steppedOn = new HashMap<>();
@@ -46,6 +51,31 @@ final class PearlGame extends CourseGame {
     }
 
     @Override
+    protected EntityType guard() {
+        return EntityType.PHANTOM;
+    }
+
+    /** The same ones all the way, but the dead ones are replaced. */
+    @Override
+    protected int guardsPerStage() {
+        return PHANTOMS + tookPart.size() / 2 - countGuards();
+    }
+
+    @Override
+    protected void onGuard(Mob guard) {
+        ((Phantom) guard).setAnchorLocation(guard.getLocation());
+    }
+
+    @Override
+    protected boolean roams() {
+        return true;
+    }
+
+    private boolean crumbles(int point) {
+        return !course().fights().contains(point);
+    }
+
+    @Override
     protected void lend(Player player) {
         lend(player, Relic.ENDLESS_PEARL);
         player.sendMessage(Component.text("You can borrow the Endless Pearl. It works every 4 seconds here. Hurry, the platforms crumble!", NamedTextColor.GOLD));
@@ -67,7 +97,7 @@ final class PearlGame extends CourseGame {
     protected void follow(Player player) {
         List<Course.Platform> stones = course().platforms();
         for (int stone = savedPoint(player) + 2; stone < stones.size(); stone++) {
-            if (!sky.isOn(stones.get(stone), player.getLocation())) continue;
+            if (!isThere(stones.get(stone).stage()) || !sky.isOn(stones.get(stone), player.getLocation())) continue;
             putBack(player);
             player.sendActionBar(Component.text("One stone at a time!", NamedTextColor.RED));
             return;
@@ -78,14 +108,14 @@ final class PearlGame extends CourseGame {
     @Override
     protected void save(Player player, int point) {
         super.save(player, point);
-        steppedOn.putIfAbsent(point, 0);
+        if (crumbles(point)) steppedOn.putIfAbsent(point, 0);
     }
 
     @Override
     protected void putBack(Player player) {
         int point = savedPoint(player);
         if (steppedOn.containsKey(point)) {
-            restore(point);
+            restoreStone(point);
             steppedOn.put(point, 0);
         }
         super.putBack(player);
@@ -94,12 +124,12 @@ final class PearlGame extends CourseGame {
     @Override
     protected void clearFight() {
         super.clearFight();
-        steppedOn.keySet().forEach(this::restore);
+        steppedOn.keySet().forEach(this::restoreStone);
         steppedOn.clear();
     }
 
-    private void restore(int point) {
-        course().blocksOf(course().platforms().get(point)).forEach((offset, material) -> sky.at(offset).setType(material, false));
+    private void restoreStone(int point) {
+        course().blocksOf(course().platforms().get(point)).keySet().forEach(this::restore);
     }
 
     private void change(int point, Material material) {
@@ -116,7 +146,7 @@ final class PearlGame extends CourseGame {
             } else if (seconds == GONE) {
                 change(point, Material.AIR);
             } else if (seconds >= BACK) {
-                restore(point);
+                restoreStone(point);
                 steppedOn.remove(point);
             }
         }

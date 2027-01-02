@@ -223,21 +223,35 @@ public abstract class Fight {
         Mob monster = (Mob) world().spawn(location, type.getEntityClass(), false, entity -> {
             prepare((Mob) entity);
             if (entity instanceof AbstractCubeMob cube) cube.setSize(2); // It splits into small ones, which don't split again
+            strengthen((Mob) entity);
         });
         monsters.add(monster);
         sendAfter(monster, pickTarget());
         return monster;
     }
 
+    /** How much more health monsters have than they normally would. */
+    protected double strength() {
+        return 1;
+    }
+
+    private void strengthen(Mob monster) {
+        double strength = strength();
+        if (strength == 1) return;
+        double health = monster.getAttribute(Attribute.MAX_HEALTH).getBaseValue() * strength;
+        setBase(monster, Attribute.MAX_HEALTH, health);
+        monster.setHealth(health);
+    }
+
     /** Makes a monster a boss. */
-    protected static void promote(Mob boss, String name, double health, double damage, double speed, double size) {
+    protected void promote(Mob boss, String name, double health, double damage, double speed, double size) {
         boss.getPersistentDataContainer().set(Arenas.ARENA_BOSS, PersistentDataType.BOOLEAN, true);
-        setBase(boss, Attribute.MAX_HEALTH, health);
+        setBase(boss, Attribute.MAX_HEALTH, health * strength());
         setBase(boss, Attribute.ATTACK_DAMAGE, damage);
         setBase(boss, Attribute.MOVEMENT_SPEED, speed);
         setBase(boss, Attribute.SCALE, size);
         setBase(boss, Attribute.KNOCKBACK_RESISTANCE, 0.8);
-        boss.setHealth(health);
+        boss.setHealth(health * strength());
         boss.customName(Component.text(name, NamedTextColor.DARK_RED));
         boss.setCustomNameVisible(true);
         boss.getEquipment().setHelmet(null);
@@ -259,7 +273,7 @@ public abstract class Fight {
     }
 
     /** Makes a monster part of the fight, which also keeps augments, curses and so on away from it. */
-    private static void prepare(Mob monster) {
+    protected void prepare(Mob monster) {
         monster.getPersistentDataContainer().set(Arenas.ARENA_MOB, PersistentDataType.BOOLEAN, true);
         monster.setPersistent(false); // It doesn't come back after a restart
         monster.setRemoveWhenFarAway(false);
@@ -290,6 +304,7 @@ public abstract class Fight {
     /** Takes in monsters that showed up on their own, such as the small slimes a big one leaves behind. */
     protected void adopt(Mob monster) {
         prepare(monster);
+        strengthen(monster);
         monsters.add(monster);
     }
 

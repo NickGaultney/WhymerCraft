@@ -1,5 +1,7 @@
 package com.whymertech.worldresetondeath.trials;
 
+import org.bukkit.entity.Mob;
+import org.bukkit.entity.EntityType;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -23,9 +25,11 @@ import com.whymertech.worldresetondeath.building.LentItems;
 /** Down through a row of rings with an elytra. */
 final class RingGame extends CourseGame {
 
-    private static final int SECONDS = 180;
+    private static final int SECONDS = 75;
     private static final int ROCKETS = 3;
+    /** Below the next ring. */
     private static final double TOO_LOW = 12;
+    private static final double OFF_PLATFORM = 5;
 
     /** How many rings each of them has been through. */
     private final Map<UUID, Integer> rings = new HashMap<>();
@@ -58,6 +62,22 @@ final class RingGame extends CourseGame {
     }
 
     @Override
+    protected EntityType guard() {
+        return EntityType.BLAZE;
+    }
+
+    @Override
+    protected int guardsPerStage() {
+        return scaled(1);
+    }
+
+    @Override
+    protected void onGuard(Mob guard) {
+        super.onGuard(guard);
+        guard.setGravity(false);
+    }
+
+    @Override
     protected void lend(Player player) {
         lendArmor(player, EquipmentSlot.CHEST, Relic.ELYTRA);
         refill(player);
@@ -80,27 +100,56 @@ final class RingGame extends CourseGame {
         Location location = player.getLocation();
         Vector now = location.toVector().add(new Vector(0, 0.5, 0));
         Vector before = lastPosition.put(player.getUniqueId(), now);
-        int next = rings.getOrDefault(player.getUniqueId(), 0);
-        Course.Ring ring = course().rings().get(next);
-        Location middle = middle(ring);
-        if (!sky.isInRoom(location) || location.getY() < middle.getY() - TOO_LOW) {
-            putBack(player);
+        int point = savedPoint(player);
+        Course.Platform platform = course().platforms().get(point);
+        if (point == course().platforms().size() - 1 || !isThere(course().platforms().get(point + 1).stage())) {
+            if (!sky.isInRoom(location) || location.getY() < sky.on(platform).getY() - OFF_PLATFORM) fall(player); // There's nowhere to go yet
             return;
         }
-        if (player.getTicksLived() % 5 == 0) player.spawnParticle(Particle.END_ROD, middle, 12, 1, 1, 1, 0.02);
-        if (before == null || !ring.isCrossed(before.subtract(middle.toVector()), now.clone().subtract(middle.toVector()))) return;
+
+        int next = rings.getOrDefault(player.getUniqueId(), 0);
+        Course.Platform landing = course().platforms().get(point + 1);
+        boolean hasAll = next == Course.ringsBefore(point + 1);
+        if (sky.isOn(landing, location)) {
+            if (hasAll) reach(player, point + 1);
+            else {
+                putBack(player);
+                player.sendActionBar(Component.text("You missed a ring!", NamedTextColor.RED));
+            }
+            return;
+        }
+        Location goal = hasAll ? sky.on(landing) : middle(course().rings().get(next));
+        if (!sky.isInRoom(location) || location.getY() < goal.getY() - (hasAll ? OFF_PLATFORM : TOO_LOW)) {
+            fall(player);
+            return;
+        }
+        if (player.getTicksLived() % 5 == 0) player.spawnParticle(Particle.END_ROD, goal, 12, 1, 1, 1, 0.02);
+        if (hasAll || before == null || !course().rings().get(next).isCrossed(before.subtract(goal.toVector()), now.clone().subtract(goal.toVector()))) return;
 
         rings.put(player.getUniqueId(), ++next);
         player.playSound(location, Sound.ENTITY_EXPERIENCE_ORB_PICKUP, 1, 0.6f + next * 0.06f);
-        if (next == course().rings().size()) finish(player);
-        else if (next % Course.RINGS_PER_SAVE == 0) save(player, next / Course.RINGS_PER_SAVE);
-        else player.sendActionBar(Component.text("Ring " + next + " of " + course().rings().size(), NamedTextColor.GREEN));
+        player.sendActionBar(Component.text("Ring " + next + " of " + course().rings().size() + (next == Course.ringsBefore(point + 1) ? ". Land on the platform!" : ""), NamedTextColor.GREEN));
+    }
+
+    /** They can fight in their own armor. */
+    @Override
+    protected void onArrival(Player player) {
+        player.setGliding(false);
+        takeOffBorrowed(player, EquipmentSlot.CHEST);
+    }
+
+    @Override
+    protected void onWayOpen() {
+        for (Player player : onlineFighters()) {
+            putBorrowedBackOn(player, EquipmentSlot.CHEST);
+            refill(player);
+        }
     }
 
     @Override
     protected void onPutBack(Player player) {
         player.setGliding(false);
-        rings.put(player.getUniqueId(), savedPoint(player) * Course.RINGS_PER_SAVE);
+        rings.put(player.getUniqueId(), Course.ringsBefore(savedPoint(player)));
         lastPosition.remove(player.getUniqueId());
         refill(player);
     }

@@ -1,5 +1,11 @@
 package com.whymertech.worldresetondeath.trials;
 
+import java.util.function.Predicate;
+import org.bukkit.entity.Raider;
+import org.bukkit.entity.Phantom;
+import org.bukkit.entity.Zombie;
+import org.bukkit.entity.AbstractSkeleton;
+import org.bukkit.Particle;
 import java.time.Duration;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -50,12 +56,16 @@ abstract class TrialGame extends Fight {
 
         void onLoss(TrialGame game);
 
+        /** Called when it couldn't go on, which is nobody's fault. */
+        void onCalledOff(TrialGame game);
+
         /** Called when something about the place has changed that has to be undone later. */
         void onPlaceChange(TrialGame game);
     }
 
     private static final int SECONDS_TO_LEAVE = 20;
     private static final double MORE_PER_PLAYER = 0.5;
+    private static final int SECONDS_PER_TRICK = 8;
 
     private record Armor(EquipmentSlot slot, ItemStack item) {}
 
@@ -66,6 +76,10 @@ abstract class TrialGame extends Fight {
     private final Set<Entity> guests = new HashSet<>();
     /** What people wore where they now have something borrowed. */
     private final Map<UUID, Armor> takenOff = new HashMap<>();
+    /** The small bosses that are alive. */
+    protected final Map<Mob, Hunter> hunters = new HashMap<>();
+    private TrialDifficulty difficulty = TrialDifficulty.NORMAL;
+    private int secondsFought;
     private Phase phase = Phase.WAITING;
     private int secondsToLeave;
 
@@ -183,6 +197,7 @@ abstract class TrialGame extends Fight {
     @Override
     protected void clearFight() {
         super.clearFight();
+        hunters.clear();
         List.copyOf(props).forEach(this::removeProp);
         List.copyOf(guests).forEach(this::removeGuest);
     }
@@ -230,6 +245,8 @@ abstract class TrialGame extends Fight {
         }
 
         phase = Phase.RUNNING;
+        difficulty = gameManager.getTrialDifficulty(); // Stays the same until it's over
+        secondsFought = 0;
         addFighters(inside);
         for (Player fighter : inside) {
             fighter.showTitle(Title.title(Component.text(trial.title(), NamedTextColor.GOLD), Component.text("The prize: " + trial.prize().title(), NamedTextColor.YELLOW)));
@@ -240,7 +257,7 @@ abstract class TrialGame extends Fight {
         }
         if (closesDoor()) place.close();
         tellFighters(Component.text(trial.goal(), NamedTextColor.YELLOW));
-        tellFighters(Component.text("If you die in here you only lose the trial, not the run.", NamedTextColor.GRAY));
+        tellFighters(Component.text("Nobody really dies in here. But if you lose, it counts as a death, and monsters get stronger.", NamedTextColor.GRAY));
         onStart(inside);
     }
 
@@ -273,6 +290,17 @@ abstract class TrialGame extends Fight {
         phase = Phase.LOST;
         clearFight();
         outcome.onLoss(this);
+    }
+
+    protected void callOff() {
+        if (phase != Phase.RUNNING) return;
+        phase = Phase.LOST;
+        clearFight();
+        outcome.onCalledOff(this);
+    }
+
+    protected boolean isWon() {
+        return phase == Phase.WON;
     }
 
     @Override
@@ -315,6 +343,7 @@ abstract class TrialGame extends Fight {
                 removeWhoLeft();
                 if (phase == Phase.RUNNING) checkMonsters();
                 if (phase == Phase.RUNNING) onSecond();
+                if (phase == Phase.RUNNING) useTricks();
             }
             case WON -> {
                 return --secondsToLeave > 0;
@@ -333,6 +362,15 @@ abstract class TrialGame extends Fight {
         return 1 + MORE_PER_PLAYER * (Math.max(1, tookPart.size()) - 1);
     }
 
+    /** How many monsters there should be, if it's this many for one player. */
+    protected int scaled(int forOne) {
+        return Math.max(1, (int) Math.round(forOne * playerFactor() * difficulty.monsters()));
+    }
+
+    protected int timeLimit(int normally) {
+        return difficulty.seconds(normally);
+    }
+
     protected static String time(int seconds) {
         return seconds / 60 + ":" + String.format("%02d", seconds % 60);
     }
@@ -340,6 +378,57 @@ abstract class TrialGame extends Fight {
     protected void updateBar(String text, double progress) {
         bar.name(Component.text(text, NamedTextColor.GOLD));
         bar.progress((float) Math.clamp(progress, 0, 1));
+    }
+
+    // ---------------------------------------------------------------- Monsters
+
+    /** As much as other monsters. */
+    @Override
+    protected double strength() {
+        return gameManager.activeMobMultiplier();
+    }
+
+    @Override
+    protected void prepare(Mob monster) {
+        super.prepare(monster);
+        monster.getPersistentDataContainer().set(Arenas.TRIAL_MOB, PersistentDataType.BOOLEAN, true);
+        switch (monster) {
+            case AbstractSkeleton skeleton -> skeleton.setShouldBurnInDay(false);
+            case Zombie zombie -> zombie.setShouldBurnInDay(false);
+            case Phantom phantom -> phantom.setShouldBurnInDay(false);
+            case Raider raider -> raider.setCanJoinRaid(false);
+            default -> {}
+        }
+    }
+
+    /** They don't go after each other, or after a guest that they're supposed to leave alone. */
+    boolean mayTarget(Mob monster, LivingEntity target) {
+        return !(target instanceof Mob other && monsters.contains(other)) && (!isGuest(target) || isGoodTarget(target));
+    }
+
+    protected Mob sendHunter(Hunter hunter, Location location) {
+        Mob boss = spawn(hunter.type(), location);
+        promote(boss, hunter.name(), hunter.health() * playerFactor(), hunter.damage(), hunter.speed(), hunter.size());
+        hunters.put(boss, hunter);
+        world().spawnParticle(Particle.LARGE_SMOKE, location.clone().add(0, 1, 0), 40, 0.5, 1, 0.5, 0.02);
+        world().playSound(location, Sound.ENTITY_RAVAGER_ROAR, 1.5f, 1.3f);
+        return boss;
+    }
+
+    private void useTricks() {
+        secondsFought++;
+        hunters.keySet().removeIf(hunter -> !hunter.isValid());
+        Map.copyOf(hunters).forEach((boss, hunter) -> {
+            // Not all at the same moment
+            if ((secondsFought + boss.getEntityId()) % SECONDS_PER_TRICK != 0) return;
+            if (boss.getTarget() instanceof Player target && isFighting(target)) hunter.ability().use(this, boss, target);
+        });
+    }
+
+    @Override
+    public void onMonsterDeath(LivingEntity monster) {
+        super.onMonsterDeath(monster);
+        if (monster instanceof Mob mob) hunters.remove(mob);
     }
 
     @Override
@@ -366,18 +455,49 @@ abstract class TrialGame extends Fight {
         inventory.addItem(worn);
     }
 
+    /** Lets someone wear their own armor for a while. What they borrowed is in their inventory until then. */
+    protected void takeOffBorrowed(Player player, EquipmentSlot slot) {
+        PlayerInventory inventory = player.getInventory();
+        Armor own = takenOff.get(player.getUniqueId());
+        ItemStack borrowed = inventory.getItem(slot);
+        if (own == null || !LentItems.isLent(borrowed)) return;
+        int index = find(inventory, own.item()::isSimilar);
+        if (index < 0) return;
+        ItemStack armor = inventory.getItem(index);
+        inventory.setItem(index, borrowed);
+        inventory.setItem(slot, armor);
+    }
+
+    protected void putBorrowedBackOn(Player player, EquipmentSlot slot) {
+        PlayerInventory inventory = player.getInventory();
+        ItemStack worn = inventory.getItem(slot);
+        if (LentItems.isLent(worn)) return;
+        int index = find(inventory, item -> LentItems.isLent(item) && item.getType().getEquipmentSlot() == slot);
+        if (index < 0) return;
+        inventory.setItem(slot, inventory.getItem(index));
+        inventory.setItem(index, worn);
+        if (worn == null || worn.isEmpty()) takenOff.remove(player.getUniqueId());
+        else takenOff.put(player.getUniqueId(), new Armor(slot, worn.clone())); // It may have been damaged
+    }
+
+    private static int find(PlayerInventory inventory, Predicate<ItemStack> wanted) {
+        for (int slot = 0; slot < inventory.getStorageContents().length; slot++) {
+            ItemStack item = inventory.getItem(slot);
+            if (item != null && !item.isEmpty() && wanted.test(item)) return slot;
+        }
+        return -1;
+    }
+
     @Override
     protected void onOut(Player player) {
         LentItems.takeBack(player);
         Armor armor = takenOff.remove(player.getUniqueId());
         PlayerInventory inventory = player.getInventory();
         if (armor == null || inventory.getItem(armor.slot()) != null && !inventory.getItem(armor.slot()).isEmpty()) return;
-        for (int slot = 0; slot < inventory.getStorageContents().length; slot++) {
-            ItemStack item = inventory.getItem(slot);
-            if (item == null || !item.isSimilar(armor.item())) continue;
-            inventory.setItem(slot, null);
-            inventory.setItem(armor.slot(), item);
-            return;
-        }
+        int index = find(inventory, armor.item()::isSimilar);
+        if (index < 0) return;
+        ItemStack item = inventory.getItem(index);
+        inventory.setItem(index, null);
+        inventory.setItem(armor.slot(), item);
     }
 }

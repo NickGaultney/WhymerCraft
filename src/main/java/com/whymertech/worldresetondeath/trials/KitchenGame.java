@@ -1,5 +1,9 @@
 package com.whymertech.worldresetondeath.trials;
 
+import org.bukkit.entity.Mob;
+import org.bukkit.entity.EntityType;
+import java.util.Set;
+import java.util.HashSet;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HashMap;
@@ -84,7 +88,9 @@ final class KitchenGame extends TrialGame {
     private static final int ORDERS_PER_EXTRA_PLAYER = 4;
     private static final int MOST_ORDERS = 24;
     private static final int MOST_ANGRY = 4;
-    private static final int PATIENCE = 90;
+    private static final int PATIENCE = 50;
+    private static final List<EntityType> ROBBERS = List.of(EntityType.PILLAGER, EntityType.VINDICATOR, EntityType.PILLAGER, EntityType.PILLAGER);
+    private static final int ROBBERIES = 2;
     private static final int SECONDS_TO_COOK = 6;
     private static final int COOKED_PER_WOOD = 4;
     private static final int SECONDS_BETWEEN_CUSTOMERS = 4;
@@ -103,7 +109,10 @@ final class KitchenGame extends TrialGame {
     private int served;
     private int angry;
     private int secondsLeft;
+    private int seconds;
     private int nextCustomer;
+    private int robberies;
+    private final Set<Mob> robbers = new HashSet<>();
 
     KitchenGame(Plugin plugin, GameManager gameManager, Trial trial, TrialPlace place, Outcome outcome) {
         super(plugin, gameManager, trial, place, outcome);
@@ -137,7 +146,10 @@ final class KitchenGame extends TrialGame {
         needed = Math.min(MOST_ORDERS, ORDERS + ORDERS_PER_EXTRA_PLAYER * (players.size() - 1));
         served = 0;
         angry = 0;
-        secondsLeft = SECONDS;
+        seconds = timeLimit(SECONDS);
+        secondsLeft = seconds;
+        robberies = 0;
+        robbers.clear();
         nextCustomer = 1;
         SUPPLIES.forEach((spot, food) -> addLabel(above(at(spot)), food.title));
         SMOKERS.forEach(spot -> smokers.put(at(spot), new Smoker(addLabel(above(at(spot)), "Smoker"))));
@@ -280,9 +292,17 @@ final class KitchenGame extends TrialGame {
             world().spawnParticle(Particle.HAPPY_VILLAGER, entity.getLocation().add(0, 1.5, 0), 15, 0.4, 0.4, 0.4);
             world().playSound(entity.getLocation(), Sound.ENTITY_VILLAGER_YES, 1, 1);
             if (served >= needed) win();
+            else if (robberies < ROBBERIES && served >= needed * (robberies + 1) / (ROBBERIES + 1)) startRobbery();
             return true;
         }
         return super.onClick(player, entity);
+    }
+
+    private void startRobbery() {
+        robberies++;
+        for (int i = 0; i < scaled(ROBBERS.size()); i++) robbers.add(spawn(ROBBERS.get(i % ROBBERS.size()), findSpawn()));
+        forEachFighter(player -> player.playSound(player.getLocation(), Sound.EVENT_RAID_HORN, 0.5f, 1.2f));
+        tellFighters(Component.text("A robbery! The customers wait until it's over.", NamedTextColor.RED));
     }
 
     private void leave(int seat) {
@@ -320,20 +340,25 @@ final class KitchenGame extends TrialGame {
             smoker.label.text(Component.text(state, smoker.cooking != null && smoker.secondsLeft == 0 ? NamedTextColor.GREEN : NamedTextColor.GOLD));
             if (smoker.cooking != null) world().spawnParticle(Particle.SMOKE, entry.getKey().getLocation().add(0.5, 1, 0.5), 5, 0.2, 0.1, 0.2, 0.01);
         }
+        robbers.removeIf(robber -> !robber.isValid());
+        boolean robbery = !robbers.isEmpty();
         for (int seat = 0; seat < customers.length; seat++) {
             Customer customer = customers[seat];
             if (customer == null) continue;
-            if (--customer.patience <= 0) {
+            if (!robbery && --customer.patience <= 0) {
                 angry++;
-                world().playSound(customer.villager.getLocation(), Sound.ENTITY_VILLAGER_NO, 1.5f, 0.8f);
+                Location where = customer.villager.getLocation();
+                world().playSound(where, Sound.ENTITY_VILLAGER_NO, 1.5f, 0.8f);
                 leave(seat);
-                tellFighters(Component.text("A customer left angry. " + angry + " of " + MOST_ANGRY, NamedTextColor.RED));
+                world().spawnParticle(Particle.ANGRY_VILLAGER, where.clone().add(0, 1.5, 0), 10, 0.4, 0.4, 0.4);
+                spawn(EntityType.VINDICATOR, where);
+                tellFighters(Component.text("A customer lost their patience and grabbed an axe! " + angry + " of " + MOST_ANGRY, NamedTextColor.RED));
                 continue;
             }
             NamedTextColor color = customer.patience > PATIENCE / 2 ? NamedTextColor.GREEN : customer.patience > PATIENCE / 5 ? NamedTextColor.YELLOW : NamedTextColor.RED;
             customer.villager.customName(Component.text(customer.order.title + " (" + customer.patience + "s)", color));
         }
-        letIn();
+        if (!robbery) letIn();
         if (angry >= MOST_ANGRY || --secondsLeft <= 0) {
             tellFighters(Component.text(angry >= MOST_ANGRY ? "Too many customers left angry." : "The kitchen is closed!", NamedTextColor.RED));
             lose();
@@ -343,6 +368,6 @@ final class KitchenGame extends TrialGame {
     }
 
     private void updateBar() {
-        updateBar(trial.title() + ": " + served + " of " + needed + " served, " + angry + " of " + MOST_ANGRY + " angry, " + time(secondsLeft) + " left", (double) secondsLeft / SECONDS);
+        updateBar(trial.title() + ": " + served + " of " + needed + " served, " + angry + " of " + MOST_ANGRY + " angry, " + time(secondsLeft) + " left", (double) secondsLeft / seconds);
     }
 }

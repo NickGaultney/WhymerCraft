@@ -1,5 +1,9 @@
 package com.whymertech.worldresetondeath.trials;
 
+import com.whymertech.worldresetondeath.Handicap;
+import org.bukkit.event.entity.EntityTeleportEvent;
+import org.bukkit.event.entity.EntityTargetLivingEntityEvent;
+import org.bukkit.entity.Shulker;
 import java.io.File;
 import java.io.IOException;
 import java.util.ArrayList;
@@ -74,6 +78,7 @@ public final class Trials implements Listener, TrialGame.Outcome {
     private static final int CHOICES_WITH_OBJECTIVE = 4;
     private static final int PAD_CHECK_TICKS = 5;
     private static final int NO_GAME = -1;
+    private static final String IN_THE_MORNING = "You can choose another trial in the morning.";
 
     private final Plugin plugin;
     private final GameManager gameManager;
@@ -124,6 +129,7 @@ public final class Trials implements Listener, TrialGame.Outcome {
         gameManager.setOtherResources(backpack::count);
         protection.alsoProtect(block -> current != null && current.isProp(block));
         plugin.getCommand("trials").setExecutor(board);
+        plugin.getCommand("trials").setTabCompleter(board);
         plugin.getCommand("relics").setExecutor(relics);
         plugin.getCommand("relics").setTabCompleter(relics);
         plugin.getCommand("pouch").setExecutor(relics);
@@ -196,7 +202,9 @@ public final class Trials implements Listener, TrialGame.Outcome {
         openGame = gameManager.getGameNumber();
         board.clearVotes();
         ConfigurationSection saved = record.place();
-        boolean goesOn = record.isThisRun() && record.chosen() != null;
+        // One in the sky from an older version of the game would be built differently now, so it gets another place
+        boolean goesOn = record.isThisRun() && record.chosen() != null
+            && (saved == null || !saved.contains("sky") || saved.getInt("layout") == SkyPlace.LAYOUT);
         if (saved != null && goesOn && record.chosen().name().equals(saved.getString("trial"))) {
             TrialPlace place = load(record.chosen(), saved);
             place.build(false); // The server may have stopped with the door closed, or before the world was saved
@@ -462,19 +470,41 @@ public final class Trials implements Listener, TrialGame.Outcome {
         compass.pointTo(null, null);
         record.setChosen(null);
         record.setLost(null);
+        record.setNextDay(gameManager.nightsPassed() + 1);
         Bukkit.broadcast(Component.text(game.trial.title() + " is won! ", NamedTextColor.GREEN)
             .append(Component.text("This world has the " + game.trial.prize().title() + " now, in every run. Everyone gets their own.", NamedTextColor.AQUA)));
         relics.win(game.trial.prize());
-        if (left().isEmpty()) Bukkit.broadcast(Component.text("You've won every trial in this world!", NamedTextColor.GOLD));
+        Bukkit.broadcast(left().isEmpty() ? Component.text("You've won every trial in this world!", NamedTextColor.GOLD) : Component.text(IN_THE_MORNING, NamedTextColor.GRAY));
+    }
+
+    /** However they lost it, and however many of them were defeated, it counts as one death. */
+    @Override
+    public void onLoss(TrialGame game) {
+        putBack(game);
+        if (!gameManager.isWorldReady()) return; // The run is over anyway
+        int tomorrow = gameManager.nightsPassed() + 1;
+        record.setNextDay(tomorrow);
+        gameManager.countAsDeath();
+        String stronger = gameManager.mobMultiplier + "x health and damage";
+        Bukkit.broadcast(Component.text(game.trial.title() + " is lost. ", NamedTextColor.RED)
+            .append(Component.text("That counts as a death: " + (gameManager.isActive(Handicap.CALM) ? "monsters will have " + stronger + " after the calm start." : "monsters now have " + stronger + "."), NamedTextColor.YELLOW)));
+        if (gameManager.getAugmentsPerDay() > 0 && gameManager.getHandicapNights(Handicap.CALM) <= tomorrow) {
+            gameManager.addExtraAugment(tomorrow);
+            Bukkit.broadcast(Component.text("Tomorrow has one more augment than usual.", NamedTextColor.YELLOW));
+        }
+        Bukkit.broadcast(Component.text("It goes back in the shuffle, so you may see it again later. " + IN_THE_MORNING, NamedTextColor.GRAY));
     }
 
     @Override
-    public void onLoss(TrialGame game) {
+    public void onCalledOff(TrialGame game) {
+        putBack(game);
+        Bukkit.broadcast(Component.text(game.trial.title() + " is off. That doesn't count as losing, so you can choose again right away.", NamedTextColor.YELLOW));
+    }
+
+    private void putBack(TrialGame game) {
         compass.pointTo(null, null);
         record.setChosen(null);
         record.setLost(game.trial);
-        Bukkit.broadcast(Component.text(game.trial.title() + " is lost. ", NamedTextColor.RED)
-            .append(Component.text("It goes back in the shuffle, so you may see it again later.", NamedTextColor.GRAY)));
     }
 
     @Override
@@ -594,7 +624,7 @@ public final class Trials implements Listener, TrialGame.Outcome {
         return current != null && current.place instanceof SkyPlace sky && sky.isInRoom(entity.getLocation());
     }
 
-    /** Falling only costs time there. */
+    /** Falling has its own price there, and only for falling off. */
     @EventHandler(priority = EventPriority.LOW, ignoreCancelled = true)
     public void onFall(EntityDamageEvent event) {
         if ((event.getCause() == EntityDamageEvent.DamageCause.FALL || event.getCause() == EntityDamageEvent.DamageCause.FLY_INTO_WALL) && event.getEntity() instanceof Player && isInSky(event.getEntity())) event.setCancelled(true);
@@ -620,6 +650,18 @@ public final class Trials implements Listener, TrialGame.Outcome {
         if (!(projectile.getShooter() instanceof Player player) || !isInSky(player) || current.allowsThrowing(projectile)) return;
         event.setCancelled(true);
         player.sendActionBar(Component.text("That doesn't work here", NamedTextColor.RED));
+    }
+
+    @EventHandler(ignoreCancelled = true)
+    public void onTarget(EntityTargetLivingEntityEvent event) {
+        if (current == null || event.getTarget() == null || !(event.getEntity() instanceof Mob monster) || !Arenas.isTrialMob(monster)) return;
+        if (!current.mayTarget(monster, event.getTarget())) event.setCancelled(true);
+    }
+
+    /** Shulkers would leave their post. */
+    @EventHandler(ignoreCancelled = true)
+    public void onTeleport(EntityTeleportEvent event) {
+        if (event.getEntity() instanceof Shulker && Arenas.isTrialMob(event.getEntity())) event.setCancelled(true);
     }
 
     @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
