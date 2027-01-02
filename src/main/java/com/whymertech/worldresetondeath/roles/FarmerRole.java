@@ -33,7 +33,6 @@ import org.bukkit.inventory.meta.LeatherArmorMeta;
 import org.bukkit.persistence.PersistentDataType;
 import org.bukkit.plugin.Plugin;
 import org.bukkit.potion.PotionEffectType;
-import org.bukkit.event.player.PlayerMoveEvent;
 import org.bukkit.Material;
 import org.bukkit.NamespacedKey;
 import org.bukkit.World;
@@ -57,8 +56,6 @@ import org.bukkit.Bukkit;
 import org.bukkit.Location;
 
 public class FarmerRole extends GenericRole implements Listener {
-
-    private static final String TILLED_SOIL = "tilled_soil";
 
     private record Meal(PotionEffectType effect, int seconds, String description) {}
 
@@ -472,17 +469,6 @@ public class FarmerRole extends GenericRole implements Listener {
         if (event.getRightClicked().getPersistentDataContainer().has(SCARECROW_ENTITY)) event.setCancelled(true);
     }
 
-    @EventHandler
-    public void onPlayerMove(PlayerMoveEvent event) {
-        Player player = event.getPlayer();
-        // Jumping keeps whatever speed the player had on the ground
-        if (!player.isOnGround() || !(gameManager.getRole(player) instanceof FarmerRole)) return;
-
-        // Tilled soil is slightly lower than a full block, so look just below the player's feet
-        boolean onTilledSoil = event.getTo().clone().subtract(0, 0.1, 0).getBlock().getType() == Material.FARMLAND;
-        setSpeedBonus(player, TILLED_SOIL, onTilledSoil ? 1 : 0);
-    }
-
     @Override
     public List<String> summary() {
         return List.of("+ Cooks food with buffs", "+ Fast crops, easy harvests", "+ Scarecrow lures monsters", "- Weak without a hoe");
@@ -492,7 +478,6 @@ public class FarmerRole extends GenericRole implements Listener {
     public List<String> pros() {
         return List.of(
             "Starts with nearly every crop, plus a hoe that hits hard",
-            "Double speed on tilled soil",
             "Right-click players with their favorite food to make both your potion effects last longer",
             "Food you craft gives a buff. Bread: Haste. Pumpkin pie: Speed. Beetroot soup: Strength",
             "  Golden carrot: Night Vision. Mushroom stew: Fire Resistance. Only one meal works at a time",
