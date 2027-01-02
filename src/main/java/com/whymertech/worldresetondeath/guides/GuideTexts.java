@@ -84,6 +84,12 @@ final class GuideTexts {
                 topic("What are trials?", () -> "Places with a fight or a challenge, up to " + Trials.FARTHEST + " blocks from spawn. Win one and everyone gets its relic, a special item for every run in that world. Nobody really dies in there. But losing one counts as a death, so bring armor and weapons!"),
                 topic("How do we start one?", () -> "Click the lectern at spawn, or use /trials, to vote. Then follow the compass to the one we've chosen. Win or lose, we can choose another one the next morning."),
                 live("Which ones can we choose now?", this::choices),
+                topic("What about the dragon?", () -> gameManager.hasHardBosses()
+                    ? "Each crystal gives it a power, and breaking one makes the rest stronger. So choose the order well! At half its health it comes for your home base. Go back and defend it! At a quarter it flees to The End, and the island falls apart."
+                    : "It's the one you know: break the crystals, and then hit it."),
+                topic("And the Wither?", () -> gameManager.hasHardBosses()
+                    ? "It takes everyone to its arena and splits into three: a thief of potion effects, one that raises skeletons from graves, and one that shoots fast. When one dies, its ghost takes over someone's body. Splash Weakness on them, or beat them, to set them free."
+                    : "It's the one you know: soul sand, three skulls, and run."),
                 topic("What are role fights?", () -> gameManager.areUnlocksEnabled()
                     ? "Once you've done what a role asks for, /challenge makes an arena appear near you. Win there and you've unlocked the role. Lose, and you can try again."
                     : "Fights to unlock roles. We don't need them right now, because every role is open to everyone."));

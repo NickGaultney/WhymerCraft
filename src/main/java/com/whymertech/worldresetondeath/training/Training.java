@@ -243,7 +243,7 @@ public final class Training implements Listener, TabExecutor {
             if (rooms[i] == null) number = i;
         }
         for (int i = 0; i < MOST_ROOMS && number < 0; i++) {
-            if (!rooms[i].isReady() || !rooms[i].players.isEmpty()) continue;
+            if (!rooms[i].isReady() || !rooms[i].players.isEmpty() || rooms[i].entering > 0) continue;
             rooms[i].remove(); // Someone left it a moment ago
             number = i;
         }
@@ -266,7 +266,9 @@ public final class Training implements Listener, TabExecutor {
 
     /** Players can't be moved safely in the middle of whatever they did to get here. */
     private void enterSoon(Player player, TrainingRoom room, BlockVector start) {
+        room.entering++;
         Bukkit.getScheduler().runTask(plugin, () -> {
+            room.entering--;
             if (player.isOnline()) enter(player, room, start);
         });
     }

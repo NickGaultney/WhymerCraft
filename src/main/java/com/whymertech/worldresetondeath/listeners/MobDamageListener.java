@@ -52,7 +52,7 @@ public class MobDamageListener implements Listener {
 
         // Trials also have golems, which aren't enemies, and fangs, which nobody shoots
         Entity cause = event.getDamageSource().getCausingEntity();
-        boolean isFromTrial = cause != null && Arenas.isTrialMob(cause);
+        boolean isFromTrial = cause != null && Arenas.isArenaMob(cause) && Arenas.getsStronger(cause);
         if (isFromTrial || damager instanceof Enemy && !Arenas.isArenaMob(damager)) {
             event.setDamage(event.getDamage() * gameManager.activeMobMultiplier());
         }

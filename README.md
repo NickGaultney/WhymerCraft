@@ -106,6 +106,27 @@ Relics belong to the world they were won in. A new world starts without any, and
 | `/relics` | Shows the vault. Relics can only be taken and returned at spawn |
 | `/pouch` | Opens the charm pouch, to take out the charms you use by right-clicking |
 
+## Bosses
+
+The Ender Dragon and the Wither are much harder than in ordinary Minecraft. Operators can turn that off with `/bosses normal`, or on the settings page. A run that was already going on when this was installed keeps the ordinary ones.
+
+**The dragon**
+
+1. **The crystals:** each tower gives it a power, like lightning, a shield or healing. The name is above each crystal, and it's different every run. Breaking a crystal takes that power away, but makes the others 10% stronger.
+2. **The home base:** at half its health, it attacks the home base. It announces what it goes for, and enough damage makes it break off. First come the zombies of dead players, which survive two dives, then the reviver, then buildings. Containers with items in them are left alone. The way to The End is closed in the meantime.
+3. **The island:** at a quarter, it flees to The End, and leaves a portal near spawn that leads there. The island falls apart from the outside in.
+
+Everything it broke at home is put back when the run ends. The island comes back right after the dragon dies, or when the run ends.
+
+**The Wither**
+
+- Ten seconds after the last skull, it pulls everyone in the run into an arena above the Nether, except dead players and anyone in a trial or another arena. A portal stays where the skulls were, so that others can come later. The skulls and soul sand are gone, whatever happens.
+- It splits into three. The Thief steals potion effects, the Gravedigger raises skeletons until someone breaks their graves, and the Gunner shoots where players are going to be. When one dies, the others get faster and learn from it.
+- When the first and the second die, their ghosts take over a player's body, which attacks the others. That player fights the ghost in a room of their own. Winning brings them back. If they lose, someone has to splash Weakness on the body or beat it, which doesn't hurt the player. When nobody is there to do that, they get another duel after 15 seconds.
+- Dying to the Wither itself is a real death. Losing a duel isn't.
+
+**Both** have more health with more players and more deaths, and heal when nobody is there. Explosions do at most 5% of their health each. After a server restart, the dragon goes back to the start of the part it was in, and the Wither's heads that are still alive are healthy again.
+
 ## Guides in the lobby
 
 Six characters in the lobby explain the game to new players. Right-click one to ask questions. The answers go by the current settings and run, for example what the objective is or who's dead.
@@ -117,7 +138,7 @@ Six characters in the lobby explain the game to new players. Right-click one to 
 | `/guide place guide` | The Guide, for new players: what the game is and how to win. Anyone who has never played sees a trail to them |
 | `/guide place coach` | The Coach: roles |
 | `/guide place undertaker` | The Undertaker: dying and reviving |
-| `/guide place challenger` | The Challenger: trials and fights for roles |
+| `/guide place challenger` | The Challenger: trials, bosses and fights for roles |
 | `/guide place collector` | The Collector: relics |
 | `/guide place watchman` | The Watchman: nights, ambushes, augments and curses |
 | `/guide remove <name>` | Takes one away |
@@ -163,6 +184,7 @@ Players open the menu with the eye of ender in the lobby. It has the roles, the 
 | `/minerspawn underground` or `spawn` | Where Miners start |
 | `/augments <off, 1, 2 or 3>` | How many new augments there are each day |
 | `/scaling <on or off>` | Mobs get more dangerous, and ambush players |
+| `/bosses <normal or hard>` | Whether the Ender Dragon and the Wither are [harder than usual](#bosses) |
 | `/stages <on or off>` | One objective after another, or only one |
 | `/revive <on or off>` | Whether dead players can be revived |
 | `/unlocks <on or off>` | Whether roles have to be unlocked first |

@@ -1,5 +1,7 @@
 package com.whymertech.worldresetondeath;
 
+import java.util.ArrayList;
+import java.util.List;
 import java.util.function.Consumer;
 import java.util.stream.IntStream;
 
@@ -61,7 +63,8 @@ public record HomeBase(Block center) {
         return at(0, 1, -3);
     }
 
-    private Block dispenser() {
+    /** Holds the potions of the reviver. */
+    public Block dispenser() {
         return at(1, 1, -3);
     }
 
@@ -76,6 +79,17 @@ public record HomeBase(Block center) {
 
     public Location zombieSpot() {
         return plate().getLocation().add(0.5, 0, 0.5);
+    }
+
+    /** Everything that {@link #buildReviver} puts there. */
+    public List<Block> reviverBlocks() {
+        List<Block> blocks = new ArrayList<>(List.of(at(1, 2, -2), at(0, 2, -2), plate(), dispenser()));
+        for (int y = 1; y <= 3; y++) {
+            for (int x = -1; x <= 1; x++) {
+                if (!blocks.contains(at(x, y, -3))) blocks.add(at(x, y, -3));
+            }
+        }
+        return blocks;
     }
 
     /** Players may have built something else there. */
