@@ -59,6 +59,8 @@ final class TrainingRoom {
     final Set<UUID> invited = new HashSet<>();
     /** Whoever goes in when it's built, and where they start. */
     final Map<UUID, BlockVector> arriving = new HashMap<>();
+    /** How many are about to be moved here, so it isn't free even if it's empty. */
+    int entering;
 
     /** What the control panel has set. */
     boolean night = false;
