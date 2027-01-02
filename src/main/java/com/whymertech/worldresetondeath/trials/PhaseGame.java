@@ -1,7 +1,5 @@
 package com.whymertech.worldresetondeath.trials;
 
-import org.bukkit.potion.PotionEffectType;
-import org.bukkit.entity.EntityType;
 import java.util.List;
 
 import net.kyori.adventure.text.Component;
@@ -9,7 +7,9 @@ import net.kyori.adventure.text.format.NamedTextColor;
 import org.bukkit.Bukkit;
 import org.bukkit.Material;
 import org.bukkit.block.Block;
+import org.bukkit.entity.EntityType;
 import org.bukkit.entity.Player;
+import org.bukkit.potion.PotionEffectType;
 
 import com.whymertech.worldresetondeath.GameManager;
 import com.whymertech.worldresetondeath.Plugin;

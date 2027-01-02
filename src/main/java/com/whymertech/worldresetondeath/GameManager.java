@@ -1,7 +1,5 @@
 package com.whymertech.worldresetondeath;
 
-import java.util.Arrays;
-import com.whymertech.worldresetondeath.trials.TrialDifficulty;
 import com.whymertech.worldresetondeath.training.Training;
 import org.bukkit.OfflinePlayer;
 import org.bukkit.*;
@@ -40,6 +38,7 @@ import com.whymertech.worldresetondeath.roles.TrailBlazerRole;
 import com.whymertech.worldresetondeath.roles.TrapperRole;
 import com.whymertech.worldresetondeath.roles.GluttonRole;
 import com.whymertech.worldresetondeath.roles.BuilderRole;
+import com.whymertech.worldresetondeath.trials.TrialDifficulty;
 import com.whymertech.worldresetondeath.worlds.KeptResources;
 import com.whymertech.worldresetondeath.worlds.WorldKeeper;
 
@@ -51,6 +50,7 @@ import java.nio.file.StandardCopyOption;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collections;
 import java.util.EnumMap;
 import java.util.HashMap;

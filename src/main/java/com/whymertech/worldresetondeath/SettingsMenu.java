@@ -1,6 +1,5 @@
 package com.whymertech.worldresetondeath;
 
-import com.whymertech.worldresetondeath.trials.TrialDifficulty;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -29,6 +28,7 @@ import org.bukkit.inventory.InventoryHolder;
 import org.bukkit.inventory.ItemStack;
 
 import com.whymertech.worldresetondeath.trials.Relics;
+import com.whymertech.worldresetondeath.trials.TrialDifficulty;
 
 /**
  * A page where anyone can change how the next run works, until the first player goes in. After that, players can only
