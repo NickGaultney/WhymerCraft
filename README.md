@@ -54,7 +54,7 @@ Each seed has its own world, and it stays when a run ends. The next run is in th
 | | The dragon and its crystals come back. Dragon eggs and heavy cores that were placed are gone |
 
 - **Torches alone don't keep a tunnel open**, because mines have them too. Rails, doors, chests, planks and so on do. To keep a plain tunnel, stand in it and use `/keep`.
-- Ores in the walls of a tunnel that stays grow back too, unless they'd be in the way.
+- Ores in the walls, floor and ceiling of a tunnel that stays grow back too, also after `/keep`. Only ones that would be in the way don't. Places that were kept with `/keep` before this was added don't get theirs back, because nobody wrote down where they were.
 - **Worlds from before this was added** only get back ores that are mined from now on, because nobody wrote down what was mined before. Reset them to get everything.
 - This happens in each part of a world when someone gets there, so it doesn't slow down the start of a run.
 

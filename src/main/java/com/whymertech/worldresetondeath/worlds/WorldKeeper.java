@@ -254,9 +254,9 @@ public final class WorldKeeper {
     }
 
     /**
-     * Keeps a tunnel or room that was dug out, however far it goes.
+     * Keeps a tunnel or room that was dug out, however far it goes. Only the ores in its walls, floor and ceiling come back.
      *
-     * @return how many blocks it has, or 0 if nothing was dug out here
+     * @return how many more blocks stay open now, or 0 if nothing was dug out here
      */
     public int keepOpen(Block start, int most) {
         WorldRecord record = record(start.getWorld());
@@ -267,11 +267,12 @@ public final class WorldKeeper {
                 for (int z = -1; z <= 1; z++) queue.add(Cells.move(Cells.of(start), x, y, z));
             }
         }
+        java.util.Set<Long> seen = new java.util.HashSet<>();
         int count = 0;
         while (!queue.isEmpty() && count < most) {
             long cell = queue.poll();
-            if (record.dug.remove(cell) == null) continue;
-            count++;
+            if (!record.dug.containsKey(cell) || !seen.add(cell)) continue;
+            if (record.kept.add(cell)) count++;
             for (int side = 0; side < 6; side++) queue.add(Cells.side(cell, side));
         }
         if (count > 0) record.change();

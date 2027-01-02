@@ -4,6 +4,7 @@ import java.io.BufferedInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.DataInputStream;
 import java.io.DataOutputStream;
+import java.io.EOFException;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -37,6 +38,8 @@ final class WorldRecord {
     private static final int ENOUGH_TO_MATTER = 16;
 
     final Map<Long, Dug> dug = new HashMap<>();
+    /** Where players asked to keep what they dug out. These are still in the other list, or nobody would know which ores were there. */
+    final Set<Long> kept = new HashSet<>();
     /** By chunk. */
     final Map<Long, Map<Long, Kind>> placed = new HashMap<>();
     final Map<Long, Map<Long, Loot>> loot = new HashMap<>();
@@ -132,7 +135,7 @@ final class WorldRecord {
         Map<Long, Kind> allPlaced = new HashMap<>();
         placed.values().forEach(allPlaced::putAll);
 
-        for (long cell : Regrowth.plan(holes, allPlaced)) {
+        for (long cell : Regrowth.plan(holes, allPlaced, kept)) {
             growing.computeIfAbsent(Cells.chunk(cell), key -> new HashMap<>()).put(cell, dug.remove(cell));
         }
         changed = true;
@@ -162,9 +165,21 @@ final class WorldRecord {
             readDug(in, texts, growing);
             growing.forEach((cell, block) -> record.growing.computeIfAbsent(Cells.chunk(cell), key -> new HashMap<>()).put(cell, block));
             for (int i = in.readInt(); i > 0; i--) record.done.add(in.readLong());
+            readKept(in, record);
         }
         record.changed = false;
         return record;
+    }
+
+    /** Files from before this was added end here. It has the same version, so that an older plugin can still read the rest. */
+    private static void readKept(DataInputStream in, WorldRecord record) throws IOException {
+        int count;
+        try {
+            count = in.readInt();
+        } catch (EOFException e) {
+            return;
+        }
+        for (int i = count; i > 0; i--) record.kept.add(in.readLong());
     }
 
     private static void readDug(DataInputStream in, String[] texts, Map<Long, Dug> blocks) throws IOException {
@@ -218,6 +233,8 @@ final class WorldRecord {
             writeDug(out, texts, allGrowing);
             out.writeInt(done.size());
             for (long chunk : done) out.writeLong(chunk);
+            out.writeInt(kept.size());
+            for (long cell : kept) out.writeLong(cell);
 
             DataOutputStream start = new DataOutputStream(all);
             start.writeInt(VERSION);
