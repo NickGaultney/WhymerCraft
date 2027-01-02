@@ -25,10 +25,10 @@ import org.bukkit.inventory.ItemStack;
 import com.whymertech.worldresetondeath.GameManager;
 
 
-/** Has no special trick, and instead does everything about 1.25 times as well as a normal player. */
+/** Has no special trick, and instead does everything about 1.5 times as well as a normal player. */
 public class AdventurerRole extends GenericRole implements Listener {
 
-    private static final double BETTER = 1.25;
+    private static final double BETTER = 1.5;
 
     public double health = 20.0 * BETTER;
     public int speedLevel = 0;
@@ -146,16 +146,16 @@ public class AdventurerRole extends GenericRole implements Listener {
 
     @Override
     public List<String> summary() {
-        return List.of("+ 1.25x better at everything", "+ 12.5 hearts", "+ A bit faster", "- Half the experience");
+        return List.of("+ 1.5x better at everything", "+ 15 hearts", "+ A bit faster", "- Half the experience");
     }
 
     @Override
     public List<String> pros() {
         return List.of(
-            "Does nearly everything about 1.25x as well as a normal player",
-            "12.5 hearts, and heals 1.25x as much when not hungry",
-            "1.25x damage with any weapon, and mines 1.25x as fast",
-            "Gets hungry slower, and gets 1.25x the saturation from food",
+            "Does nearly everything about 1.5x as well as a normal player",
+            "15 hearts, and heals 1.5x as much when not hungry",
+            "1.5x damage with any weapon, and mines 1.5x as fast",
+            "Gets hungry slower, and gets 1.5x the saturation from food",
             "Holds their breath longer, and can fall a bit further safely",
             "A bit faster than normal",
             "Starts with an iron sword, shield, bow and arrows");
