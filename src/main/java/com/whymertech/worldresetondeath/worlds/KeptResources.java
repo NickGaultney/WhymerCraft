@@ -26,7 +26,7 @@ import org.bukkit.inventory.ItemStack;
 
 import io.papermc.paper.block.TileStateInventoryHolder;
 
-/** The handicap that saves some of what players mine for all of their next runs. What they have is counted in nuggets, and what's saved in items. */
+/** The handicap that saves some of what players find for all of their next runs. What they have is counted in parts, such as nuggets, and what's saved in items. */
 public final class KeptResources {
 
     private static final int SLOTS = 27;
@@ -76,13 +76,20 @@ public final class KeptResources {
 
     /**
      * @param saved what the run started with
-     * @param total what there was at the end of it, in nuggets
-     * @return what the next run starts with
+     * @param total what there was at the end of it, in parts
+     * @param remainders what was too little to save in earlier runs. This changes it
+     * @param limited whether there's a limit to how much of the rare things is saved
+     * @return what the next run starts with. Never less than what was saved already
      */
-    public static Map<Material, Integer> add(Map<Material, Integer> saved, Map<Material, Integer> total, int percent) {
+    public static Map<Material, Integer> add(Map<Material, Integer> saved, Map<Material, Integer> total, int percent, Map<Material, Integer> remainders, boolean limited) {
         Map<Material, Integer> sum = new EnumMap<>(Material.class);
         sum.putAll(saved);
-        Resources.share(Resources.withoutSaved(total, saved), percent).forEach((resource, amount) -> sum.merge(resource, amount, Integer::sum));
+        Resources.share(Resources.withoutSaved(total, saved), percent, remainders).forEach((resource, amount) -> {
+            int before = saved.getOrDefault(resource, 0);
+            int after = before + amount;
+            if (limited) after = Math.max(before, Math.min(after, Resources.limitOf(resource)));
+            if (after > 0) sum.put(resource, after);
+        });
         return sum;
     }
 
@@ -146,7 +153,8 @@ public final class KeptResources {
     }
 
     private static boolean hasRoom(Block block) {
-        return (block.isEmpty() || block.isReplaceable() && !block.isLiquid()) && block.getRelative(BlockFace.UP).isEmpty() && block.getRelative(BlockFace.DOWN).isSolid();
+        Block floor = block.getRelative(BlockFace.DOWN);
+        return (block.isEmpty() || block.isReplaceable() && !block.isLiquid()) && block.getRelative(BlockFace.UP).isEmpty() && floor.isSolid() && floor.getType() != Material.CHEST;
     }
 
     /** For example "12 diamonds, 40 iron ingots". */
