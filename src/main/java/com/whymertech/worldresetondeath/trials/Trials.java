@@ -132,7 +132,7 @@ public final class Trials implements Listener, TrialGame.Outcome {
         hover.start(plugin);
         bloodBond.start(plugin);
         compass.start(plugin);
-        gameManager.setOtherResources(backpack::count);
+        gameManager.addOtherResources(backpack::count);
         protection.alsoProtect(block -> find(game -> game.isProp(block)) != null);
         plugin.getCommand("trials").setExecutor(board);
         plugin.getCommand("trials").setTabCompleter(board);

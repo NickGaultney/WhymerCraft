@@ -63,10 +63,12 @@ import com.whymertech.worldresetondeath.worlds.WorldKeeper;
 public class Arenas implements Listener {
 
     public static final NamespacedKey ARENA_MOB = new NamespacedKey(Plugin.PLUGIN_NAMESPACE, "arena_mob");
-    /** Also on monsters in trials, on top of that one. */
     /** What belongs to the fights against the dragon and the Wither. */
     public static final NamespacedKey BOSS_FIGHT = new NamespacedKey(Plugin.PLUGIN_NAMESPACE, "boss");
+    /** Also on monsters in trials, on top of that one. */
     public static final NamespacedKey TRIAL_MOB = new NamespacedKey(Plugin.PLUGIN_NAMESPACE, "trial_mob");
+    /** Also on duelists. */
+    public static final NamespacedKey DUELIST = new NamespacedKey(Plugin.PLUGIN_NAMESPACE, "duelist");
     static final NamespacedKey ARENA_BOSS = new NamespacedKey(Plugin.PLUGIN_NAMESPACE, "arena_boss");
     private static final NamespacedKey COMPASS = new NamespacedKey(Plugin.PLUGIN_NAMESPACE, "arena_compass");
     private static final int DISTANCE_BETWEEN = 64;
@@ -112,7 +114,7 @@ public class Arenas implements Listener {
 
     /** Whether deaths and cleared objectives make this monster stronger. Everywhere but in fights for a role. */
     public static boolean getsStronger(Entity entity) {
-        return !isArenaMob(entity) || isTrialMob(entity) || entity.getPersistentDataContainer().has(BOSS_FIGHT);
+        return !isArenaMob(entity) || isTrialMob(entity) || entity.getPersistentDataContainer().has(BOSS_FIGHT) || entity.getPersistentDataContainer().has(DUELIST);
     }
 
     public static boolean isTrialMob(Entity entity) {
