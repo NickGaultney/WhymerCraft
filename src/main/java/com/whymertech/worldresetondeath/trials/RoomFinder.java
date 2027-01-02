@@ -5,6 +5,7 @@ import java.util.concurrent.ThreadLocalRandom;
 
 import org.bukkit.Chunk;
 import org.bukkit.Location;
+import org.bukkit.Tag;
 import org.bukkit.block.Block;
 import org.bukkit.block.BlockFace;
 import org.bukkit.util.BoundingBox;
@@ -62,9 +63,19 @@ final class RoomFinder extends SiteFinder<RoomFinder.Site> {
             Block near = ground(middle.getWorld(), middle.getX() + TO_WAY_OUT * side.getModX(), middle.getZ() + TO_WAY_OUT * side.getModZ());
             Block far = ground(middle.getWorld(), middle.getX() + (TO_WAY_OUT + 1) * side.getModX(), middle.getZ() + (TO_WAY_OUT + 1) * side.getModZ());
             if (near == null || far == null || near.getY() != middle.getY() || Math.abs(far.getY() - middle.getY()) > 1) continue;
+            if (isBlocked(near) || isBlocked(far)) continue;
             return new Site(middle.getRelative(side.getOppositeFace(), RoomPlace.TO_STAIRS).getRelative(0, -RoomPlace.USUAL_DEPTH, 0), side);
         }
         return null;
+    }
+
+    /** For example by a tree. Leaves don't count, because those are cleared away. */
+    private static boolean isBlocked(Block ground) {
+        for (int y = 1; y <= 3; y++) {
+            Block block = ground.getRelative(0, y, 0);
+            if (!block.isPassable() && !block.isReplaceable() && !Tag.LEAVES.isTagged(block.getType())) return true;
+        }
+        return false;
     }
 
     @Override

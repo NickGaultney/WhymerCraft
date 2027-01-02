@@ -97,7 +97,7 @@ public class GameManager {
     private boolean resetFailed = false;
     public double mobMultiplier = 1.0;
     /** How much stronger mobs get when a player dies. */
-    private static final double MULTIPLIER_PER_DEATH = 0.25;
+    public static final double MULTIPLIER_PER_DEATH = 0.25;
     private static final int DEATHS_PER_STAGE = 2;
 
     private boolean staged = false;

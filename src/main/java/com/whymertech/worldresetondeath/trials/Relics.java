@@ -127,6 +127,11 @@ public final class Relics implements Listener, TabExecutor {
         return record.held(player.getUniqueId()).stream().filter(won::contains).toList();
     }
 
+    /** Every relic that this world has. */
+    public List<Relic> won() {
+        return record.relics();
+    }
+
     private int cleared() {
         return gameManager.getClearedObjectives().size();
     }

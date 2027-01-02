@@ -41,10 +41,10 @@ public class Ambushes {
         NOWHERE
     }
 
-    private static final int MIN_SECONDS = 180;
-    private static final int MAX_SECONDS = 360;
+    public static final int MIN_SECONDS = 180;
+    public static final int MAX_SECONDS = 360;
     private static final int RETRY_SECONDS = 30;
-    private static final int WARNING_SECONDS = 3;
+    public static final int WARNING_SECONDS = 3;
     private static final int RELENTLESS_SECONDS = 30; // For Augment.RELENTLESS
 
     private static final int FIRST_NIGHTS = 1; // Nobody is ambushed on the first day
