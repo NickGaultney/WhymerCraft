@@ -104,8 +104,11 @@ public class SettingsMenu implements Listener, CommandExecutor {
                     if (potions() != HomeBase.OFF) game.setHomeBase(Math.clamp(potions() + steps, 0, HomeBase.MOST_POTIONS));
                 }),
             new Setting(14, false, () -> Material.RAW_IRON, "Saved resources", player -> game.getSavedResources() == 0 ? "off" : game.getSavedResources() + "%",
-                player -> "When a run ends, this much of the ores, metals, gems, coal and redstone everyone found in it is added to what every next run starts with. Off starts over.", COUNT,
+                player -> "When a run ends, this much of what everyone found in it is added to what every next run starts with: ores, metals, gems, coal, redstone, and rare things like blaze rods and ender pearls. Off starts over.", COUNT,
                 (player, steps) -> game.setSavedResources(Math.clamp(game.getSavedResources() + steps * RESOURCES_STEP, 0, 100))),
+            new Setting(15, false, () -> Material.BLAZE_ROD, "Limit on rare resources", player -> onOrOff(game.areSavedResourcesLimited()),
+                player -> "Of rare things, only so much can be saved: 4 blaze rods, 8 ender pearls, 2 wither skeleton skulls. Without it, runs may start with everything they need some day.", TOGGLE,
+                (player, steps) -> game.setSavedResourcesLimited(!game.areSavedResourcesLimited())),
 
             new Setting(19, false, () -> Material.ENCHANTED_BOOK, "Augments", player -> game.getAugmentsPerDay() == 0 ? "off" : game.getAugmentsPerDay() + " a day",
                 player -> "Every morning the world changes in a new way.", COUNT,

@@ -462,7 +462,7 @@ public class GameManager {
 
     // ---------------------------------------------------------------- Saved resources
 
-    /** How much of what players mine in a run is added to what every next run starts with, in percent. */
+    /** How much of what players find in a run is added to what every next run starts with, in percent. */
     public int getSavedResources() {
         return gameLog.getInt("handicaps.resources", 0);
     }
@@ -473,6 +473,17 @@ public class GameManager {
         saveGameLog();
     }
 
+    /** Whether only so much of the rare things can be saved, such as blaze rods. */
+    public boolean areSavedResourcesLimited() {
+        return gameLog.getBoolean("handicaps.resources_limited", true);
+    }
+
+    /** What's saved already stays, even if it's more than the limit. */
+    public void setSavedResourcesLimited(boolean limited) {
+        gameLog.set("handicaps.resources_limited", limited);
+        saveGameLog();
+    }
+
     /** For things that are kept somewhere else than with a player or in the world. */
     public void setOtherResources(Consumer<Map<Material, Integer>> otherResources) {
         this.otherResources = otherResources;
@@ -480,8 +491,12 @@ public class GameManager {
 
     /** What the current run started with, or will start with if nobody went in yet. It never gets less, unless the handicap is off. */
     private Map<Material, Integer> readSavedResources() {
+        return readResources("saved_resources");
+    }
+
+    private Map<Material, Integer> readResources(String path) {
         Map<Material, Integer> resources = new EnumMap<>(Material.class);
-        var saved = gameLog.getConfigurationSection("saved_resources");
+        var saved = gameLog.getConfigurationSection(path);
         if (saved != null) saved.getKeys(false).forEach(type -> resources.put(Material.valueOf(type), saved.getInt(type)));
         return resources;
     }
@@ -491,6 +506,7 @@ public class GameManager {
         if (!hasBeenEntered()) return;
         if (getSavedResources() == 0) {
             gameLog.set("saved_resources", null);
+            gameLog.set("saved_remainders", null);
             return;
         }
 
@@ -508,7 +524,10 @@ public class GameManager {
         }
         KeptResources.countWorlds(worlds, gameWorlds(), total);
         otherResources.accept(total);
-        KeptResources.add(readSavedResources(), total, getSavedResources()).forEach((type, amount) -> gameLog.set("saved_resources." + type.name(), amount));
+        Map<Material, Integer> remainders = readResources("saved_remainders"); // What's too little for a whole item, so that it isn't lost
+        KeptResources.add(readSavedResources(), total, getSavedResources(), remainders, areSavedResourcesLimited())
+            .forEach((type, amount) -> gameLog.set("saved_resources." + type.name(), amount));
+        remainders.forEach((type, amount) -> gameLog.set("saved_remainders." + type.name(), amount == 0 ? null : amount));
     }
 
     /** Remembers what someone who leaves carries, because nobody can look in their inventory until they're back. */

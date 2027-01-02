@@ -189,7 +189,8 @@ Players open the menu with the eye of ender in the lobby. It has the roles, the 
 | `/handicap calm <nights>` | No augments or extra difficulty for the first nights |
 | `/handicap respawn <nights>` | Everyone respawns for the first nights |
 | `/handicap base <potions>` | A home base at spawn that can revive dead players. `off` to turn it off |
-| `/handicap resources <percent>` | When a run ends, that much of the ores, metals, gems, coal and redstone everyone found in it is added to what every next run starts with, in a chest near spawn. What was saved before always stays. `off` to turn it off and start over |
+| `/handicap resources <percent>` | When a run ends, that much of what everyone found in it is added to what every next run starts with, in a chest near spawn. That goes for ores, metals, gems, coal and redstone, and for [rare things](#saved-resources). What was saved before always stays. `off` to turn it off and start over |
+| `/handicap resources limit <on\|off>` | Whether there's a limit to how many rare things are saved. On by default |
 | `/handicap <player> respawn on` | One player always respawns |
 | `/handicap <player> damage <percent>` | One player takes less damage |
 | `/minerspawn underground` or `spawn` | Where Miners start |
@@ -215,3 +216,20 @@ Players can also use `/settings`, and these:
 Every command is in [plugin.yml](src/main/resources/plugin.yml).
 
 **The home base** starts with its potions in the ender chest. Someone has to put them in the dispenser before it can revive anyone. Each potion revives one player. The splash also weakens players within about 4 blocks. Revived players appear in the room. Anyone who ends up inside the reviver can get out by opening its trapdoor. Zombies can't open it, and they're too tall to fit through.
+
+### Saved resources
+
+With `/handicap resources 25`, every run starts with a quarter of what was found in all runs before it. Ores, metals, gems, coal and redstone have no limit. These do, so that there's always something left to do:
+
+| Resource | Also counts | Most that's saved |
+|---|---|---|
+| Blaze rods | 2 blaze powder as a rod | 4 |
+| Ender pearls | Eyes of ender | 8 |
+| Nether wart | Nether wart blocks, as 9 | 16 |
+| Wither skeleton skulls | | 2 |
+| Soul sand | Soul soil | 16 |
+| Ghast tears | | 2 |
+| Gunpowder | | 32 |
+| Glowstone dust | Glowstone, as 4 | 32 |
+
+What's too little for a whole item isn't lost: at 25%, 1 skull in each of 4 runs makes 1 saved skull. Things have to be in an inventory or a chest, or lie on the ground. Skulls that have been put down and wart that's still growing don't count.
