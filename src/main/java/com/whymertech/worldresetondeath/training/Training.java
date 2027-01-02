@@ -224,7 +224,8 @@ public final class Training implements Listener, TabExecutor {
             }
             return;
         }
-        if (!openRoom(player, start)) {
+        // Not even if there's a free one, as long as others are waiting
+        if (!queue.isEmpty() || !openRoom(player, start)) {
             queue.put(player.getUniqueId(), start);
             tellPlace(player);
         }
