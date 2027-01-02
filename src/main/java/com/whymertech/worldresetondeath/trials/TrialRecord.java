@@ -155,22 +155,77 @@ final class TrialRecord {
 
     // ---------------------------------------------------------------- Who has what
 
-    UUID holder(Relic relic) {
-        String uuid = isAvailable() ? yaml().getString(RUN + "held." + relic.name()) : null;
-        return uuid == null ? null : UUID.fromString(uuid);
+    private static String path(UUID player, String what) {
+        return RUN + "players." + player + "." + what;
     }
 
-    void setHolder(Relic relic, UUID player) {
-        set(RUN + "held." + relic.name(), player == null ? null : player.toString());
+    private void change(UUID player, String what, Relic relic, boolean add) {
+        List<Relic> all = new ArrayList<>(list(Relic.class, path(player, what)));
+        if (all.contains(relic) == add) return;
+        if (add) all.add(relic);
+        else all.remove(relic);
+        setList(path(player, what), all);
     }
 
-    /** What's in the backpack, or null for nothing. */
-    String backpack() {
-        return yaml().getString(RUN + "backpack");
+    /** The relics that someone has in this run. Everyone has their own. */
+    List<Relic> held(UUID player) {
+        return isAvailable() ? list(Relic.class, path(player, "held")) : List.of();
     }
 
-    void setBackpack(String contents) {
-        set(RUN + "backpack", contents);
+    void setHeld(UUID player, Relic relic, boolean held) {
+        change(player, "held", relic, held);
+    }
+
+    /** The ones won in this run that someone already got, even if they don't have them anymore. */
+    List<Relic> received(UUID player) {
+        return list(Relic.class, path(player, "received"));
+    }
+
+    void setReceived(UUID player, Relic relic) {
+        change(player, "received", relic, true);
+    }
+
+    /** Charms that someone has taken out of the pouch. */
+    List<Relic> takenOut(UUID player) {
+        return list(Relic.class, path(player, "out"));
+    }
+
+    void setTakenOut(UUID player, Relic relic, boolean out) {
+        change(player, "out", relic, out);
+    }
+
+    /** What's in someone's backpack, or null for nothing. */
+    String backpack(UUID player) {
+        return yaml().getString(path(player, "backpack"));
+    }
+
+    void setBackpack(UUID player, String contents) {
+        set(path(player, "backpack"), contents);
+    }
+
+    /** Everyone who has something in their backpack. */
+    List<UUID> backpackOwners() {
+        ConfigurationSection players = yaml().getConfigurationSection(RUN + "players");
+        return players == null ? List.of() : players.getKeys(false).stream().map(UUID::fromString).filter(player -> backpack(player) != null).toList();
+    }
+
+    /** There used to be one of each relic for everyone together. Whoever had it keeps it. */
+    void update() {
+        ConfigurationSection holders = yaml().getConfigurationSection(RUN + "held");
+        if (holders == null) return;
+        List<Relic> out = list(Relic.class, RUN + "out");
+        for (String name : holders.getKeys(false)) {
+            Relic relic = parse(Relic.class, name);
+            if (relic == null) continue;
+            UUID player = UUID.fromString(holders.getString(name));
+            setHeld(player, relic, true);
+            setReceived(player, relic);
+            setTakenOut(player, relic, out.contains(relic));
+            if (relic == Relic.BACKPACK) setBackpack(player, yaml().getString(RUN + "backpack"));
+        }
+        yaml().set(RUN + "out", null);
+        yaml().set(RUN + "backpack", null);
+        set(RUN + "held", null);
     }
 
     boolean isHornUsed() {
@@ -188,17 +243,5 @@ final class TrialRecord {
 
     void setRaidGoingOn(boolean goingOn) {
         set(RUN + "raid", goingOn ? true : null);
-    }
-
-    /** Charms that someone has taken out of the pouch. */
-    List<Relic> takenOut() {
-        return list(Relic.class, RUN + "out");
-    }
-
-    void setTakenOut(Relic relic, boolean out) {
-        List<Relic> all = new ArrayList<>(takenOut());
-        all.remove(relic);
-        if (out) all.add(relic);
-        setList(RUN + "out", all);
     }
 }

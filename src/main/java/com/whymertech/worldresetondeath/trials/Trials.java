@@ -207,6 +207,7 @@ public final class Trials implements Listener, TrialGame.Outcome {
             putLandBack(saved); // The server stopped before this could happen, or it's from a backup
         }
         record.startRunIfNew();
+        record.update();
         horn.recover();
     }
 
@@ -456,8 +457,8 @@ public final class Trials implements Listener, TrialGame.Outcome {
         record.setChosen(null);
         record.setLost(null);
         Bukkit.broadcast(Component.text(game.trial.title() + " is won! ", NamedTextColor.GREEN)
-            .append(Component.text("This world has the " + game.trial.prize().title() + " now, in every run.", NamedTextColor.AQUA)));
-        relics.win(game.trial.prize(), winners);
+            .append(Component.text("This world has the " + game.trial.prize().title() + " now, in every run. Everyone gets their own.", NamedTextColor.AQUA)));
+        relics.win(game.trial.prize());
         if (left().isEmpty()) Bukkit.broadcast(Component.text("You've won every trial in this world!", NamedTextColor.GOLD));
     }
 

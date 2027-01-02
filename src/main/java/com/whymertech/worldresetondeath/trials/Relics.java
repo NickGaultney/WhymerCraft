@@ -2,14 +2,11 @@ package com.whymertech.worldresetondeath.trials;
 
 import java.util.Arrays;
 import java.util.EnumSet;
-import java.util.HashSet;
 import java.util.List;
-import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
 
 import net.kyori.adventure.text.Component;
-import net.kyori.adventure.text.event.ClickEvent;
 import net.kyori.adventure.text.format.NamedTextColor;
 import net.kyori.adventure.text.format.TextDecoration;
 import org.bukkit.Bukkit;
@@ -56,7 +53,8 @@ import com.whymertech.worldresetondeath.Plugin;
 import com.whymertech.worldresetondeath.building.LentItems;
 
 /**
- * Who has which relic, the vault they come from, and the pouch for charms. What counts is who the record says has it.
+ * Who has which relic, the vault they come from, and the pouch for charms. Every player in a world has their own copy of
+ * each relic that was won there. What counts is which ones the record says someone has.
  * The items are only made from that, so a lost one comes back, and a copy disappears.
  */
 public final class Relics implements Listener, TabExecutor {
@@ -71,8 +69,6 @@ public final class Relics implements Listener, TabExecutor {
     private static final int ROWS = 6;
     private static final int TAKE_ALL_SLOT = 49;
     private static final double VAULT_DISTANCE = 12;
-    /** How long winners can take the new one right where they are. */
-    private static final long OFFER_MILLIS = 60_000;
 
     private enum MenuType { VAULT, POUCH }
 
@@ -85,9 +81,6 @@ public final class Relics implements Listener, TabExecutor {
 
     private final GameManager gameManager;
     private final TrialRecord record;
-    private Relic offered;
-    private Set<UUID> offeredTo = Set.of();
-    private long offeredUntil;
 
     Relics(GameManager gameManager, TrialRecord record) {
         this.gameManager = gameManager;
@@ -111,7 +104,7 @@ public final class Relics implements Listener, TabExecutor {
     }
 
     public boolean has(Player player, Relic relic) {
-        return player.getUniqueId().equals(record.holder(relic)) && canHold(player);
+        return canHold(player) && record.held(player.getUniqueId()).contains(relic);
     }
 
     /** Whether someone has it in their hand. */
@@ -130,15 +123,8 @@ public final class Relics implements Listener, TabExecutor {
     }
 
     private List<Relic> heldBy(Player player) {
-        return record.relics().stream().filter(relic -> player.getUniqueId().equals(record.holder(relic))).toList();
-    }
-
-    /** Whether someone else really has it. Others can take it from players who are dead or not online. */
-    private boolean isTaken(Player player, Relic relic) {
-        UUID holder = record.holder(relic);
-        if (holder == null || holder.equals(player.getUniqueId())) return false;
-        Player other = Bukkit.getPlayer(holder);
-        return other != null && canHold(other);
+        List<Relic> won = record.relics();
+        return record.held(player.getUniqueId()).stream().filter(won::contains).toList();
     }
 
     private int cleared() {
@@ -147,38 +133,15 @@ public final class Relics implements Listener, TabExecutor {
 
     // ---------------------------------------------------------------- Taking and returning
 
-    /** Lets the winners of a trial take their relic right where they are. With one player, they just get it. */
-    void win(Relic relic, List<Player> winners) {
+    /** Everyone who's alive in the run gets it right where they are. */
+    void win(Relic relic) {
         record.addRelic(relic);
-        offered = relic;
-        offeredTo = new HashSet<>(winners.stream().map(Player::getUniqueId).toList());
-        offeredUntil = System.currentTimeMillis() + OFFER_MILLIS;
-        if (winners.size() == 1) {
-            take(winners.getFirst(), relic);
-            return;
-        }
-        for (Player winner : winners) {
-            winner.sendMessage(Component.text("Who gets the " + relic.title() + "? ", NamedTextColor.GOLD)
-                .append(Component.text("[I'll take it]", NamedTextColor.GREEN).clickEvent(ClickEvent.runCommand("/relics take")))
-                .append(Component.text(" Or get it from the vault at spawn later.", NamedTextColor.GRAY)));
-        }
-    }
-
-    private void takeOffered(Player player) {
-        if (offered == null || System.currentTimeMillis() > offeredUntil || !offeredTo.contains(player.getUniqueId())) {
-            player.sendMessage("You can take relics from the vault at spawn.");
-            return;
-        }
-        take(player, offered);
+        Bukkit.getOnlinePlayers().forEach(this::check);
     }
 
     /** Returns whether that worked. */
     private boolean take(Player player, Relic relic) {
         if (!canHold(player) || !record.relics().contains(relic) || has(player, relic)) return false;
-        if (isTaken(player, relic)) {
-            player.sendMessage(Component.text(holderName(relic) + " has the " + relic.title() + ".", NamedTextColor.RED));
-            return false;
-        }
         int limit = gameManager.getRelicLimit();
         List<Relic> wonNow = record.wonNow();
         if (limit > 0 && !wonNow.contains(relic) && heldBy(player).stream().filter(held -> !wonNow.contains(held)).count() >= limit) {
@@ -189,17 +152,37 @@ public final class Relics implements Listener, TabExecutor {
             player.sendMessage(Component.text("Make some room in your inventory for the " + relic.title() + " first.", NamedTextColor.RED));
             return false;
         }
-        record.setHolder(relic, player.getUniqueId());
-        record.setTakenOut(relic, false);
+        give(player, relic);
         check(player);
+        return true;
+    }
+
+    private void give(Player player, Relic relic) {
+        UUID uuid = player.getUniqueId();
+        record.setHeld(uuid, relic, true);
+        record.setTakenOut(uuid, relic, false);
         player.playSound(player.getLocation(), Sound.BLOCK_VAULT_EJECT_ITEM, 1, 1);
         player.sendMessage(Component.text("You have the " + relic.title() + " now. ", NamedTextColor.GREEN).append(Component.text(relic.description(), NamedTextColor.GRAY)));
-        return true;
+    }
+
+    /** What's won in this run comes on its own, also to players who were dead or not online at the time. */
+    private void giveNew(Player player) {
+        UUID uuid = player.getUniqueId();
+        List<Relic> received = record.received(uuid);
+        for (Relic relic : record.wonNow()) {
+            if (received.contains(relic)) continue;
+            record.setReceived(uuid, relic);
+            if (has(player, relic)) continue;
+            give(player, relic);
+            if (relic.kind() != Relic.Kind.CHARM && player.getInventory().firstEmpty() < 0) {
+                player.sendMessage(Component.text("You get it as soon as there's room in your inventory.", NamedTextColor.YELLOW));
+            }
+        }
     }
 
     private void giveBack(Player player, Relic relic) {
         if (!has(player, relic)) return;
-        record.setHolder(relic, null);
+        record.setHeld(player.getUniqueId(), relic, false);
         check(player);
         player.playSound(player.getLocation(), Sound.BLOCK_VAULT_INSERT_ITEM, 1, 1);
     }
@@ -209,11 +192,10 @@ public final class Relics implements Listener, TabExecutor {
     /** Makes sure that someone has exactly the items that the record says they have. */
     void check(Player player) {
         boolean mayHold = canHold(player);
-        if (!mayHold && gameManager.isWorldReady() && record.isAvailable()) {
-            heldBy(player).forEach(relic -> record.setHolder(relic, null));
-        }
+        if (mayHold) giveNew(player);
+        else if (gameManager.isWorldReady()) heldBy(player).forEach(relic -> record.setHeld(player.getUniqueId(), relic, false));
         List<Relic> held = mayHold ? heldBy(player) : List.of();
-        List<Relic> out = held.isEmpty() ? List.of() : record.takenOut();
+        List<Relic> out = held.isEmpty() ? List.of() : record.takenOut(player.getUniqueId());
         Set<Relic> missing = EnumSet.noneOf(Relic.class);
         held.stream().filter(relic -> relic.kind() != Relic.Kind.CHARM || out.contains(relic)).forEach(missing::add);
         boolean needsPouch = held.stream().anyMatch(relic -> relic.kind() == Relic.Kind.CHARM);
@@ -415,15 +397,14 @@ public final class Relics implements Listener, TabExecutor {
         Inventory menu = Bukkit.createInventory(new Menu(MenuType.VAULT, relics), ROWS * 9, Component.text("Relics of this world", NamedTextColor.DARK_AQUA));
         for (int i = 0; i < relics.size(); i++) {
             Relic relic = relics.get(i);
-            String state = has(player, relic) ? ChatColor.GREEN + "You have it" : isTaken(player, relic) ? ChatColor.RED + holderName(relic) + " has it" : ChatColor.YELLOW + "Nobody has it";
             List<String> lore = Lore.wrap(ChatColor.GRAY, "", relic.description());
-            lore.add(state);
-            if (here && !isTaken(player, relic)) lore.add(ChatColor.YELLOW + (has(player, relic) ? "Click to return it" : "Click to take it"));
+            lore.add(has(player, relic) ? ChatColor.GREEN + "You have it" : ChatColor.GRAY + "You don't have it with you");
+            if (here) lore.add(ChatColor.YELLOW + (has(player, relic) ? "Click to return it" : "Click to take it"));
             menu.setItem(i, MenuIcon.create(relic.material(), ChatColor.AQUA + relic.title(), lore));
         }
         int limit = gameManager.getRelicLimit();
         if (!here) menu.setItem(TAKE_ALL_SLOT, MenuIcon.create(Material.COMPASS, ChatColor.YELLOW + "The vault is at spawn", Lore.wrap(ChatColor.GRAY, "", "Go there to take or return relics.")));
-        else menu.setItem(TAKE_ALL_SLOT, MenuIcon.create(Material.CHEST, ChatColor.GREEN + "Take everything nobody has", Lore.wrap(ChatColor.GRAY, "", limit == 0 ? "You can have as many as you want." : "Everyone can bring " + limit + " in this run.")));
+        else menu.setItem(TAKE_ALL_SLOT, MenuIcon.create(Material.CHEST, ChatColor.GREEN + "Take everything", Lore.wrap(ChatColor.GRAY, "", limit == 0 ? "You can have as many as you want." : "Everyone can bring " + limit + " in this run.")));
         player.openInventory(menu);
     }
 
@@ -433,7 +414,7 @@ public final class Relics implements Listener, TabExecutor {
             player.sendMessage("You don't have any charms.");
             return;
         }
-        List<Relic> out = record.takenOut();
+        List<Relic> out = record.takenOut(player.getUniqueId());
         Inventory menu = Bukkit.createInventory(new Menu(MenuType.POUCH, charms), (charms.size() + 8) / 9 * 9, Component.text("Charm Pouch", NamedTextColor.DARK_AQUA));
         for (int i = 0; i < charms.size(); i++) {
             Relic charm = charms.get(i);
@@ -453,7 +434,8 @@ public final class Relics implements Listener, TabExecutor {
         Relic relic = slot >= 0 && slot < relics.size() ? relics.get(slot) : null;
         if (type == MenuType.POUCH) {
             if (relic == null || !has(player, relic)) return;
-            record.setTakenOut(relic, !record.takenOut().contains(relic));
+            UUID uuid = player.getUniqueId();
+            record.setTakenOut(uuid, relic, !record.takenOut(uuid).contains(relic));
             check(player);
             openPouch(player);
             return;
@@ -465,18 +447,12 @@ public final class Relics implements Listener, TabExecutor {
         }
         if (gameManager.isFighting(player)) return;
         if (relic == null) {
-            for (Relic free : relics) {
-                if (!has(player, free) && !isTaken(player, free) && !take(player, free)) break;
+            for (Relic other : relics) {
+                if (!has(player, other) && !take(player, other)) break;
             }
         } else if (has(player, relic)) giveBack(player, relic);
         else take(player, relic);
         openVault(player);
-    }
-
-    private String holderName(Relic relic) {
-        UUID holder = Objects.requireNonNull(record.holder(relic));
-        Player player = Bukkit.getPlayer(holder);
-        return player != null ? player.getName() : "Someone";
     }
 
     // ---------------------------------------------------------------- Commands
@@ -487,7 +463,6 @@ public final class Relics implements Listener, TabExecutor {
         if (!(sender instanceof Player player)) sender.sendMessage("Only players can use this command.");
         else if (command.getName().equals("pouch")) openPouch(player);
         else if (args.length == 0) openVault(player);
-        else if (args[0].equalsIgnoreCase("take")) takeOffered(player);
         else return false; // Shows the usage message
         return true;
     }
@@ -517,7 +492,7 @@ public final class Relics implements Listener, TabExecutor {
     @Override
     public List<String> onTabComplete(CommandSender sender, Command command, String label, String[] args) {
         if (!command.getName().equals("relics")) return List.of();
-        List<String> options = args.length == 1 ? List.of("take", "limit") : args.length == 2 && args[0].equalsIgnoreCase("limit") ? List.of("off", "3", "5") : List.of();
+        List<String> options = args.length == 1 ? List.of("limit") : args.length == 2 && args[0].equalsIgnoreCase("limit") ? List.of("off", "3", "5") : List.of();
         return options.stream().filter(option -> option.startsWith(args[args.length - 1].toLowerCase())).toList();
     }
 }

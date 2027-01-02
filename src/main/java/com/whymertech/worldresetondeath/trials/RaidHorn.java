@@ -54,7 +54,7 @@ final class RaidHorn {
 
     void blow(Player player) {
         if (record.isHornUsed()) {
-            player.sendActionBar(Component.text("It only works once per run", NamedTextColor.RED));
+            player.sendActionBar(Component.text("Your team has already used it in this run", NamedTextColor.RED));
             return;
         }
         if (gameManager.isFighting(player)) {
