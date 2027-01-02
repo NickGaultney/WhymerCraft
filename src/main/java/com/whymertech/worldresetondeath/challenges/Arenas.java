@@ -63,6 +63,8 @@ import com.whymertech.worldresetondeath.worlds.WorldKeeper;
 public class Arenas implements Listener {
 
     public static final NamespacedKey ARENA_MOB = new NamespacedKey(Plugin.PLUGIN_NAMESPACE, "arena_mob");
+    /** Also on monsters in trials, on top of that one. */
+    public static final NamespacedKey TRIAL_MOB = new NamespacedKey(Plugin.PLUGIN_NAMESPACE, "trial_mob");
     static final NamespacedKey ARENA_BOSS = new NamespacedKey(Plugin.PLUGIN_NAMESPACE, "arena_boss");
     private static final NamespacedKey COMPASS = new NamespacedKey(Plugin.PLUGIN_NAMESPACE, "arena_compass");
     private static final int DISTANCE_BETWEEN = 64;
@@ -98,9 +100,21 @@ public class Arenas implements Listener {
         Bukkit.getScheduler().runTaskTimer(plugin, this::everySecond, 20, 20);
     }
 
-    /** Whether this monster is part of a fight. Nothing that makes other monsters stronger applies to it. */
+    /**
+     * Whether this monster is part of a fight. Nothing that makes other monsters stronger applies to it, except for
+     * deaths and cleared objectives if it {@link #getsStronger gets stronger}.
+     */
     public static boolean isArenaMob(Entity entity) {
         return entity.getPersistentDataContainer().has(ARENA_MOB);
+    }
+
+    /** Whether deaths and cleared objectives make this monster stronger. Everywhere but in fights for a role. */
+    public static boolean getsStronger(Entity entity) {
+        return !isArenaMob(entity) || isTrialMob(entity);
+    }
+
+    public static boolean isTrialMob(Entity entity) {
+        return entity.getPersistentDataContainer().has(TRIAL_MOB);
     }
 
     /** Whether this is a boss of any kind, which special tricks don't work on. */

@@ -28,6 +28,7 @@ import org.bukkit.inventory.InventoryHolder;
 import org.bukkit.inventory.ItemStack;
 
 import com.whymertech.worldresetondeath.trials.Relics;
+import com.whymertech.worldresetondeath.trials.TrialDifficulty;
 
 /**
  * A page where anyone can change how the next run works, until the first player goes in. After that, players can only
@@ -142,6 +143,13 @@ public class SettingsMenu implements Listener, CommandExecutor {
             new Setting(26, false, () -> Material.VAULT, "Relics per player", player -> relicLimit() == 0 ? "no limit" : "" + relicLimit(),
                 player -> "How many relics from earlier runs each player can bring. Ones you win in this run come on top of that.", COUNT,
                 (player, steps) -> game.setRelicLimit(Math.clamp(relicLimit() + steps, 0, Relics.MOST_RELICS))),
+
+            new Setting(28, false, () -> Material.TRIAL_SPAWNER, "Trials", player -> game.getTrialDifficulty().title(),
+                player -> "Easy has more time and fewer monsters, and hard has less time and more monsters.", "Left-click for harder, right-click for easier",
+                (player, steps) -> {
+                    TrialDifficulty[] all = TrialDifficulty.values();
+                    game.setTrialDifficulty(all[Math.clamp(game.getTrialDifficulty().ordinal() + Integer.signum(steps), 0, all.length - 1)]);
+                }),
 
             new Setting(37, true, () -> Material.RED_BED, "Always respawning", player -> onOrOff(game.alwaysRespawns(player)),
                 player -> "When you die, you come back with your items instead of leaving a zombie behind.", TOGGLE,

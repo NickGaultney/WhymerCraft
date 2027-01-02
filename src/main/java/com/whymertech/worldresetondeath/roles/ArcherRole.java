@@ -94,7 +94,7 @@ public class ArcherRole extends GenericRole implements Listener{
 
             if (playerRole == null || !(playerRole instanceof ArcherRole)) return;
 
-            if (Arenas.isArenaMob(event.getEntity())) return; // Those don't get stronger either
+            if (!Arenas.getsStronger(event.getEntity())) return;
 
             // Scale the damage
             event.setDamage(event.getDamage() * gameManager.activeMobMultiplier());

@@ -167,7 +167,7 @@ public class RogueRole extends GenericRole implements Listener {
 
             // Check if the player has the "rogue" role
             Role playerRole = gameManager.getRole(player);
-            if (playerRole != null && playerRole instanceof RogueRole && !Arenas.isArenaMob(event.getEntity())) { // Those don't get stronger either
+            if (playerRole != null && playerRole instanceof RogueRole && Arenas.getsStronger(event.getEntity())) {
                 event.setDamage(event.getDamage() * gameManager.activeMobMultiplier());
             }
         }

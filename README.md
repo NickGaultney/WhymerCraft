@@ -77,8 +77,12 @@ Players can take on trials near spawn. Each one gives a relic, an item that work
 
 1. When a run starts, everyone gets 3 trials to choose from, and sees what each one gives. Later in a world it's 4. Use `/trials`, or the board at spawn, to vote.
 2. Only the trial that wins the vote appears, within about 300 blocks of spawn. Everyone gets a compass that points to it.
-3. Right-click the lodestone there when everyone is inside. There's only one try, but dying in a trial doesn't end the run or kill you.
-4. The land is put back afterwards. After winning or losing, there's a new set to choose from. One that was lost comes back later.
+3. Right-click the lodestone there when everyone is inside. There's only one try. Whoever is defeated is put back outside, and doesn't leave a zombie behind.
+4. The land is put back afterwards. After winning or losing, there's a new set to choose from in the morning. One that was lost comes back later.
+
+Losing a trial counts as one death, however it was lost and however many players were defeated: monsters get 25% more health and damage for the rest of the run. The next day also has one more augment than usual. Giving up before it starts, a server restart, or the run ending doesn't count as losing.
+
+Every trial has fighting, and its monsters get stronger with deaths and cleared objectives, just like all others. In the sky, the clock stands still during a fight for up to 3 minutes. Monsters along the way leave players alone on the start and on platforms where a fight was won. Falling off takes 3 hearts, less with armor. Operators can use `/trials difficulty <easy | normal | hard>`, which is also on the settings page. Easy has 30% more time and 30% fewer monsters, and hard has 20% less time and 40% more monsters.
 
 Relics belong to the world they were won in. A new world starts without any, and resetting a world takes them away. Every player in the world has their own copy of each one, even if they weren't there when it was won. A new relic comes to everyone right away, or when they're revived or join. In later runs, and after dying, everyone takes theirs from the vault at spawn, as many as they like unless there's a limit.
 

@@ -61,7 +61,7 @@ abstract class WavesGame extends TrialGame {
     private void sendNext() {
         List<EntityType> types = waves.get(wave++);
         countdown = SECONDS_TO_BREATHE;
-        long count = Math.round(types.size() * playerFactor());
+        int count = scaled(types.size());
         for (int i = 0; i < count; i++) {
             EntityType type = types.get(i % types.size());
             onArrival(spawn(type, spotFor(type)), wave, wave == waves.size());

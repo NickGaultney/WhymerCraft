@@ -50,7 +50,10 @@ public class MobDamageListener implements Listener {
             damager = shooter; // Arrows, fireballs and so on count as the mob that fired them
         }
 
-        if (damager instanceof Enemy && !Arenas.isArenaMob(damager)) {
+        // Trials also have golems, which aren't enemies, and fangs, which nobody shoots
+        Entity cause = event.getDamageSource().getCausingEntity();
+        boolean isFromTrial = cause != null && Arenas.isTrialMob(cause);
+        if (isFromTrial || damager instanceof Enemy && !Arenas.isArenaMob(damager)) {
             event.setDamage(event.getDamage() * gameManager.activeMobMultiplier());
         }
     }

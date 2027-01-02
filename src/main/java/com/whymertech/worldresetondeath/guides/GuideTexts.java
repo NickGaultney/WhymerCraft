@@ -78,11 +78,11 @@ final class GuideTexts {
                 topic("What happens when I die?", this::death),
                 topic("How do I bring someone back?", this::revival),
                 topic("How much time is there?", () -> "After " + DeathListener.SECONDS_UNTIL_HUNTED / 60 + " minutes, every monster near the zombie attacks it. Until then it's safe from most things, even from daylight. Just don't hit it yourself!"),
-                topic("Is there a price?", () -> "Yes. Each time someone dies and leaves a zombie, monsters get " + percent(GameManager.MULTIPLIER_PER_DEATH) + " more health and damage for the rest of the run."),
+                topic("Is there a price?", () -> "Yes. Each time someone dies and leaves a zombie, monsters get " + percent(GameManager.MULTIPLIER_PER_DEATH) + " more health and damage for the rest of the run. Losing a trial counts as one death too."),
                 live("Who's dead right now?", this::dead));
             case CHALLENGER -> List.of(
-                topic("What are trials?", () -> "Places with a fight or a challenge, up to " + Trials.FARTHEST + " blocks from spawn. Win one and everyone gets its relic, a special item for every run in that world. Dying in there doesn't count."),
-                topic("How do we start one?", () -> "Click the lectern at spawn, or use /trials, to vote. Then follow the compass to the one we've chosen. If we lose, it goes back in the shuffle and we choose again."),
+                topic("What are trials?", () -> "Places with a fight or a challenge, up to " + Trials.FARTHEST + " blocks from spawn. Win one and everyone gets its relic, a special item for every run in that world. Nobody really dies in there. But losing one counts as a death, so bring armor and weapons!"),
+                topic("How do we start one?", () -> "Click the lectern at spawn, or use /trials, to vote. Then follow the compass to the one we've chosen. Win or lose, we can choose another one the next morning."),
                 live("Which ones can we choose now?", this::choices),
                 topic("What are role fights?", () -> gameManager.areUnlocksEnabled()
                     ? "Once you've done what a role asks for, /challenge makes an arena appear near you. Win there and you've unlocked the role. Lose, and you can try again."

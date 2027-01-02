@@ -30,7 +30,7 @@ final class HuntGame extends TrialGame {
     private static final int CHESTS = 4;
     /** How often it looks for a place for a chest before giving up. */
     private static final int SEARCHES = 4;
-    private static final int SECONDS = 480;
+    private static final int SECONDS = 360;
     private static final double NEAREST = 70;
     private static final double FARTHEST = 130;
     private static final double REACH = 300;
@@ -39,6 +39,7 @@ final class HuntGame extends TrialGame {
     private static final double AREA = 24;
     private static final double GUARDS_COME = 18;
     private static final double GUARDS_STAY = 40;
+    /** For half of them. The others are the same. */
     private static final List<List<EntityType>> GUARDS = List.of(
         List.of(EntityType.HUSK, EntityType.HUSK),
         List.of(EntityType.SPIDER, EntityType.HUSK, EntityType.SPIDER),
@@ -49,6 +50,7 @@ final class HuntGame extends TrialGame {
     private final Protection protection;
     private int found;
     private int secondsLeft;
+    private int seconds;
     /** The one they're looking for now, or null while there isn't one yet. */
     private Block chest;
     private Location area;
@@ -79,7 +81,8 @@ final class HuntGame extends TrialGame {
     @Override
     protected void onStart(List<Player> players) {
         found = 0;
-        secondsLeft = SECONDS;
+        seconds = timeLimit(SECONDS);
+        secondsLeft = seconds;
         hideNext(camp.camp().getLocation());
         updateBar();
     }
@@ -104,8 +107,8 @@ final class HuntGame extends TrialGame {
                         hideNext(middle, searches - 1);
                         return;
                     }
-                    tellFighters(Component.text("There's nowhere left to hide a chest around here, so the hunt is off.", NamedTextColor.YELLOW));
-                    lose();
+                    tellFighters(Component.text("There's nowhere left to hide a chest around here.", NamedTextColor.YELLOW));
+                    callOff();
                     return;
                 }
                 hide(ground.getRelative(0, 1, 0));
@@ -166,10 +169,16 @@ final class HuntGame extends TrialGame {
     private void sendGuards() {
         guarded = true;
         List<EntityType> types = GUARDS.get(Math.min(found, GUARDS.size() - 1));
-        long count = Math.round(types.size() * playerFactor());
+        int count = scaled(2 * types.size());
         for (int i = 0; i < count; i++) spawn(types.get(i % types.size()), guardPost());
         world().playSound(chest.getLocation(), Sound.EVENT_RAID_HORN, 0.5f, 1.3f);
-        tellFighters(Component.text("Someone is guarding this chest!", NamedTextColor.RED));
+        if (found < CHESTS - 1) {
+            tellFighters(Component.text("Someone is guarding this chest!", NamedTextColor.RED));
+            return;
+        }
+        Hunter hunter = Hunter.pickForOutside();
+        sendHunter(hunter, guardPost());
+        tellFighters(Component.text(hunter.name() + " guards the last chest!", NamedTextColor.RED));
     }
 
     private Location guardPost() {
@@ -195,12 +204,13 @@ final class HuntGame extends TrialGame {
 
     @Override
     protected void onSecond() {
-        if (--secondsLeft <= 0) {
+        // Finding a place for the next one can take a moment
+        if (chest != null && --secondsLeft <= 0) {
             tellFighters(Component.text("Time's up!", NamedTextColor.RED));
             lose();
             return;
         }
-        if (secondsLeft == 120 || secondsLeft == 30) tellFighters(Component.text(secondsLeft + " seconds left!", NamedTextColor.RED));
+        if (chest != null && (secondsLeft == 120 || secondsLeft == 30)) tellFighters(Component.text(secondsLeft + " seconds left!", NamedTextColor.RED));
         if (chest != null) forEachFighter(this::guide);
         updateBar();
     }
@@ -216,6 +226,6 @@ final class HuntGame extends TrialGame {
     }
 
     private void updateBar() {
-        updateBar(trial.title() + ": " + found + " of " + CHESTS + " chests, " + time(secondsLeft) + " left", (double) secondsLeft / SECONDS);
+        updateBar(trial.title() + ": " + found + " of " + CHESTS + " chests, " + time(secondsLeft) + " left", (double) secondsLeft / seconds);
     }
 }

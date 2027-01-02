@@ -21,6 +21,8 @@ import com.whymertech.worldresetondeath.challenges.SiteFinder;
  */
 record SkyPlace(Block pad, long seed, Course course) implements TrialPlace {
 
+    /** Goes up when courses are built in another way, because only the seed is saved. */
+    static final int LAYOUT = 2;
     /** Above every tree and mountain that it can be over. */
     static final int HEIGHT = 208;
     /** How far someone can fall below the course, and how much room there is around and above it. */
@@ -38,6 +40,7 @@ record SkyPlace(Block pad, long seed, Course course) implements TrialPlace {
     public void save(ConfigurationSection section) {
         section.set("pad", List.of(pad.getX(), pad.getY(), pad.getZ()));
         section.set("seed", seed);
+        section.set("layout", LAYOUT);
     }
 
     /** The middle of the bottom of the course. */
@@ -135,7 +138,7 @@ record SkyPlace(Block pad, long seed, Course course) implements TrialPlace {
 
     @Override
     public void build(boolean first) {
-        course.blocks().forEach((offset, material) -> at(offset).setType(material, false));
+        course.blocks().forEach((offset, material) -> at(offset).setType(course.stageOf(offset) == 0 ? material : Material.AIR, false));
         for (int x = -1; x <= 1; x++) {
             for (int z = -1; z <= 1; z++) {
                 pad.getRelative(x, 0, z).setType(x == 0 && z == 0 ? Material.SEA_LANTERN : Material.LIGHT_BLUE_GLAZED_TERRACOTTA, false);

@@ -38,6 +38,7 @@ import com.whymertech.worldresetondeath.roles.TrailBlazerRole;
 import com.whymertech.worldresetondeath.roles.TrapperRole;
 import com.whymertech.worldresetondeath.roles.GluttonRole;
 import com.whymertech.worldresetondeath.roles.BuilderRole;
+import com.whymertech.worldresetondeath.trials.TrialDifficulty;
 import com.whymertech.worldresetondeath.worlds.KeptResources;
 import com.whymertech.worldresetondeath.worlds.WorldKeeper;
 
@@ -49,6 +50,7 @@ import java.nio.file.StandardCopyOption;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collections;
 import java.util.EnumMap;
 import java.util.HashMap;
@@ -654,6 +656,28 @@ public class GameManager {
         return gameLog.getBoolean("augments", true) ? gameLog.getInt("augmentsPerDay", 1) : 0;
     }
 
+    /** Whether this day of the run has one more than usual. */
+    public boolean hasExtraAugment(int day) {
+        return gameLog.getIntegerList(gamePath("extraAugmentDays")).contains(day);
+    }
+
+    public void addExtraAugment(int day) {
+        List<Integer> days = new ArrayList<>(gameLog.getIntegerList(gamePath("extraAugmentDays")));
+        days.add(day);
+        gameLog.set(gamePath("extraAugmentDays"), days);
+        saveGameLog();
+    }
+
+    public TrialDifficulty getTrialDifficulty() {
+        String name = gameLog.getString("trialDifficulty");
+        return Arrays.stream(TrialDifficulty.values()).filter(difficulty -> difficulty.name().equals(name)).findFirst().orElse(TrialDifficulty.NORMAL);
+    }
+
+    public void setTrialDifficulty(TrialDifficulty difficulty) {
+        gameLog.set("trialDifficulty", difficulty.name());
+        saveGameLog();
+    }
+
     /** Turns augments on or off, without forgetting how many there are each day. */
     public void setAugmentsEnabled(boolean enabled) {
         gameLog.set("augments", enabled);
@@ -805,9 +829,15 @@ public class GameManager {
     /** Records the first death of the run. Mobs get stronger for the rest of it. */
     public void addDeadPlayer(Player player) {
         deadPlayers.add(player.getUniqueId());
+        countAsDeath();
+        saveDeadPlayers();
+    }
+
+    /** Mobs get stronger for the rest of the run, as if someone had died. */
+    public void countAsDeath() {
         mobMultiplier += MULTIPLIER_PER_DEATH;
         gameLog.set(gamePath("mobMultiplier"), mobMultiplier);
-        saveDeadPlayers();
+        saveGameLog();
     }
 
     /**

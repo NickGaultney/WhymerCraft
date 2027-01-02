@@ -1,6 +1,7 @@
 package com.whymertech.worldresetondeath.trials;
 
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
@@ -14,8 +15,8 @@ import org.bukkit.ChatColor;
 import org.bukkit.Material;
 import org.bukkit.Sound;
 import org.bukkit.command.Command;
-import org.bukkit.command.CommandExecutor;
 import org.bukkit.command.CommandSender;
+import org.bukkit.command.TabExecutor;
 import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.Listener;
@@ -30,7 +31,7 @@ import com.whymertech.worldresetondeath.MenuIcon;
 import com.whymertech.worldresetondeath.Stages;
 
 /** Where players look at the trials they can choose from, and vote for one. */
-final class TrialBoard implements Listener, CommandExecutor {
+final class TrialBoard implements Listener, TabExecutor {
 
     private static final int SECONDS_TO_VOTE = 60;
     private static final int ROW = 9;
@@ -103,9 +104,39 @@ final class TrialBoard implements Listener, CommandExecutor {
 
     @Override
     public boolean onCommand(CommandSender sender, Command command, String label, String[] args) {
+        if (args.length > 0) return args[0].equalsIgnoreCase("difficulty") && changeDifficulty(sender, args);
         if (sender instanceof Player player) open(player);
         else sender.sendMessage("Only players can use this command.");
         return true;
+    }
+
+    private boolean changeDifficulty(CommandSender sender, String[] args) {
+        if (args.length == 1) {
+            sender.sendMessage("Trials are set to " + gameManager.getTrialDifficulty().title() + ".");
+            return true;
+        }
+        if (!sender.isOp()) {
+            sender.sendMessage("You do not have permission to use this command.");
+            return true;
+        }
+        for (TrialDifficulty difficulty : TrialDifficulty.values()) {
+            if (!difficulty.title().equalsIgnoreCase(args[1])) continue;
+            if (trials.isRunning()) {
+                sender.sendMessage("You can't change that while a trial is going on.");
+                return true;
+            }
+            gameManager.setTrialDifficulty(difficulty);
+            Bukkit.broadcast(Component.text("Trials are " + difficulty.title() + " now.", NamedTextColor.GOLD));
+            return true;
+        }
+        return false;
+    }
+
+    @Override
+    public List<String> onTabComplete(CommandSender sender, Command command, String label, String[] args) {
+        List<String> options = args.length == 1 ? List.of("difficulty")
+            : args.length == 2 && args[0].equalsIgnoreCase("difficulty") ? Arrays.stream(TrialDifficulty.values()).map(TrialDifficulty::title).toList() : List.of();
+        return options.stream().filter(option -> option.startsWith(args[args.length - 1].toLowerCase())).toList();
     }
 
     void open(Player player) {
@@ -140,6 +171,7 @@ final class TrialBoard implements Listener, CommandExecutor {
     private static List<String> describe(Trial trial) {
         List<String> lore = new ArrayList<>(Lore.wrap(ChatColor.DARK_GRAY, "", trial.place().title()));
         lore.addAll(Lore.wrap(ChatColor.GRAY, "", trial.goal()));
+        lore.addAll(Lore.wrap(ChatColor.YELLOW, "", "Bring: " + trial.bring()));
         lore.addAll(Lore.wrap(ChatColor.AQUA, "", "Prize: " + trial.prize().title()));
         lore.addAll(Lore.wrap(ChatColor.DARK_AQUA, "", trial.prize().description()));
         return lore;
