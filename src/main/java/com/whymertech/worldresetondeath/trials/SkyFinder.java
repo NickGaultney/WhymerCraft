@@ -24,7 +24,7 @@ final class SkyFinder extends SiteFinder<Block> {
     private final Protection protection;
     private final int radius;
 
-    /** @param radius how far the course goes from its middle */
+    /** @param radius how much it takes up around its middle */
     SkyFinder(GameManager gameManager, WorldKeeper worlds, Protection protection, int radius) {
         super(gameManager, worlds, TRIES, radius);
         this.protection = protection;
@@ -56,7 +56,7 @@ final class SkyFinder extends SiteFinder<Block> {
         for (int x = -radius; x <= radius; x++) {
             for (int z = -radius; z <= radius; z++) {
                 // A Hat's island could be there
-                if (world.getHighestBlockYAt(pad.getX() + x, pad.getZ() + z, HeightMap.WORLD_SURFACE) >= SkyPlace.HEIGHT - 2) return null;
+                if (world.getHighestBlockYAt(pad.getX() + x, pad.getZ() + z, HeightMap.WORLD_SURFACE) >= SkyPlace.HEIGHT - SkyPlace.BELOW - 1) return null;
             }
         }
         return pad;

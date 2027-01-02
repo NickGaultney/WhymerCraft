@@ -2,6 +2,7 @@ package com.whymertech.worldresetondeath.challenges;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.function.Predicate;
 
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.format.NamedTextColor;
@@ -35,6 +36,7 @@ public class Protection implements Listener {
 
     private final GameManager gameManager;
     private final List<Ground> grounds = new ArrayList<>();
+    private Predicate<Block> others = block -> false;
 
     public Protection(GameManager gameManager) {
         this.gameManager = gameManager;
@@ -42,6 +44,11 @@ public class Protection implements Listener {
 
     public void add(Ground ground) {
         grounds.add(ground);
+    }
+
+    /** Blocks that nobody may change either, although they aren't part of how a place was built. */
+    public void alsoProtect(Predicate<Block> blocks) {
+        others = blocks;
     }
 
     public void remove(Ground ground) {
@@ -68,7 +75,7 @@ public class Protection implements Listener {
 
     private boolean isProtected(Block block) {
         Ground ground = grounds.isEmpty() ? null : groundAt(block.getLocation());
-        return ground != null && (!ground.allowsBuilding() || ground.isOwnBlock(block));
+        return ground != null && (!ground.allowsBuilding() || ground.isOwnBlock(block) || others.test(block));
     }
 
     private void protect(Block block, Cancellable event) {

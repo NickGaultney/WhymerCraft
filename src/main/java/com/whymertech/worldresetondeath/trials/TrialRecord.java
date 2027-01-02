@@ -177,8 +177,17 @@ final class TrialRecord {
         return yaml().getBoolean(RUN + "hornUsed");
     }
 
-    void setHornUsed() {
-        set(RUN + "hornUsed", true);
+    void setHornUsed(boolean used) {
+        set(RUN + "hornUsed", used ? true : null);
+    }
+
+    /** Whether a raid from it is going on, or was when the server stopped. */
+    boolean isRaidGoingOn() {
+        return yaml().getBoolean(RUN + "raid");
+    }
+
+    void setRaidGoingOn(boolean goingOn) {
+        set(RUN + "raid", goingOn ? true : null);
     }
 
     /** Charms that someone has taken out of the pouch. */

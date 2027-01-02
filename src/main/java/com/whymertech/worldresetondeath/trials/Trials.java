@@ -12,6 +12,7 @@ import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.event.ClickEvent;
 import net.kyori.adventure.text.format.NamedTextColor;
 import org.bukkit.Bukkit;
+import org.bukkit.GameMode;
 import org.bukkit.Location;
 import org.bukkit.Material;
 import org.bukkit.Sound;
@@ -43,6 +44,7 @@ import org.bukkit.event.player.PlayerInteractEntityEvent;
 import org.bukkit.event.player.PlayerInteractEvent;
 import org.bukkit.event.player.PlayerItemConsumeEvent;
 import org.bukkit.event.player.PlayerQuitEvent;
+import org.bukkit.event.player.PlayerRiptideEvent;
 import org.bukkit.inventory.EquipmentSlot;
 
 import com.whymertech.worldresetondeath.GameManager;
@@ -120,6 +122,7 @@ public final class Trials implements Listener, TrialGame.Outcome {
         bloodBond.start(plugin);
         compass.start(plugin);
         gameManager.setOtherResources(backpack::count);
+        protection.alsoProtect(block -> current != null && current.isProp(block));
         plugin.getCommand("trials").setExecutor(board);
         plugin.getCommand("relics").setExecutor(relics);
         plugin.getCommand("relics").setTabCompleter(relics);
@@ -134,9 +137,12 @@ public final class Trials implements Listener, TrialGame.Outcome {
     public void shutDown() {
         if (current != null) {
             current.shutDown();
+            // There's no time left to wait until everyone has left
+            if (!current.isOpen()) remove();
             // The sky isn't a good place to come back to
-            if (current.place instanceof SkyPlace sky) playersIn(sky).forEach(player -> player.teleport(sky.exit()));
+            else if (current.place instanceof SkyPlace sky) playersIn(sky).forEach(player -> player.teleport(sky.exit()));
         }
+        horn.shutDown();
         stands.removeAll();
         hover.stopAll();
         backpack.save();
@@ -201,6 +207,7 @@ public final class Trials implements Listener, TrialGame.Outcome {
             putLandBack(saved); // The server stopped before this could happen, or it's from a backup
         }
         record.startRunIfNew();
+        horn.recover();
     }
 
     /** For trials that only open later on. */
@@ -260,7 +267,7 @@ public final class Trials implements Listener, TrialGame.Outcome {
     /** Lets everyone choose something else, but only from the next morning on. */
     void giveUp(Player player) {
         Trial trial = record.chosen();
-        if (trial == null || isRunning()) return;
+        if (trial == null || isRunning() || !gameManager.isPlaying(player)) return;
         record.setChosen(null);
         record.setLost(trial);
         record.setNextDay(gameManager.nightsPassed() + 1);
@@ -279,7 +286,7 @@ public final class Trials implements Listener, TrialGame.Outcome {
             case SKY -> {
                 long seed = ThreadLocalRandom.current().nextLong();
                 Course course = courseFor(trial, seed);
-                new SkyFinder(gameManager, worlds, protection, course.radius() + 1).find(spawn, pad -> found(trial, pad == null ? null : new SkyPlace(pad, seed, course)));
+                new SkyFinder(gameManager, worlds, protection, course.radius() + SkyPlace.AROUND).find(spawn, pad -> found(trial, pad == null ? null : new SkyPlace(pad, seed, course)));
             }
             case SURFACE -> searchOnSurface(trial, spawn);
             case CAMP -> new SpotFinder(gameManager, worlds, protection, NEAREST, FARTHEST, spot -> !protection.isNear(spot, DISTANCE_BETWEEN))
@@ -502,6 +509,7 @@ public final class Trials implements Listener, TrialGame.Outcome {
     @EventHandler
     public void onClickAltar(PlayerInteractEvent event) {
         if (current == null || event.getClickedBlock() == null || event.getAction() == Action.PHYSICAL) return;
+        if (event.getPlayer().getGameMode() == GameMode.SPECTATOR) return; // A Miner in the middle of x-ray
         if (current.isFighting(event.getPlayer()) && event.getHand() == EquipmentSlot.HAND && current.onClick(event.getPlayer(), event.getClickedBlock())) {
             event.setCancelled(true);
             return;
@@ -551,8 +559,8 @@ public final class Trials implements Listener, TrialGame.Outcome {
     public void onQuit(PlayerQuitEvent event) {
         if (current == null) return;
         current.onQuit(event.getPlayer());
-        // Coming back up there after it's gone would be a long fall
-        if (current.place instanceof SkyPlace sky && sky.isInRoom(event.getPlayer().getLocation())) event.getPlayer().teleport(sky.exit());
+        // It may be gone when they come back, and then they'd be stuck in the ground or fall out of the sky
+        if (current.place.contains(event.getPlayer().getLocation())) event.getPlayer().teleport(current.place.exit());
     }
 
     @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
@@ -589,6 +597,13 @@ public final class Trials implements Listener, TrialGame.Outcome {
     @EventHandler(priority = EventPriority.LOW, ignoreCancelled = true)
     public void onGlide(EntityToggleGlideEvent event) {
         if (event.isGliding() && isInSky(event.getEntity()) && !current.allowsGliding()) event.setCancelled(true);
+    }
+
+    @EventHandler(priority = EventPriority.LOW, ignoreCancelled = true)
+    public void onRiptide(PlayerRiptideEvent event) {
+        if (!isInSky(event.getPlayer())) return;
+        event.setCancelled(true);
+        event.getPlayer().sendActionBar(Component.text("That doesn't work here", NamedTextColor.RED));
     }
 
     @EventHandler(priority = EventPriority.LOW, ignoreCancelled = true)

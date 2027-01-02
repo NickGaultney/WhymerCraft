@@ -28,6 +28,7 @@ import org.bukkit.entity.ArmorStand;
 import org.bukkit.entity.ItemFrame;
 import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
+import org.bukkit.event.block.BlockPlaceEvent;
 import org.bukkit.event.EventPriority;
 import org.bukkit.event.Listener;
 import org.bukkit.event.block.Action;
@@ -64,6 +65,9 @@ public final class Relics implements Listener, TabExecutor {
     private static final NamespacedKey ARROW = new NamespacedKey(Plugin.PLUGIN_NAMESPACE, "endless_arrow");
     private static final NamespacedKey BOUND = new NamespacedKey(Plugin.PLUGIN_NAMESPACE, "bound");
     public static final int MOST_RELICS = 20;
+    /** Blocks that hold or use up an item without opening anything. */
+    private static final Set<Material> TAKES_ITEMS = Set.of(Material.DECORATED_POT, Material.CHISELED_BOOKSHELF, Material.CAMPFIRE, Material.SOUL_CAMPFIRE, Material.COMPOSTER);
+
     private static final int ROWS = 6;
     private static final int TAKE_ALL_SLOT = 49;
     private static final double VAULT_DISTANCE = 12;
@@ -361,12 +365,27 @@ public final class Relics implements Listener, TabExecutor {
         if (isBound(event.getPlayerItem())) event.setCancelled(true);
     }
 
+    private static boolean hasBoundInHotbar(Player player) {
+        for (int slot = 0; slot < 9; slot++) {
+            if (isBound(player.getInventory().getItem(slot))) return true;
+        }
+        return false;
+    }
+
+    /** For example borrowed berries. What grows from them wouldn't be borrowed anymore. */
+    @EventHandler(priority = EventPriority.LOW, ignoreCancelled = true)
+    public void onPlace(BlockPlaceEvent event) {
+        if (isBound(event.getItemInHand())) event.setCancelled(true);
+    }
+
     @EventHandler(priority = EventPriority.LOW)
     public void onUse(PlayerInteractEvent event) {
-        if (!isBound(event.getItem())) return;
         Block block = event.getClickedBlock();
-        // Blocks that hold an item without opening anything
-        if (event.getAction() == Action.RIGHT_CLICK_BLOCK && (block.getType() == Material.DECORATED_POT || block.getType().name().endsWith("_SHELF") || block.getType() == Material.CHISELED_BOOKSHELF)) {
+        boolean onShelf = event.getAction() == Action.RIGHT_CLICK_BLOCK && block.getType().name().endsWith("_SHELF");
+        // With redstone, a shelf takes a part of the hotbar
+        if (onShelf && hasBoundInHotbar(event.getPlayer())) event.setCancelled(true);
+        if (!isBound(event.getItem())) return;
+        if (event.getAction() == Action.RIGHT_CLICK_BLOCK && TAKES_ITEMS.contains(block.getType())) {
             event.setCancelled(true);
         } else if (isPouch(event.getItem()) && event.getAction().isRightClick()) {
             event.setCancelled(true);

@@ -10,6 +10,7 @@ import java.util.concurrent.ThreadLocalRandom;
 
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.format.NamedTextColor;
+import org.bukkit.GameMode;
 import org.bukkit.Location;
 import org.bukkit.Material;
 import org.bukkit.NamespacedKey;
@@ -117,7 +118,8 @@ final class HeistGame extends TrialGame {
     protected void onSecond() {
         for (Player player : onlineFighters()) {
             int pieces = carried.getOrDefault(player.getUniqueId(), 0);
-            if (pieces == 0 || place.isInRoom(player.getLocation())) continue;
+            // A Miner who flies through the wall with x-ray always ends up back inside
+            if (pieces == 0 || player.getGameMode() == GameMode.SPECTATOR || place.isInRoom(player.getLocation())) continue;
             outside += pieces;
             carry(player, 0);
             player.playSound(player.getLocation(), Sound.ENTITY_PLAYER_LEVELUP, 1, 1.4f);

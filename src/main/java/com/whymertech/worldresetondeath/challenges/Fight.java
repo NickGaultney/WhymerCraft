@@ -366,7 +366,10 @@ public abstract class Fight {
         for (Entity entity : world().getEntities()) {
             if (!ground().contains(entity.getLocation())) continue;
             if (entity instanceof Enemy) entity.remove();
-            else if (entity instanceof LivingEntity || entity instanceof Item || entity instanceof Vehicle) entity.teleport(exit);
+            else if (entity instanceof LivingEntity || entity instanceof Item || entity instanceof Vehicle) {
+                entity.setFallDistance(0);
+                entity.teleport(exit);
+            }
         }
     }
 }

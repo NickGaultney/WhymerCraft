@@ -24,8 +24,8 @@ record SkyPlace(Block pad, long seed, Course course) implements TrialPlace {
     /** Above every tree and mountain that it can be over. */
     static final int HEIGHT = 208;
     /** How far someone can fall below the course, and how much room there is around and above it. */
-    private static final int BELOW = 8;
-    private static final int AROUND = 12;
+    static final int BELOW = 8;
+    static final int AROUND = 12;
     private static final int ABOVE = 12;
 
     static SkyPlace load(ConfigurationSection section, World world, java.util.function.LongFunction<Course> maker) {

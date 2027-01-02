@@ -219,7 +219,9 @@ abstract class TrialGame extends Fight {
     /** Called when someone clicks the altar. */
     void tryToStart(Player player) {
         if (phase != Phase.WAITING) return;
-        List<Player> inside = world().getPlayers().stream().filter(gameManager::isPlaying).filter(other -> place.isInRoom(other.getLocation())).toList();
+        List<Player> inside = world().getPlayers().stream().filter(gameManager::isPlaying)
+            .filter(other -> !gameManager.isFighting(other) && place.isInRoom(other.getLocation())).toList();
+        if (!inside.contains(player)) return; // They're in another fight
         for (Player other : inside) {
             if (countFreeSlots(other) >= slotsNeeded()) continue;
             String who = other.equals(player) ? "You need " : other.getName() + " needs ";

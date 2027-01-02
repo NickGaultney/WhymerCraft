@@ -100,7 +100,8 @@ class Arena extends Fight {
     /** Called when someone clicks the altar. */
     void tryToStart(Player player) {
         if (phase != Phase.WAITING) return;
-        List<Player> inside = world().getPlayers().stream().filter(gameManager::isPlaying).filter(other -> blueprint.isInRoom(other.getLocation())).toList();
+        List<Player> inside = world().getPlayers().stream().filter(gameManager::isPlaying)
+            .filter(other -> !gameManager.isFighting(other) && blueprint.isInRoom(other.getLocation())).toList(); // Someone could be on a treasure hunt
         if (inside.stream().noneMatch(other -> other.getUniqueId().equals(owner))) {
             player.sendMessage(Component.text("This is " + ownerName + "'s challenge, so they have to be here too.", NamedTextColor.RED));
             return;

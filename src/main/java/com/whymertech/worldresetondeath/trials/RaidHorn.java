@@ -1,5 +1,6 @@
 package com.whymertech.worldresetondeath.trials;
 
+import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
@@ -39,6 +40,8 @@ final class RaidHorn {
     private final TrialRecord record;
     private final BossBar bar = BossBar.bossBar(Component.empty(), 1, BossBar.Color.RED, BossBar.Overlay.PROGRESS);
     private final Set<Mob> raiders = new HashSet<>();
+    /** Ones that were left behind somewhere that isn't loaded anymore. They come back near the players. */
+    private final List<EntityType> missing = new ArrayList<>();
     private Location middle;
     private int wave;
     private int countdown;
@@ -62,7 +65,8 @@ final class RaidHorn {
             player.sendActionBar(Component.text("There's no room for a raid here. Try somewhere more open", NamedTextColor.RED));
             return;
         }
-        record.setHornUsed();
+        record.setHornUsed(true);
+        record.setRaidGoingOn(true);
         middle = player.getLocation();
         wave = 0;
         countdown = SECONDS_TO_BREATHE;
@@ -71,23 +75,54 @@ final class RaidHorn {
         Bukkit.broadcast(Component.text(player.getName() + " blew the Raid Horn! ", NamedTextColor.RED).append(Component.text("The evoker in the last of " + WAVES.size() + " waves has a totem.", NamedTextColor.GOLD)));
     }
 
+    /** Called when the server is about to stop. The raid can't go on after that, so the horn works again. */
+    void shutDown() {
+        if (middle == null) return;
+        stop();
+        giveBack();
+    }
+
+    /** The same for when the server didn't have the time to do that. */
+    void recover() {
+        if (record.isRaidGoingOn()) giveBack();
+    }
+
+    private void giveBack() {
+        record.setHornUsed(false);
+        record.setRaidGoingOn(false);
+    }
+
     void stop() {
         if (middle == null) return;
         middle = null;
+        raiders.forEach(Mob::remove);
         raiders.clear();
+        missing.clear();
         Bukkit.getOnlinePlayers().forEach(player -> player.hideBossBar(bar));
     }
 
     void everySecond() {
         if (middle == null) return;
-        raiders.removeIf(raider -> !raider.isValid());
+        for (Mob raider : List.copyOf(raiders)) {
+            if (raider.isValid()) continue;
+            raiders.remove(raider);
+            if (raider.getHealth() > 0) missing.add(raider.getType());
+        }
+        Player near = nearest(middle);
+        if (near == null) { // It waits for them
+            Bukkit.getOnlinePlayers().forEach(player -> player.hideBossBar(bar));
+            return;
+        }
+        for (EntityType type : missing) spawn(type, near);
+        missing.clear();
         if (raiders.isEmpty()) {
             if (wave == WAVES.size()) {
                 Bukkit.broadcast(Component.text("The raid is over.", NamedTextColor.GREEN));
+                record.setRaidGoingOn(false);
                 stop();
                 return;
             }
-            if (--countdown <= 0) sendNext();
+            if (--countdown <= 0) sendNext(near);
         }
         String now = raiders.isEmpty() ? "the next wave comes in " + countdown + "s" : raiders.size() + " left in wave " + wave + " of " + WAVES.size();
         bar.name(Component.text("Raid: " + now, NamedTextColor.RED));
@@ -110,21 +145,23 @@ final class RaidHorn {
             .min((a, b) -> Double.compare(a.getLocation().distanceSquared(location), b.getLocation().distanceSquared(location))).orElse(null);
     }
 
-    private void sendNext() {
-        Player player = nearest(middle);
-        if (player != null) middle = player.getLocation(); // They may have moved on
+    private void sendNext(Player player) {
+        middle = player.getLocation(); // They may have moved on
         countdown = SECONDS_TO_BREATHE;
-        for (EntityType type : WAVES.get(wave++)) {
-            Location spot = findSpot(middle);
-            if (spot == null) spot = middle;
-            Mob raider = (Mob) middle.getWorld().spawnEntity(spot, type, CreatureSpawnEvent.SpawnReason.RAID);
-            if (raider instanceof Raider raid) raid.setCanJoinRaid(false);
-            raider.setRemoveWhenFarAway(false);
-            raider.setTarget(player);
-            raiders.add(raider);
-        }
+        for (EntityType type : WAVES.get(wave++)) spawn(type, player);
         sent = raiders.size();
         middle.getWorld().playSound(middle, Sound.EVENT_RAID_HORN, 2, 1.1f);
+    }
+
+    private void spawn(EntityType type, Player player) {
+        Location spot = findSpot(player.getLocation());
+        if (spot == null) spot = player.getLocation();
+        Mob raider = (Mob) spot.getWorld().spawnEntity(spot, type, CreatureSpawnEvent.SpawnReason.RAID);
+        if (raider instanceof Raider raid) raid.setCanJoinRaid(false);
+        raider.setRemoveWhenFarAway(false);
+        raider.setPersistent(false); // None of them are left after a restart
+        raider.setTarget(player);
+        raiders.add(raider);
     }
 
     /** On the ground around it, or null. */

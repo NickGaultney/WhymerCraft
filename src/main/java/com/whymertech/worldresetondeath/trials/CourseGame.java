@@ -91,6 +91,21 @@ abstract class CourseGame extends TrialGame {
         }
     }
 
+    @Override
+    protected void win() {
+        // Without the wings that they borrowed, it would be a long fall
+        List<Player> gliding = onlineFighters().stream().filter(Player::isGliding).toList();
+        super.win();
+        gliding.forEach(this::leave);
+    }
+
+    @Override
+    protected void lose() {
+        List<Player> players = onlineFighters();
+        super.lose();
+        players.forEach(this::leave);
+    }
+
     /** Takes someone back down who jumped off when it wasn't going on. */
     private void leave(Player player) {
         player.setFallDistance(0);

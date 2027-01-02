@@ -28,6 +28,8 @@ import com.whymertech.worldresetondeath.worlds.WorldKeeper;
 final class HuntGame extends TrialGame {
 
     private static final int CHESTS = 4;
+    /** How often it looks for a place for a chest before giving up. */
+    private static final int SEARCHES = 4;
     private static final int SECONDS = 480;
     private static final double NEAREST = 70;
     private static final double FARTHEST = 130;
@@ -83,6 +85,10 @@ final class HuntGame extends TrialGame {
     }
 
     private void hideNext(Location near) {
+        hideNext(near, SEARCHES);
+    }
+
+    private void hideNext(Location near, int searches) {
         chest = null;
         area = null;
         guarded = false;
@@ -93,9 +99,13 @@ final class HuntGame extends TrialGame {
             .find(near, ground -> {
                 if (!isFighting() || found != number || chest != null) return;
                 if (ground == null) {
-                    // Somewhere with a lot of water or houses. It shouldn't be their problem
-                    tellFighters(Component.text("There's nowhere to hide the next chest, so this one counts twice.", NamedTextColor.YELLOW));
-                    foundOne(near);
+                    // Somewhere with a lot of water or houses. Around the camp there may be more room
+                    if (searches > 1) {
+                        hideNext(middle, searches - 1);
+                        return;
+                    }
+                    tellFighters(Component.text("There's nowhere left to hide a chest around here, so the hunt is off.", NamedTextColor.YELLOW));
+                    lose();
                     return;
                 }
                 hide(ground.getRelative(0, 1, 0));
