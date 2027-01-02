@@ -66,6 +66,9 @@ commands:
   stages:
     description: Show how far the run has come, or choose whether runs have more than one objective
     usage: /stages [on | off]
+  bosses:
+    description: Show or choose whether the Ender Dragon and the Wither are harder than usual
+    usage: /bosses [normal | hard]
   curse:
     description: Vote for a curse after clearing an objective
     usage: /curse

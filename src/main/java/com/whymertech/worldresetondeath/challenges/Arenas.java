@@ -64,6 +64,8 @@ public class Arenas implements Listener {
 
     public static final NamespacedKey ARENA_MOB = new NamespacedKey(Plugin.PLUGIN_NAMESPACE, "arena_mob");
     /** Also on monsters in trials, on top of that one. */
+    /** What belongs to the fights against the dragon and the Wither. */
+    public static final NamespacedKey BOSS_FIGHT = new NamespacedKey(Plugin.PLUGIN_NAMESPACE, "boss");
     public static final NamespacedKey TRIAL_MOB = new NamespacedKey(Plugin.PLUGIN_NAMESPACE, "trial_mob");
     static final NamespacedKey ARENA_BOSS = new NamespacedKey(Plugin.PLUGIN_NAMESPACE, "arena_boss");
     private static final NamespacedKey COMPASS = new NamespacedKey(Plugin.PLUGIN_NAMESPACE, "arena_compass");
@@ -110,7 +112,7 @@ public class Arenas implements Listener {
 
     /** Whether deaths and cleared objectives make this monster stronger. Everywhere but in fights for a role. */
     public static boolean getsStronger(Entity entity) {
-        return !isArenaMob(entity) || isTrialMob(entity);
+        return !isArenaMob(entity) || isTrialMob(entity) || entity.getPersistentDataContainer().has(BOSS_FIGHT);
     }
 
     public static boolean isTrialMob(Entity entity) {

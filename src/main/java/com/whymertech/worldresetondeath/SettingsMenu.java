@@ -151,6 +151,10 @@ public class SettingsMenu implements Listener, CommandExecutor {
                     game.setTrialDifficulty(all[Math.clamp(game.getTrialDifficulty().ordinal() + Integer.signum(steps), 0, all.length - 1)]);
                 }),
 
+            new Setting(29, false, () -> Material.DRAGON_HEAD, "Bosses", player -> (isLocked() ? game.hasHardBosses() : game.areBossesHardForNewRuns()) ? "hard" : "normal",
+                player -> "Hard gives the Ender Dragon and the Wither new powers, and makes their fights much longer. Normal is like ordinary Minecraft.", TOGGLE,
+                (player, steps) -> game.setHardBosses(!game.areBossesHardForNewRuns())),
+
             new Setting(37, true, () -> Material.RED_BED, "Always respawning", player -> onOrOff(game.alwaysRespawns(player)),
                 player -> "When you die, you come back with your items instead of leaving a zombie behind.", TOGGLE,
                 (player, steps) -> game.setPlayerHandicap(player.getUniqueId(), game.getPlayerHandicap(player).withRespawns(!game.alwaysRespawns(player)))),

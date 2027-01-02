@@ -99,6 +99,7 @@ public class GameManager {
     private final Set<UUID> deadPlayers = new HashSet<>();
     private int gameNumber;
     private boolean resetting = false;
+    private Runnable beforeClosing = () -> {};
     private boolean resetFailed = false;
     public double mobMultiplier = 1.0;
     /** How much stronger mobs get when a player dies. */
@@ -183,6 +184,7 @@ public class GameManager {
         if (!gameLog.contains("stages")) {
             setStagesEnabled(true); // Also covers a run from before this was added, if nobody has joined it
         }
+        if (!gameLog.contains("hardBosses")) setHardBosses(true);
     }
 
     private void loadObjective() {
@@ -319,6 +321,7 @@ public class GameManager {
         }
         gameLog.set(gamePath("handicaps.base"), getHomeBasePotionsForNewRuns());
         gameLog.set(gamePath("relicLimit"), getRelicLimitForNewRuns());
+        gameLog.set(gamePath("hardBosses"), areBossesHardForNewRuns());
 
         objectiveManager.resetGlobalInventory(); // Also saves the game log
     }
@@ -666,6 +669,24 @@ public class GameManager {
         days.add(day);
         gameLog.set(gamePath("extraAugmentDays"), days);
         saveGameLog();
+    }
+
+    /** Whether this run has the harder fights against the dragon and the Wither. Runs from before they were added don't. */
+    public boolean hasHardBosses() {
+        return gameLog.getBoolean(gamePath("hardBosses"));
+    }
+
+    public boolean areBossesHardForNewRuns() {
+        return gameLog.getBoolean("hardBosses", true);
+    }
+
+    /** @return whether it applies to the current run, which is only if nobody has joined it yet */
+    public boolean setHardBosses(boolean hard) {
+        gameLog.set("hardBosses", hard);
+        boolean appliesNow = gameNumber > 0 && !hasBeenEntered();
+        if (appliesNow) gameLog.set(gamePath("hardBosses"), hard);
+        saveGameLog();
+        return appliesNow;
     }
 
     public TrialDifficulty getTrialDifficulty() {
@@ -1021,6 +1042,11 @@ public class GameManager {
         return location;
     }
 
+    /** What has to happen at the end of a run while its worlds are still there. */
+    public void setBeforeClosing(Runnable beforeClosing) {
+        this.beforeClosing = beforeClosing;
+    }
+
     /** Takes care of everything that stays from one run to the next. */
     public WorldKeeper getWorlds() {
         return worlds;
@@ -1100,6 +1126,7 @@ public class GameManager {
 
         Bukkit.getScheduler().runTaskLater(plugin, () -> {
             try {
+                beforeClosing.run();
                 worlds.close();
                 unloadWorld(WORLD_NAME);
                 unloadWorld(NETHER_WORLD_NAME);

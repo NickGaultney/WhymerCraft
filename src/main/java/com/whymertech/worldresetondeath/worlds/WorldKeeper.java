@@ -17,6 +17,7 @@ import java.util.logging.Level;
 
 import org.bukkit.Bukkit;
 import org.bukkit.Chunk;
+import org.bukkit.Location;
 import org.bukkit.World;
 import org.bukkit.block.Block;
 import org.bukkit.configuration.file.YamlConfiguration;
@@ -246,6 +247,36 @@ public final class WorldKeeper {
     public void markBuilt(Block block) {
         WorldRecord record = record(block.getWorld());
         if (record != null) record.place(Cells.of(block), Kind.of(block));
+    }
+
+    /** Whether a player, or the game for them, has put this block there. */
+    public boolean isPlaced(Block block) {
+        WorldRecord record = record(block.getWorld());
+        return record != null && record.kindAt(Cells.of(block)) != null;
+    }
+
+    /** Every block that isn't natural within this many blocks. Only where the world is loaded. */
+    public List<Block> placedNear(Location middle, double radius) {
+        WorldRecord record = record(middle.getWorld());
+        List<Block> blocks = new ArrayList<>();
+        if (record == null) return blocks;
+        for (int x = (int) Math.floor(middle.getX() - radius) >> 4; x <= (int) Math.floor(middle.getX() + radius) >> 4; x++) {
+            for (int z = (int) Math.floor(middle.getZ() - radius) >> 4; z <= (int) Math.floor(middle.getZ() + radius) >> 4; z++) {
+                if (!middle.getWorld().isChunkLoaded(x, z)) continue;
+                record.placed.getOrDefault(Chunk.getChunkKey(x, z), Map.of()).forEach((cell, kind) -> {
+                    if (kind == Kind.GROWN || Math.pow(Cells.x(cell) + 0.5 - middle.getX(), 2) + Math.pow(Cells.y(cell) + 0.5 - middle.getY(), 2)
+                        + Math.pow(Cells.z(cell) + 0.5 - middle.getZ(), 2) > radius * radius) return;
+                    Block block = middle.getWorld().getBlockAt(Cells.x(cell), Cells.y(cell), Cells.z(cell));
+                    if (!block.isEmpty()) blocks.add(block);
+                });
+            }
+        }
+        return blocks;
+    }
+
+    /** Whether the dragon is back for this run, with all of its crystals. */
+    public boolean isDragonBack() {
+        return info != null && info.dragonRun() == run;
     }
 
     /** Remembers a block that is about to be gone without being broken by a player, and grows back if it's natural. */

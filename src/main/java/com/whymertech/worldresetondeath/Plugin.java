@@ -13,6 +13,7 @@ import com.whymertech.worldresetondeath.roles.AdventurerRole;
 import com.whymertech.worldresetondeath.roles.*;
 import org.bukkit.plugin.java.JavaPlugin;
 
+import com.whymertech.worldresetondeath.bosses.Bosses;
 import com.whymertech.worldresetondeath.building.BuildingWand;
 import com.whymertech.worldresetondeath.building.HomeTurf;
 import com.whymertech.worldresetondeath.building.SavedBuilds;
@@ -42,6 +43,7 @@ import com.whymertech.worldresetondeath.commands.RoleInfoCommand;
 import com.whymertech.worldresetondeath.commands.ScalingCommand;
 import com.whymertech.worldresetondeath.commands.SpawnCommand;
 import com.whymertech.worldresetondeath.commands.AddSeedCommand;
+import com.whymertech.worldresetondeath.commands.BossesCommand;
 import com.whymertech.worldresetondeath.commands.GiveLobbyItemCommand;
 import com.whymertech.worldresetondeath.tabCompleters.ResetPlayerTabCompleter;
 import com.whymertech.worldresetondeath.tabCompleters.RoleTabCompleter;
@@ -76,6 +78,7 @@ public class Plugin extends JavaPlugin implements Listener
     private Unlocks unlocks;
     private Arenas arenas;
     private Trials trials;
+    private Bosses bosses;
     private Guides guides;
     private Training training;
     private BuildingWand wand;
@@ -116,6 +119,8 @@ public class Plugin extends JavaPlugin implements Listener
 
         getServer().getPluginManager().registerEvents(this, this); // Registering the main class as the listener
         getServer().getPluginManager().registerEvents(new PortalListener(this), this);
+        bosses = new Bosses(this, gameManager, protection);
+        bosses.start();
         DeathListener deathListener = new DeathListener(this, gameManager);
         deathListener.start();
         getServer().getPluginManager().registerEvents(deathListener, this);
@@ -220,6 +225,7 @@ public class Plugin extends JavaPlugin implements Listener
         getCommand("augments").setExecutor(new AugmentsCommand(gameManager, augments));
         getCommand("objective").setExecutor(new ObjectiveCommand(gameManager));
         getCommand("stages").setExecutor(new StagesCommand(gameManager));
+        getCommand("bosses").setExecutor(new BossesCommand(gameManager));
         getCommand("curse").setExecutor((sender, command, label, args) -> {
             if (sender instanceof Player player) stages.openMenu(player);
             else sender.sendMessage("Only players can vote.");
@@ -260,6 +266,7 @@ public class Plugin extends JavaPlugin implements Listener
         if (objectiveManager != null) {
             objectiveManager.saveChest();
         }
+        if (bosses != null) bosses.shutDown();
         if (arenas != null) {
             arenas.shutDown();
             trials.shutDown();
